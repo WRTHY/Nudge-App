@@ -167,3 +167,30 @@ test('quick capture goes to Inbox, or to a #section', async () => {
   assert.equal(db.snapshot().sections.filter((s) => s.name === 'Inbox').length, 1);
   assert.throws(() => db.capture('   '), /Nothing/);
 });
+
+test('drag and drop: reorder, move between sections, reset, and section order', async () => {
+  const db = await openDatabase(tmpFile());
+  const [work, personal] = db.snapshot().sections;
+  const a = db.addItem({ sectionId: work.id, title: 'A' });
+  const b = db.addItem({ sectionId: work.id, title: 'B' });
+  const c = db.addItem({ sectionId: personal.id, title: 'C' });
+  assert.equal(find(db, a).position, null, 'new items have no manual slot');
+
+  db.reorderItems(work.id, [b, c, a]); // C dragged in from Personal, between B and A
+  assert.deepEqual([b, c, a].map((id) => [find(db, id).sectionId, find(db, id).position]),
+    [[work.id, 0], [work.id, 1], [work.id, 2]]);
+
+  db.updateItem(c, { sectionId: personal.id }); // moved with the file chips / edit form
+  assert.equal(find(db, c).position, null, 'moving section clears the manual slot');
+  db.updateItem(a, { title: 'A2' });
+  assert.equal(find(db, a).position, 2, 'other edits keep it');
+
+  db.clearOrder(work.id);
+  assert.equal(find(db, a).position, null);
+  assert.equal(find(db, b).position, null);
+
+  const ids = db.snapshot().sections.map((s) => s.id).reverse();
+  db.reorderSections(ids);
+  assert.deepEqual(db.snapshot().sections.map((s) => s.id), ids);
+  assert.throws(() => db.reorderItems(9999, [a]), /No such section/);
+});

@@ -61,7 +61,12 @@
   <section class="inbox" id="inbox" hidden></section>
 
   <form class="add" id="add" autocomplete="off">
-    <input id="addText" placeholder="Add a task or project" aria-label="New item">
+    <div class="ac">
+      <input id="addText" placeholder="Add a task… try #music or “every Mon”" aria-label="New item" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="addList">
+      <div class="ac-list" id="addList" role="listbox" aria-label="Suggestions" hidden></div>
+    </div>
+    <p class="add-hint" id="addHint" hidden></p>
+    <div class="add-suggest" id="addSuggest" hidden></div>
     <div class="add-row">
       <select id="addSection" aria-label="Section"></select>
       <div class="seg" role="radiogroup" aria-label="Kind">

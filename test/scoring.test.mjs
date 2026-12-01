@@ -117,3 +117,13 @@ test('checklist shows due and late routines, not suggestions', () => {
   assert.equal(repeatLabel(mm([])), 'Every Mon');
   assert.equal(repeatLabel(daily), 'Every day');
 });
+
+test('a routine added mid-week is not late for a day before it existed', () => {
+  const tue = new Date('2026-12-01T12:00:00').getTime(); // a Tuesday
+  const fri = { repeatDays: '5', createdAt: tue, recentDays: [] };
+  const st = routineStatus(fri, tue);
+  assert.equal(st.late, false);
+  assert.equal(st.dueToday, false);
+  const older = { ...fri, createdAt: tue - 10 * 86400000 };
+  assert.equal(routineStatus(older, tue).late, true, 'one that existed last Friday is late');
+});

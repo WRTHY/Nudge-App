@@ -64,6 +64,8 @@ const MIGRATIONS = [
   `ALTER TABLE items ADD COLUMN repeat_days TEXT;`,
   // 4: the next tiny step for a project, shown with the suggestion so starting takes no thinking
   `ALTER TABLE items ADD COLUMN next_step TEXT;`,
+  // 5: manual order inside a section, set by drag and drop. NULL means "stalest first".
+  `ALTER TABLE items ADD COLUMN position INTEGER;`,
 ];
 
 const DEFAULT_SECTIONS = ['Work', 'Personal', 'Music'];
@@ -153,7 +155,7 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       const items = all(`
         SELECT i.id, i.section_id AS sectionId, i.title, i.kind, i.priority,
                i.created_at AS createdAt, i.done_at AS doneAt, i.snoozed_until AS snoozedUntil,
-               i.repeat_days AS repeatDays, i.next_step AS nextStep,
+               i.repeat_days AS repeatDays, i.next_step AS nextStep, i.position,
                (SELECT GROUP_CONCAT(day) FROM (SELECT DISTINCT day FROM touches t WHERE t.item_id = i.id AND t.at > ? ORDER BY day)) AS recentDays,
                (SELECT MAX(at) FROM touches t WHERE t.item_id = i.id) AS lastTouched,
                (SELECT COUNT(DISTINCT day) FROM touches t WHERE t.item_id = i.id AND t.at > ?) AS touches30
@@ -205,7 +207,26 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         if (k in fields) { sets.push(`${col} = ?`); vals.push(fields[k]); }
       }
       if (!sets.length) return;
+      // Moving to another section drops the manual slot; it lands at the top there.
+      if ('sectionId' in fields) sets.push('position = NULL');
       tx(() => run(`UPDATE items SET ${sets.join(', ')} WHERE id = ?`, [...vals, id]));
+    },
+
+    /** Drag and drop: put these items, in this order, into a section (moving any that came from elsewhere). */
+    reorderItems(sectionId, ids) {
+      if (!one('SELECT id FROM sections WHERE id = ?', [sectionId])) throw new Error('No such section');
+      tx(() => ids.forEach((id, i) => run('UPDATE items SET section_id = ?, position = ? WHERE id = ?', [sectionId, i, Number(id)])));
+    },
+    /** Undo for drag and drop: put items back exactly where they were. */
+    restorePlacement(list) {
+      tx(() => list.forEach((p) => run('UPDATE items SET section_id = ?, position = ? WHERE id = ?', [p.sectionId, p.position ?? null, p.id])));
+    },
+    /** Back to automatic order (stalest first) for a section. */
+    clearOrder(sectionId) {
+      tx(() => run('UPDATE items SET position = NULL WHERE section_id = ?', [sectionId]));
+    },
+    reorderSections(ids) {
+      tx(() => ids.forEach((id, i) => run('UPDATE sections SET position = ? WHERE id = ?', [i + 1, Number(id)])));
     },
     deleteItem(id) {
       tx(() => run('DELETE FROM items WHERE id = ?', [id]));
