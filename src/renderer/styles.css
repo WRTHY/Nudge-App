@@ -122,3 +122,10 @@ h1 { font: 650 26px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0;
 .step-form label { display: block; color: var(--mute); font-size: 13px; margin: 6px 0 8px; }
 .step-form input { width: 100%; font-size: 15px; }
 .row-step { display: block; color: var(--mute); font-size: 12px; margin-top: 2px; }
+
+/* focus timer */
+.clock { margin-top: 14px; }
+.clock b { display: block; font: 650 44px/1 var(--font-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.clock-bar { height: 6px; border-radius: 3px; background: var(--surface-3, var(--surface-2)); margin-top: 10px; overflow: hidden; }
+.clock-bar i { display: block; height: 100%; width: 0; background: var(--brand, var(--accent)); border-radius: 3px; transition: width 1s linear; }
+.next.fresh .clock-bar i { background: var(--fresh); }

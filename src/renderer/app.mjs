@@ -8,6 +8,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 let state = { sections: [], items: [] };
 let openItem = null;
+let focus = null; // the running "Start 10 min" timer, from the main process
 let askStep = null; // item id: after a win on the suggestion, ask for the next tiny step
 let renaming = null;
 let addKind = 'project';
@@ -75,8 +76,44 @@ function render() {
   renderSections(sections, items);
 }
 
+const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+function renderFocus(el, item) {
+  const done = focus.finished;
+  el.className = `next focus${done ? ' fresh' : ''}`;
+  el.innerHTML = `<div class="next-label"><span>${done ? `${focus.minutes} minutes done. That's a win.` : 'Focusing'}</span><span class="chip">${done ? 'Logged for today' : 'Counts already'}</span></div>
+    <p class="next-title"></p>
+    ${item && item.nextStep ? '<div class="step"><span class="step-label">Start with</span><span class="step-text"></span></div>' : ''}
+    <div class="clock"><b id="clock">${done ? 'Done' : mmss(focus.remainingMs)}</b><div class="clock-bar"><i id="clockBar"></i></div></div>
+    <div class="next-actions">
+      ${done
+        ? '<button class="primary" data-f="extend">Keep going, +10 min</button><button class="secondary" data-f="stop">Stop here</button>'
+        : '<button class="secondary" data-f="extend">+10 min</button><button class="ghost" data-f="stop">Stop (still counts)</button>'}
+    </div>`;
+  el.querySelector('.next-title').textContent = focus.title;
+  if (item && item.nextStep) el.querySelector('.step-text').textContent = item.nextStep;
+  tickClock();
+  el.querySelector('[data-f=extend]').onclick = () => api.timer.extend(10);
+  el.querySelector('[data-f=stop]').onclick = async () => {
+    const id = focus.itemId;
+    await api.timer.stop();
+    askStep = id; // leave yourself a step for next time
+    load();
+  };
+}
+
+function tickClock() {
+  const c = $('clock'), bar = $('clockBar');
+  if (!focus || !c || focus.finished) { if (bar) bar.style.width = '100%'; return; }
+  const left = Math.max(0, focus.endsAt - Date.now());
+  c.textContent = mmss(left);
+  bar.style.width = `${Math.round((1 - left / (focus.endsAt - focus.startedAt)) * 100)}%`;
+}
+setInterval(tickClock, 1000);
+
 function renderNext(sections, items) {
   const el = $('next');
+  if (focus) { renderFocus(el, items.find((i) => i.id === focus.itemId)); return; }
   const asked = askStep && items.find((i) => i.id === askStep);
   if (asked) {
     el.className = 'next fresh';
@@ -117,8 +154,9 @@ function renderNext(sections, items) {
       : `<button class="link" data-a="editStep">+ Add a tiny first step</button>`}</div>
     <div class="next-meter"><b>${d ?? daysSince(item.createdAt)}</b><span>${d == null ? 'days since you added it' : d === 1 ? 'day since you touched it' : 'days since you touched it'}</span></div>
     <div class="next-actions">
-      <button class="primary" data-a="touch">${item.kind === 'task' ? 'Done' : 'Did it today'}</button>
-      <button class="secondary" data-a="snooze">Not today</button>
+      <button class="primary" data-a="start">Start 10 min</button>
+      <button class="secondary" data-a="touch">${item.kind === 'task' ? 'Done' : 'Did it today'}</button>
+      <button class="ghost" data-a="snooze">Not today</button>
     </div>`;
   el.querySelector('.chip').textContent = sec ? sec.name : '';
   el.querySelector('.next-title').textContent = item.title;
@@ -134,6 +172,7 @@ function renderNext(sections, items) {
     inp.onkeydown = (e) => { if (e.key === 'Escape') render(); };
   };
   el.querySelector('[data-a=touch]').onclick = () => { if (item.kind !== 'task') askStep = item.id; touch(item); };
+  el.querySelector('[data-a=start]').onclick = async () => { focus = await api.timer.start(item.id, item.title, 10); load(); };
   el.querySelector('[data-a=snooze]').onclick = () => {
     const prev = item.snoozedUntil ?? null;
     act(() => api.updateItem(item.id, { snoozedUntil: dayKey() }));
@@ -358,6 +397,8 @@ document.addEventListener('keydown', (e) => {
 });
 
 api.onRefresh(load);
+api.onTimer((t) => { focus = t; render(); });
+api.timer.get().then((t) => { focus = t; render(); });
 setInterval(load, 30 * 60 * 1000);
 api.settings().then((s) => $('pin').setAttribute('aria-pressed', String(!!s.alwaysOnTop)));
 load();

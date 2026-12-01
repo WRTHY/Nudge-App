@@ -1,15 +1,36 @@
 // Electron main process: one small window, a tray icon, and the local database.
 
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, shell, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { openDatabase } = require('./db');
+const { openDatabase, localDay } = require('./db');
 const { readWorkbookFile } = require('./importer');
+const { FocusTimer } = require('./timer');
 
 let win = null;
 let tray = null;
 let db = null;
 let quitting = false;
+
+// Broadcast to every open window (the main window, and later the strip).
+function broadcast(channel, payload) {
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, payload);
+}
+
+const timer = new FocusTimer({
+  onChange: (t) => {
+    broadcast('timer', t);
+    if (tray) tray.setToolTip(t && !t.finished ? `Task Tracker · ${t.title} · ${Math.ceil(t.remainingMs / 60000)} min left` : 'Task Tracker');
+  },
+  onFinish: (t) => {
+    if (Notification.isSupported()) {
+      const n = new Notification({ title: '10 minutes done. That counts.', body: `${t.title}: keep going or stop here, either way it's a win.`, icon: ICON, silent: false });
+      n.on('click', () => { if (win) { win.show(); win.focus(); } });
+      n.show();
+    }
+    if (win && !win.isFocused()) win.flashFrame(true);
+  },
+});
 
 const ICON = path.join(__dirname, '..', '..', 'build', 'icon.png');
 const TRAY_ICON = path.join(__dirname, '..', '..', 'build', 'tray.png');
@@ -71,7 +92,7 @@ function createWindow() {
   });
   // Re-render when the window comes back (days may have rolled over).
   win.on('show', () => win.webContents.send('refresh'));
-  win.on('focus', () => win.webContents.send('refresh'));
+  win.on('focus', () => { win.webContents.send('refresh'); win.flashFrame(false); });
 }
 
 function toggleWindow() {
@@ -132,6 +153,17 @@ function registerIpc() {
     if (!parsed.years.length) throw new Error('No sheets named by year (like "2025") with Monday–Sunday columns were found.');
     return { ...db.importData(parsed), years: parsed.years };
   });
+  // Starting a timer counts as working on the project today: the win is starting.
+  handle('timer:start', (itemId, title, minutes) => {
+    const touchedToday = db.touchesFor(itemId).some((t) => t.day === localDay(Date.now()));
+    if (!touchedToday) db.touch(itemId);
+    const t = timer.start(itemId, title, minutes || 10);
+    broadcast('refresh');
+    return t;
+  });
+  handle('timer:extend', (minutes) => timer.extend(minutes || 10));
+  handle('timer:stop', () => { timer.stop(); return null; });
+  handle('timer:get', () => timer.get());
   handle('app:settings', () => readSettings());
   handle('app:setAlwaysOnTop', (on) => { writeSettings({ alwaysOnTop: !!on }); win.setAlwaysOnTop(!!on); return !!on; });
   handle('app:exportJson', async () => {
