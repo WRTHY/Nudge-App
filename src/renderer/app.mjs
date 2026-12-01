@@ -402,10 +402,10 @@ $('add').addEventListener('submit', (e) => {
   act(() => api.addItem({ ...parsed, sectionId, kind: addKind === 'repeat' ? 'project' : addKind, repeatDays: addKind === 'repeat' ? addDays : null }));
 });
 
-document.querySelectorAll('.seg button').forEach((b) => {
+document.querySelectorAll('#add .seg button').forEach((b) => {
   b.onclick = () => {
     addKind = b.dataset.kind;
-    document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelectorAll('#add .seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     $('addDays').hidden = addKind !== 'repeat';
     $('addDays').innerHTML = daysHtml(addDays);
   };
