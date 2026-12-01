@@ -1,0 +1,30 @@
+{
+  "name": "desktop-task-tracker",
+  "version": "0.1.0",
+  "description": "A small desktop tracker for tasks and projects that suggests what to pick up next.",
+  "main": "src/main/main.js",
+  "author": "James Usher",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.*",
+    "dist": "electron-builder --win",
+    "dist:dir": "electron-builder --win --dir"
+  },
+  "dependencies": {
+    "sql.js": "1.17.0"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "dev.jamesusher.tasktracker",
+    "productName": "Task Tracker",
+    "files": ["src/**/*", "build/icon.png", "build/tray.png", "package.json"],
+    "asarUnpack": ["node_modules/sql.js/dist/sql-wasm.wasm"],
+    "win": { "target": ["nsis", "portable"], "icon": "build/icon.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+  }
+}
