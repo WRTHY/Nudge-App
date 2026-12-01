@@ -79,6 +79,16 @@ This writes an installer and a portable `.exe` to `dist/`. GitHub Actions also b
 
 The latest installer and portable `.exe` are always on the repo's **Releases** page. To publish a new one, push a tag like `v0.3.0`, or run the **Release** workflow from the Actions tab with a tag name. It runs the tests, builds on Windows, and attaches both `.exe` files to a release marked as latest.
 
+Bump `version` in `package.json` before releasing, since that number is what the app shows and what the updater compares.
+
+## Updates
+
+- The version you're running is at the bottom of the **⋯** menu and in the tray menu and tooltip.
+- **Installed app:** checks GitHub Releases 15 seconds after starting and every 4 hours, and downloads a new version in the background. When it's ready, a banner and a notification offer **Restart to update**. If you ignore them, the update installs the next time you quit. Your data folder is never touched.
+- **Portable app:** it can't replace itself. It checks the same way, and shows a **Download** banner that opens the Releases page.
+- **Only one copy runs at a time.** Opening the app again brings back the running window. If the copy you open is a newer version than the one hiding in the tray, the old one quits and the new one takes over, so you never end up looking at a stale build.
+- **Start with Windows** always points at the copy you ran most recently.
+
 ## Tests
 
 ```powershell
@@ -95,6 +105,7 @@ All colours, fonts and corner radii are tokens in [`src/renderer/theme.css`](src
 
 ```
 src/main/main.js        Electron main process: window, tray, IPC
+src/main/updater.js     Update checks (electron-updater for the installer, a release check for portable)
 src/main/preload.js     The bridge exposed to the window as window.tracker
 src/main/db.js          SQLite (sql.js) database, schema and migrations
 src/renderer/           The UI: index.html, theme.css, styles.css, app.mjs
