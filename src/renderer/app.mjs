@@ -68,11 +68,12 @@ function render() {
 
   const sel = $('addSection');
   const cur = sel.value;
-  sel.innerHTML = sections.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  sel.innerHTML = sections.filter((s) => s.name !== 'Inbox').map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
   if (sections.some((s) => String(s.id) === cur)) sel.value = cur;
 
   renderNext(sections, items, today);
   renderRoutines(items);
+  renderInbox(sections, items);
   renderSections(sections, items);
 }
 
@@ -133,7 +134,7 @@ function renderNext(sections, items) {
     el.querySelector('#stepSkip').onclick = () => { askStep = null; render(); };
     return;
   }
-  const [top] = suggest(items, sections);
+  const [top] = suggest(notInbox(items), sections);
   const live = items.filter((i) => !i.doneAt).length;
   if (!top) {
     el.className = 'next empty';
@@ -182,7 +183,7 @@ function renderNext(sections, items) {
 
 function renderRoutines(items) {
   const el = $('routines');
-  const list = checklist(items);
+  const list = checklist(notInbox(items));
   el.hidden = !list.length;
   el.innerHTML = list.map(({ item, status }) => {
     const meta = status.late
@@ -201,9 +202,35 @@ $('routines').addEventListener('click', (e) => {
   if (item) touch(item);
 });
 
+const inboxId = () => state.sections.find((s) => s.name === 'Inbox')?.id;
+const notInbox = (items) => { const id = inboxId(); return id ? items.filter((i) => i.sectionId !== id) : items; };
+
+/** Captured items waiting to be filed. One click files each into a section. */
+function renderInbox(sections, items) {
+  const el = $('inbox');
+  const id = inboxId();
+  const list = id ? items.filter((i) => i.sectionId === id && !i.doneAt) : [];
+  el.hidden = !list.length;
+  if (!list.length) return;
+  const targets = sections.filter((s) => s.id !== id);
+  el.innerHTML = `<div class="inbox-head"><h3>Inbox</h3><span class="meta">${list.length} to sort · file each one into a section</span></div>
+    ${list.map((i) => `<div class="inbox-row" data-id="${i.id}">
+      <span class="title">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}</span>
+      <div class="file-to">${targets.map((s) => `<button class="chip-btn" data-file="${s.id}">${esc(s.name)}</button>`).join('')}<button class="chip-btn ghosty" data-drop aria-label="Delete ${esc(i.title)}">×</button></div>
+    </div>`).join('')}`;
+}
+$('inbox').addEventListener('click', (e) => {
+  const row = e.target.closest('.inbox-row');
+  if (!row) return;
+  const item = state.items.find((i) => i.id === Number(row.dataset.id));
+  const f = e.target.closest('[data-file]');
+  if (f && item) act(() => api.updateItem(item.id, { sectionId: Number(f.dataset.file) }));
+  if (e.target.closest('[data-drop]') && item) deleteItem(item);
+});
+
 function renderSections(sections, items) {
   const quiet = sectionQuiet(items, sections);
-  $('sections').innerHTML = sections.map((s) => {
+  $('sections').innerHTML = sections.filter((s) => s.name !== 'Inbox').map((s) => {
     const rows = items.filter((i) => i.sectionId === s.id && !i.doneAt)
       .sort((a, b) => (daysSince(b.lastTouched) ?? 1e9) - (daysSince(a.lastTouched) ?? 1e9) || a.createdAt - b.createdAt);
     const q = quiet[s.id];
@@ -367,6 +394,7 @@ $('menu').addEventListener('click', async (e) => {
     const id = await api.addSection(uniqueName('New section')).catch((err) => toast(err.message));
     if (id) { renaming = id; await load(); }
   }
+  if (m === 'capture') api.openCapture();
   if (m === 'import') {
     try {
       const res = await api.importCalendar();
@@ -397,6 +425,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 api.onRefresh(load);
+api.captureKey?.().then((k) => { if (k) $('captureTip').textContent = `Tip: press ${k} anywhere in Windows to capture a thought without opening this window.`; });
 api.onTimer((t) => { focus = t; render(); });
 api.timer.get().then((t) => { focus = t; render(); });
 setInterval(load, 30 * 60 * 1000);

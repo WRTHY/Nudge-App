@@ -1,6 +1,6 @@
 // Electron main process: one small window, a tray icon, and the local database.
 
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, shell, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, shell, Notification, globalShortcut, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { openDatabase, localDay } = require('./db');
@@ -101,12 +101,47 @@ function toggleWindow() {
   else { win.show(); win.focus(); }
 }
 
+/* ---------- quick capture: a one-line box from anywhere ---------- */
+
+let captureWin = null;
+let captureKey = null;
+const CAPTURE_KEYS = ['CommandOrControl+Shift+Space', 'CommandOrControl+Alt+Space', 'CommandOrControl+Alt+N'];
+
+function showCapture() {
+  if (!captureWin || captureWin.isDestroyed()) {
+    captureWin = new BrowserWindow({
+      width: 560, height: 132, frame: false, resizable: false, movable: true, skipTaskbar: true,
+      alwaysOnTop: true, show: false, transparent: true, backgroundColor: '#00000000', title: 'Quick capture',
+      webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    captureWin.setAlwaysOnTop(true, 'pop-up-menu');
+    captureWin.loadFile(path.join(__dirname, '..', 'renderer', 'capture.html'));
+    captureWin.on('blur', () => captureWin.hide());
+  }
+  // Open on the screen the mouse is on, a little above centre.
+  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const [w, h] = captureWin.getSize();
+  captureWin.setPosition(Math.round(workArea.x + (workArea.width - w) / 2), Math.round(workArea.y + workArea.height * 0.22 - h / 2));
+  const reveal = () => { captureWin.show(); captureWin.focus(); captureWin.webContents.send('capture:open'); };
+  if (captureWin.webContents.isLoading()) captureWin.webContents.once('did-finish-load', reveal); else reveal();
+}
+
+function registerCaptureKey() {
+  const wanted = readSettings().captureShortcut;
+  for (const key of [wanted, ...CAPTURE_KEYS].filter(Boolean)) {
+    try { if (globalShortcut.register(key, showCapture)) { captureKey = key; return key; } } catch { /* invalid accelerator */ }
+  }
+  return null;
+}
+const keyLabel = (k) => (k || '').replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + ');
+
 function createTray() {
   const img = nativeImage.createFromPath(TRAY_ICON).resize({ width: 16, height: 16, quality: 'best' });
   tray = new Tray(img);
   tray.setToolTip('Task Tracker');
   const build = () => Menu.buildFromTemplate([
     { label: 'Show / hide', click: toggleWindow },
+    { label: captureKey ? `Quick capture    ${keyLabel(captureKey)}` : 'Quick capture', click: showCapture },
     { label: 'Keep on top', type: 'checkbox', checked: !!readSettings().alwaysOnTop,
       click: (m) => { writeSettings({ alwaysOnTop: m.checked }); win.setAlwaysOnTop(m.checked); win.webContents.send('refresh'); } },
     { label: 'Start with Windows', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin,
@@ -164,6 +199,14 @@ function registerIpc() {
   handle('timer:extend', (minutes) => timer.extend(minutes || 10));
   handle('timer:stop', () => { timer.stop(); return null; });
   handle('timer:get', () => timer.get());
+  handle('capture:save', (text) => {
+    const res = db.capture(text);
+    broadcast('refresh');
+    return res;
+  });
+  handle('capture:show', () => showCapture());
+  handle('capture:close', () => { if (captureWin) captureWin.hide(); });
+  handle('capture:key', () => keyLabel(captureKey));
   handle('app:settings', () => readSettings());
   handle('app:setAlwaysOnTop', (on) => { writeSettings({ alwaysOnTop: !!on }); win.setAlwaysOnTop(!!on); return !!on; });
   handle('app:exportJson', async () => {
@@ -186,8 +229,10 @@ if (!app.requestSingleInstanceLock()) {
     db = await openDatabase(path.join(app.getPath('userData'), 'tracker.sqlite'), { wasmPath: wasmPath() });
     registerIpc();
     createWindow();
+    registerCaptureKey();
     createTray();
   });
+  app.on('will-quit', () => globalShortcut.unregisterAll());
   app.on('before-quit', () => { quitting = true; });
   app.on('window-all-closed', () => { /* stay in the tray */ });
 }

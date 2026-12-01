@@ -244,6 +244,38 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       });
     },
 
+    /**
+     * Quick capture from the global hotkey. "#music Finish chorus" goes to the section whose name
+     * starts with "music"; anything else lands in Inbox (created on first use). A trailing "!" marks priority.
+     */
+    capture(text) {
+      let t = String(text || '').trim();
+      if (!t) throw new Error('Nothing to capture');
+      let section = null;
+      const tag = /^#(\S+)\s+/.exec(t);
+      if (tag) {
+        const want = tag[1].toLowerCase();
+        section = all('SELECT id, name FROM sections ORDER BY position, id').find((s) => s.name.toLowerCase().startsWith(want));
+        if (section) t = t.slice(tag[0].length);
+      }
+      const priority = /!\s*$/.test(t);
+      t = t.replace(/!+\s*$/, '').trim();
+      if (!t) throw new Error('Nothing to capture');
+      if (!section) section = api.inbox();
+      const id = api.addItem({ sectionId: section.id, title: t, priority });
+      return { id, section: section.name, title: t };
+    },
+    /** The Inbox section, created at the top on first use. */
+    inbox() {
+      const found = one("SELECT id, name FROM sections WHERE name = 'Inbox'");
+      if (found) return found;
+      tx(() => {
+        run('UPDATE sections SET position = position + 1');
+        run("INSERT INTO sections (name, position, created_at) VALUES ('Inbox', 0, ?)", [now()]);
+      });
+      return one("SELECT id, name FROM sections WHERE name = 'Inbox'");
+    },
+
     /* ---------- measurements and journal ---------- */
 
     lifeSnapshot() {

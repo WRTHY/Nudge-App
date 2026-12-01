@@ -1,0 +1,17 @@
+html, body { margin: 0; background: transparent; color: var(--ink); font: 14px/1.4 var(--font); -webkit-font-smoothing: antialiased; overflow: hidden; }
+* { box-sizing: border-box; }
+body { padding: 10px; }
+.cap { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: var(--radius); padding: 0 12px 0 14px; height: 60px;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -12px rgb(0 0 0 / .6); }
+.cap:focus-within { box-shadow: 0 0 0 2px var(--accent), 0 18px 40px -12px rgb(0 0 0 / .6); }
+.cap-icon { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--accent-text, var(--accent)); stroke-width: 2.4; stroke-linecap: round; }
+.cap input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: 500 18px/1 var(--font); color: var(--ink); }
+.cap input::placeholder { color: var(--mute); font-weight: 400; }
+kbd { font: 600 11px var(--font); color: var(--mute); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+.cap-hint { margin: 8px 6px 0; font-size: 12px; color: var(--mute); text-shadow: 0 1px 2px var(--bg); }
+.cap-hint.ok { color: var(--fresh); }
+.cap-hint.err { color: var(--stale); }
+@media (prefers-reduced-motion: no-preference) {
+  .cap.saved { animation: pop .35s cubic-bezier(.34, 1.56, .64, 1); }
+  @keyframes pop { 40% { transform: scale(.98); } }
+}
