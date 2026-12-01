@@ -99,7 +99,7 @@ Covers the suggestion logic, the measurement maths, the spreadsheet import (on a
 
 ## Restyling
 
-All colours, fonts and corner radii are tokens in [`src/renderer/theme.css`](src/renderer/theme.css). It follows the Windows light or dark setting. The palette is the "Cream & Violet" theme from the [portfolio](https://github.com/WRTHY/portfolio-usher): cream and violet in light mode, slate and soft violet in dark. Text uses General Sans when it's installed (it isn't bundled), otherwise Segoe UI.
+All colours, fonts and corner radii are tokens in [`src/renderer/theme.css`](src/renderer/theme.css). It follows the Windows light or dark setting unless you pick **Light** or **Dark** under **Theme** in the **⋯** menu (or the tray menu). The palette is the "Cream & Violet" theme from the [portfolio](https://github.com/WRTHY/portfolio-usher): cream and violet in light mode, slate and soft violet in dark. Text uses General Sans when it's installed (it isn't bundled), otherwise Segoe UI.
 
 ## Project layout
 
