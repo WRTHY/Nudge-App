@@ -11,6 +11,7 @@ let db = null;
 let quitting = false;
 
 const ICON = path.join(__dirname, '..', '..', 'build', 'icon.png');
+const TRAY_ICON = path.join(__dirname, '..', '..', 'build', 'tray.png');
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 
 function readSettings() {
@@ -79,7 +80,7 @@ function toggleWindow() {
 }
 
 function createTray() {
-  const img = nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 });
+  const img = nativeImage.createFromPath(TRAY_ICON).resize({ width: 16, height: 16, quality: 'best' });
   tray = new Tray(img);
   tray.setToolTip('Task Tracker');
   const build = () => Menu.buildFromTemplate([
