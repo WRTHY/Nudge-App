@@ -1,38 +1,64 @@
-/* Brand tokens. Swap these to restyle the whole app. */
+/* Brand tokens. Swap these to restyle the whole app.
+   Greys and accents follow Radix Colors (mauve + violet), the Radix Themes look
+   with radius set to "large". Motion tokens give every control the same press. */
 :root {
   --font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-display: "Inter", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
 
-  --bg: #0b0b0c;
-  --surface: #151517;
-  --surface-2: #1d1d20;
-  --line: #2a2a2e;
-  --ink: #f2f2f3;
-  --mute: #8d8d95;
-  --accent: #4f7cff;
+  /* dark (Radix mauve-dark 1-12, violet-dark) */
+  --bg: #121113;
+  --surface: #1a191b;
+  --surface-2: #232225;
+  --surface-3: #2b292d;
+  --line: #323035;
+  --line-strong: #49474e;
+  --ink: #eeeef0;
+  --mute: #b5b2bc;
+  --accent: #7d66d9;
+  --accent-soft: #33255b;
+  --accent-text: #baa7ff;
   --accent-ink: #ffffff;
+  --accent-edge: #4a2bb3;
+  --brand: linear-gradient(120deg, #3b6cff, #8b4dff 55%, #ff4fa3);
 
-  --fresh: #3ccf8a;
-  --ok: #4f7cff;
-  --slipping: #f0b43a;
-  --stale: #ff6b57;
+  --fresh: #30a46c;
+  --ok: #7d66d9;
+  --slipping: #ffc53d;
+  --stale: #ff6369;
 
-  --radius: 12px;
-  --radius-sm: 8px;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --radius-xs: 7px;
+
+  --shadow-card: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px -12px rgb(0 0 0 / .5);
+  --shadow-pop: 0 0 0 1px var(--line), 0 12px 32px -8px rgb(0 0 0 / .55);
+
+  /* the "creamy click": quick travel down, soft overshooting return */
+  --press-down: 60ms ease-out;
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --press-up: 320ms var(--spring);
+  --press-scale: .97;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #ffffff;
-    --surface: #f5f5f7;
-    --surface-2: #ececf0;
-    --line: #e3e3e8;
-    --ink: #111113;
-    --mute: #6b6b74;
-    --accent: #2f5bea;
-    --fresh: #12945a;
-    --ok: #2f5bea;
-    --slipping: #b97800;
-    --stale: #d9412b;
+    --bg: #fdfcfd;
+    --surface: #faf9fb;
+    --surface-2: #f2eff3;
+    --surface-3: #eae7ec;
+    --line: #e3dfe6;
+    --line-strong: #c8c5cd;
+    --ink: #211f26;
+    --mute: #65636d;
+    --accent: #6e56cf;
+    --accent-soft: #ede9fe;
+    --accent-text: #6550b9;
+    --accent-edge: #4a2bb3;
+    --fresh: #218358;
+    --ok: #6e56cf;
+    --slipping: #ab6400;
+    --stale: #ce2c31;
+    --shadow-card: 0 0 0 1px var(--line), 0 1px 2px rgb(30 20 50 / .05), 0 8px 24px -14px rgb(30 20 50 / .18);
+    --shadow-pop: 0 0 0 1px var(--line), 0 12px 32px -10px rgb(30 20 50 / .25);
   }
 }

@@ -1,0 +1,70 @@
+/* Radix Themes surfaces + HeroUI-style press. Loaded last so it refines styles.css and life.css. */
+
+/* surfaces: soft ring + shadow instead of hard borders */
+.next, .routines, .panel { border: 0; box-shadow: var(--shadow-card); }
+.next.slipping { box-shadow: 0 0 0 1px color-mix(in srgb, var(--slipping) 45%, var(--line)), 0 8px 24px -14px color-mix(in srgb, var(--slipping) 40%, transparent); }
+.next.stale { box-shadow: 0 0 0 1px color-mix(in srgb, var(--stale) 55%, var(--line)), 0 8px 24px -14px color-mix(in srgb, var(--stale) 45%, transparent); }
+.menu { border: 0; border-radius: var(--radius-sm); box-shadow: var(--shadow-pop); padding: 6px; }
+.menu button { border-radius: var(--radius-xs); }
+.toast { border-radius: var(--radius-sm); }
+
+/* inputs */
+.add input, .add-row select, .field, .edit input, .edit select { border-radius: var(--radius-sm); border-color: var(--line); background: var(--surface); }
+.add input:focus, .field:focus, .edit input:focus, .edit select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
+
+/* segmented controls and tabs: a raised pill for the selected option */
+.seg, .tabs { border: 0; background: var(--surface-2); border-radius: var(--radius-sm); padding: 3px; }
+.seg button, .tabs button { border-radius: var(--radius-xs); }
+.seg button[aria-pressed="true"], .tabs button[aria-selected="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgb(0 0 0 / .18); }
+
+/* buttons */
+.primary, .btn-sm.primary {
+  background: var(--brand); color: #fff; border: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 3px 0 var(--accent-edge), 0 6px 14px -4px rgb(74 43 179 / .45);
+}
+.primary:hover, .btn-sm.primary:hover { filter: brightness(1.07); }
+.secondary, .btn-sm, .edit .small { background: var(--surface-2); border: 0; box-shadow: inset 0 0 0 1px var(--line); border-radius: var(--radius-sm); }
+.secondary:hover, .btn-sm:hover, .edit .small:hover { background: var(--surface-3); }
+.ghost, .link { border-radius: var(--radius-xs); }
+.icon-btn { border-radius: var(--radius-sm); }
+.icon-btn[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft); }
+.days button { border-radius: var(--radius-xs); }
+.days button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
+.tag.rep { color: var(--accent-text); }
+.row .title:hover { color: var(--accent-text); }
+
+/* checks: a rounded square that squashes when pressed */
+.check { border-radius: 9px; border: 1.5px solid var(--line-strong); }
+.check.on { background: var(--fresh); border-color: var(--fresh); }
+
+/* lists breathe a little more */
+.row { border-bottom-color: var(--line); padding: 9px 0; }
+.row .dot { border-radius: 3px; }
+.chip-e, .next-label .chip { background: var(--surface-3); }
+.lifts div { border-radius: var(--radius-sm); }
+.bar { height: 6px; border-radius: 3px; }
+.bar i { border-radius: 3px; background: var(--brand); }
+.bar.done i { background: var(--fresh); }
+
+/* the press. Everything goes down fast and springs back. */
+@media (prefers-reduced-motion: no-preference) {
+  button, .check, .row .title {
+    transition: transform var(--press-up), box-shadow var(--press-up), background-color .15s, color .15s, border-color .15s, filter .15s;
+  }
+  button:active, .check:active {
+    transform: scale(var(--press-scale));
+    transition: transform var(--press-down), box-shadow var(--press-down), background-color .15s, color .15s;
+  }
+  .icon-btn:active, .days button:active, .chip-e button:active { transform: scale(.9); }
+  .check:active { transform: scale(.86); }
+  .primary:active, .btn-sm.primary:active {
+    transform: translateY(3px) scale(.99);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), 0 0 0 var(--accent-edge), 0 2px 5px -2px rgb(74 43 179 / .4);
+  }
+  .menu:not([hidden]) { animation: pop .22s var(--spring); transform-origin: top right; }
+  @keyframes pop { from { opacity: 0; transform: scale(.94) translateY(-4px); } to { opacity: 1; transform: none; } }
+  .toast:not([hidden]) { animation: rise-in .3s var(--spring); }
+  @keyframes rise-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+}
