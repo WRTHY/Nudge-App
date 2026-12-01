@@ -27,6 +27,7 @@ The weights live in [`src/renderer/scoring.mjs`](src/renderer/scoring.mjs) if yo
 - `Ctrl+N` jumps to the add box.
 - **Quick capture from anywhere:** press `Ctrl+Shift+Space` in any app to get a one-line box. Enter saves it to an **Inbox** at the top of the Projects tab, where one click files each item into a section. Start with `#music` (or the start of any section name) to file it straight away, and end with `!` for priority. If that shortcut is taken, the app falls back to `Ctrl+Alt+Space`, then `Ctrl+Alt+N`. The tray menu shows which one is active, and you can set your own with `captureShortcut` in `settings.json` in the data folder.
 - **Start 10 min** on the suggestion starts a short timer and counts as working on the project today. When time's up, a notification tells you it counts, and you can keep going or stop.
+- **Next-up strip:** a slim bar that stays on top of every window (top-right of your main screen by default, drag it anywhere). It shows only the one thing to pick up next, or its first tiny step, with ▶ to start 10 minutes and ✓ for done. While a timer runs it shows the countdown. Click the text to open the app. × hides it; turn it back on from the tray (**Show next-up strip**).
 - Each project can have a **next tiny step**, shown as "Start with …" on the suggestion.
 - **⋯ → Export backup** saves everything as JSON.
 

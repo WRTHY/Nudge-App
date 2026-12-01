@@ -426,7 +426,7 @@ document.addEventListener('keydown', (e) => {
 
 api.onRefresh(load);
 api.captureKey?.().then((k) => { if (k) $('captureTip').textContent = `Tip: press ${k} anywhere in Windows to capture a thought without opening this window.`; });
-api.onTimer((t) => { focus = t; render(); });
+api.onTimer((t) => { if (focus && !t) askStep = focus.itemId; focus = t; render(); }); // stopped anywhere: ask for the next step
 api.timer.get().then((t) => { focus = t; render(); });
 setInterval(load, 30 * 60 * 1000);
 api.settings().then((s) => $('pin').setAttribute('aria-pressed', String(!!s.alwaysOnTop)));
