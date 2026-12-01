@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+  <title>Quick capture</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="capture.css">
+</head>
+<body>
+  <form class="cap" id="cap" autocomplete="off">
+    <svg class="cap-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <input id="capText" placeholder="Capture a thought, task or idea…" aria-label="Quick capture" maxlength="160" spellcheck="true">
+    <kbd>Enter</kbd>
+  </form>
+  <p class="cap-hint" id="capHint">Goes to your Inbox. Start with #music (or any section name) to file it, end with ! for priority. Esc to close.</p>
+  <script type="module" src="capture.mjs"></script>
+</body>
+</html>

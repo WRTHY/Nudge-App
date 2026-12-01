@@ -24,6 +24,7 @@
         <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
       </button>
       <div class="menu" id="menu" hidden>
+        <button data-m="capture">Quick capture…</button>
         <button data-m="newSection">New section</button>
         <button data-m="import">Import Year Calendar (.xlsx)…</button>
         <button data-m="export">Export backup…</button>
@@ -40,6 +41,7 @@
   <div id="view-today">
   <section class="next" id="next" aria-live="polite"></section>
   <section class="routines" id="routines" hidden></section>
+  <section class="inbox" id="inbox" hidden></section>
 
   <form class="add" id="add" autocomplete="off">
     <input id="addText" placeholder="Add a task or project" aria-label="New item">
@@ -53,6 +55,7 @@
       <button type="submit" class="primary">Add</button>
     </div>
     <div class="days" id="addDays" hidden role="group" aria-label="Repeat on"></div>
+    <p class="capture-tip" id="captureTip"></p>
   </form>
 
   <main id="sections"></main>

@@ -33,5 +33,10 @@ contextBridge.exposeInMainWorld('tracker', {
     stop: call('timer:stop'),
     get: call('timer:get'),
   },
+  capture: call('capture:save'),
+  closeCapture: call('capture:close'),
+  openCapture: call('capture:show'),
+  captureKey: call('capture:key'),
+  onCaptureOpen: (fn) => ipcRenderer.on('capture:open', () => fn()),
   onTimer: (fn) => ipcRenderer.on('timer', (_e, t) => fn(t)),
 });

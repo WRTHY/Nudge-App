@@ -149,3 +149,21 @@ test('next tiny step is saved, trimmed, cleared and survives delete/restore', as
   db.updateItem(id, { nextStep: '   ' });
   assert.equal(find(db, id).nextStep, null);
 });
+
+test('quick capture goes to Inbox, or to a #section', async () => {
+  const db = await openDatabase(tmpFile());
+  const a = db.capture('Email the venue about speakers!');
+  assert.equal(a.section, 'Inbox');
+  const snap = db.snapshot();
+  assert.equal(snap.sections[0].name, 'Inbox', 'Inbox is created at the top');
+  assert.equal(find(db, a.id).priority, 1);
+  assert.equal(find(db, a.id).title, 'Email the venue about speakers');
+  const b = db.capture('#mus  Try a new chord on the bridge');
+  assert.equal(b.section, 'Music');
+  assert.equal(find(db, b.id).title, 'Try a new chord on the bridge');
+  const c = db.capture('#nope keep the tag');
+  assert.equal(c.section, 'Inbox');
+  assert.equal(find(db, c.id).title, '#nope keep the tag');
+  assert.equal(db.snapshot().sections.filter((s) => s.name === 'Inbox').length, 1);
+  assert.throws(() => db.capture('   '), /Nothing/);
+});
