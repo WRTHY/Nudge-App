@@ -135,6 +135,39 @@ function registerCaptureKey() {
 }
 const keyLabel = (k) => (k || '').replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + ');
 
+/* ---------- the strip: one slim always-on-top bar with the next pick ---------- */
+
+let stripWin = null;
+
+function createStrip() {
+  if (stripWin && !stripWin.isDestroyed()) return stripWin;
+  const { workArea } = screen.getPrimaryDisplay();
+  const saved = readSettings().stripBounds;
+  const W = 380, H = 46;
+  stripWin = new BrowserWindow({
+    width: W, height: H,
+    x: saved ? saved.x : workArea.x + workArea.width - W - 16,
+    y: saved ? saved.y : workArea.y + 12,
+    frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true, transparent: true,
+    backgroundColor: '#00000000', focusable: true, show: false, title: 'Next up',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  // Above normal windows and most full-screen apps, so it can't get buried.
+  stripWin.setAlwaysOnTop(true, 'screen-saver');
+  stripWin.setVisibleOnAllWorkspaces(true);
+  stripWin.loadFile(path.join(__dirname, '..', 'renderer', 'strip.html'));
+  stripWin.once('ready-to-show', () => stripWin.showInactive());
+  stripWin.on('moved', () => writeSettings({ stripBounds: stripWin.getBounds() }));
+  stripWin.on('closed', () => { stripWin = null; });
+  return stripWin;
+}
+
+function setStrip(on) {
+  writeSettings({ strip: on });
+  if (on) createStrip();
+  else if (stripWin) stripWin.close();
+}
+
 function createTray() {
   const img = nativeImage.createFromPath(TRAY_ICON).resize({ width: 16, height: 16, quality: 'best' });
   tray = new Tray(img);
@@ -142,6 +175,7 @@ function createTray() {
   const build = () => Menu.buildFromTemplate([
     { label: 'Show / hide', click: toggleWindow },
     { label: captureKey ? `Quick capture    ${keyLabel(captureKey)}` : 'Quick capture', click: showCapture },
+    { label: 'Show next-up strip', type: 'checkbox', checked: readSettings().strip !== false, click: (m) => setStrip(m.checked) },
     { label: 'Keep on top', type: 'checkbox', checked: !!readSettings().alwaysOnTop,
       click: (m) => { writeSettings({ alwaysOnTop: m.checked }); win.setAlwaysOnTop(m.checked); win.webContents.send('refresh'); } },
     { label: 'Start with Windows', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin,
@@ -158,7 +192,15 @@ function createTray() {
 
 // IPC: every database call from the window goes through here.
 function registerIpc() {
-  const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
+  // After any change, tell the other windows (the strip, the main window) to refresh.
+  const READS = new Set(['db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide']);
+  const handle = (name, fn) => ipcMain.handle(name, async (e, ...args) => {
+    const res = await fn(...args);
+    if (!READS.has(name)) {
+      for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed() && w.webContents !== e.sender) w.webContents.send('refresh');
+    }
+    return res;
+  });
   handle('db:snapshot', () => db.snapshot());
   handle('db:addSection', (name) => db.addSection(name));
   handle('db:renameSection', (id, name) => db.renameSection(id, name));
@@ -205,6 +247,8 @@ function registerIpc() {
     return res;
   });
   handle('capture:show', () => showCapture());
+  handle('strip:openMain', () => { if (win) { win.show(); win.focus(); } });
+  handle('strip:hide', () => setStrip(false));
   handle('capture:close', () => { if (captureWin) captureWin.hide(); });
   handle('capture:key', () => keyLabel(captureKey));
   handle('app:settings', () => readSettings());
@@ -231,6 +275,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     registerCaptureKey();
     createTray();
+    if (readSettings().strip !== false) createStrip();
   });
   app.on('will-quit', () => globalShortcut.unregisterAll());
   app.on('before-quit', () => { quitting = true; });

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+  <title>Next up</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="strip.css">
+</head>
+<body>
+  <div class="strip" id="strip">
+    <span class="pulse" id="pulse" aria-hidden="true"></span>
+    <button class="what" id="what" title="Open Task Tracker"><span class="label" id="label">Next</span><span class="title" id="title">Loading…</span></button>
+    <span class="badge" id="badge" hidden></span>
+    <span class="clock" id="clock" hidden></span>
+    <div class="acts" id="acts"></div>
+  </div>
+  <script type="module" src="strip.mjs"></script>
+</body>
+</html>
