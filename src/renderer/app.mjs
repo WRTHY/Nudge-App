@@ -8,6 +8,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 let state = { sections: [], items: [] };
 let openItem = null;
+let askStep = null; // item id: after a win on the suggestion, ask for the next tiny step
 let renaming = null;
 let addKind = 'project';
 let addDays = [new Date().getDay()];
@@ -54,7 +55,7 @@ function toast(msg, undo) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('toast').hidden = true; undoFn = null; }, 5000);
 }
-$('toastUndo').onclick = () => { const f = undoFn; undoFn = null; $('toast').hidden = true; if (f) act(f); };
+$('toastUndo').onclick = () => { askStep = null; const f = undoFn; undoFn = null; $('toast').hidden = true; if (f) act(f); };
 
 /* ---------- render ---------- */
 
@@ -76,6 +77,25 @@ function render() {
 
 function renderNext(sections, items) {
   const el = $('next');
+  const asked = askStep && items.find((i) => i.id === askStep);
+  if (asked) {
+    el.className = 'next fresh';
+    el.innerHTML = `<div class="next-label"><span>Nice, that counts</span></div>
+      <p class="next-title"></p>
+      <form class="step-form" id="stepForm">
+        <label for="stepInput">What's the next tiny step? Make it something you could start in two minutes.</label>
+        <input id="stepInput" maxlength="140" placeholder="e.g. Open the session and listen to the chorus once">
+        <div class="next-actions"><button class="primary">Save step</button><button type="button" class="ghost" id="stepSkip">Skip</button></div>
+      </form>`;
+    el.querySelector('.next-title').textContent = asked.title;
+    const input = el.querySelector('#stepInput');
+    input.value = asked.nextStep || '';
+    input.focus();
+    input.select();
+    el.querySelector('#stepForm').onsubmit = (e) => { e.preventDefault(); const v = input.value; askStep = null; act(() => api.updateItem(asked.id, { nextStep: v })); };
+    el.querySelector('#stepSkip').onclick = () => { askStep = null; render(); };
+    return;
+  }
   const [top] = suggest(items, sections);
   const live = items.filter((i) => !i.doneAt).length;
   if (!top) {
@@ -92,6 +112,9 @@ function renderNext(sections, items) {
   el.innerHTML = `<div class="next-label"><span>Up next</span><span class="chip"></span></div>
     <p class="next-title"></p>
     <p class="next-why"></p>
+    <div class="step" data-step>${item.nextStep
+      ? `<span class="step-label">Start with</span><span class="step-text"></span><button class="link" data-a="editStep">Change</button>`
+      : `<button class="link" data-a="editStep">+ Add a tiny first step</button>`}</div>
     <div class="next-meter"><b>${d ?? daysSince(item.createdAt)}</b><span>${d == null ? 'days since you added it' : d === 1 ? 'day since you touched it' : 'days since you touched it'}</span></div>
     <div class="next-actions">
       <button class="primary" data-a="touch">${item.kind === 'task' ? 'Done' : 'Did it today'}</button>
@@ -100,7 +123,17 @@ function renderNext(sections, items) {
   el.querySelector('.chip').textContent = sec ? sec.name : '';
   el.querySelector('.next-title').textContent = item.title;
   el.querySelector('.next-why').textContent = reason;
-  el.querySelector('[data-a=touch]').onclick = () => touch(item);
+  if (item.nextStep) el.querySelector('.step-text').textContent = item.nextStep;
+  el.querySelector('[data-a=editStep]').onclick = () => {
+    const box = el.querySelector('[data-step]');
+    box.innerHTML = '<form class="step-inline"><input maxlength="140" aria-label="Next tiny step" placeholder="Something you could start in two minutes"><button class="btn-sm primary">Save</button></form>';
+    const inp = box.querySelector('input');
+    inp.value = item.nextStep || '';
+    inp.focus();
+    box.querySelector('form').onsubmit = (e) => { e.preventDefault(); act(() => api.updateItem(item.id, { nextStep: inp.value })); };
+    inp.onkeydown = (e) => { if (e.key === 'Escape') render(); };
+  };
+  el.querySelector('[data-a=touch]').onclick = () => { if (item.kind !== 'task') askStep = item.id; touch(item); };
   el.querySelector('[data-a=snooze]').onclick = () => {
     const prev = item.snoozedUntil ?? null;
     act(() => api.updateItem(item.id, { snoozedUntil: dayKey() }));
@@ -158,12 +191,13 @@ function rowHtml(i, sections) {
   const on = rs ? rs.done : d === 0;
   let h = `<div class="row" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}">
     <span class="dot"></span>
-    <span class="title" data-a="open">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}${i.kind === 'task' ? '<span class="tag">one-off</span>' : ''}${rs ? `<span class="tag rep">${esc(repeatLabel(i))}</span>` : ''}</span>
+    <span class="title" data-a="open">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}${i.kind === 'task' ? '<span class="tag">one-off</span>' : ''}${rs ? `<span class="tag rep">${esc(repeatLabel(i))}</span>` : ''}${i.nextStep ? `<span class="row-step">${esc(i.nextStep)}</span>` : ''}</span>
     <span class="age" title="${i.touches30} days worked in the last 30">${age}</span>
     <button class="check${on ? ' on' : ''}" data-a="touch" aria-label="${i.kind === 'task' ? 'Mark done' : 'Did it today'}" title="${i.kind === 'task' ? 'Done' : d === 0 ? 'Undo today' : 'Did it today'}">${CHECK}</button>`;
   if (openItem === i.id) {
     h += `<div class="edit">
       <input data-f="title" value="${esc(i.title)}" aria-label="Title">
+      <input data-f="nextStep" value="${esc(i.nextStep || '')}" aria-label="Next tiny step" placeholder="Next tiny step (optional)">
       <select data-f="sectionId" aria-label="Section">${sections.map((s) => `<option value="${s.id}"${s.id === i.sectionId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
       <select data-f="kind" aria-label="Kind"><option value="project"${i.kind !== 'task' && !rs ? ' selected' : ''}>Ongoing</option><option value="task"${i.kind === 'task' ? ' selected' : ''}>One-off</option><option value="repeat"${rs ? ' selected' : ''}>Repeats</option></select>
       ${rs ? `<div class="days" role="group" aria-label="Repeat on">${daysHtml(repeatDays(i))}</div>` : ''}
@@ -262,6 +296,7 @@ $('sections').addEventListener('change', (e) => {
   const row = e.target.closest('.row');
   if (!f || !row) return;
   let v = e.target.value.trim();
+  if (f === 'nextStep') { act(() => api.updateItem(Number(row.dataset.id), { nextStep: v })); return; }
   if (!v) return;
   if (f === 'sectionId') v = Number(v);
   const id = Number(row.dataset.id);

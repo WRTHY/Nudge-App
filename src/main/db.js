@@ -62,6 +62,8 @@ const MIGRATIONS = [
    );`,
   // 3: recurring items. repeat_days holds weekdays as "0".."6" (Sunday = 0), comma separated.
   `ALTER TABLE items ADD COLUMN repeat_days TEXT;`,
+  // 4: the next tiny step for a project, shown with the suggestion so starting takes no thinking
+  `ALTER TABLE items ADD COLUMN next_step TEXT;`,
 ];
 
 const DEFAULT_SECTIONS = ['Work', 'Personal', 'Music'];
@@ -151,7 +153,7 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       const items = all(`
         SELECT i.id, i.section_id AS sectionId, i.title, i.kind, i.priority,
                i.created_at AS createdAt, i.done_at AS doneAt, i.snoozed_until AS snoozedUntil,
-               i.repeat_days AS repeatDays,
+               i.repeat_days AS repeatDays, i.next_step AS nextStep,
                (SELECT GROUP_CONCAT(day) FROM (SELECT DISTINCT day FROM touches t WHERE t.item_id = i.id AND t.at > ? ORDER BY day)) AS recentDays,
                (SELECT MAX(at) FROM touches t WHERE t.item_id = i.id) AS lastTouched,
                (SELECT COUNT(DISTINCT day) FROM touches t WHERE t.item_id = i.id AND t.at > ?) AS touches30
@@ -189,7 +191,11 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       });
     },
     updateItem(id, fields) {
-      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at', repeatDays: 'repeat_days' };
+      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at', repeatDays: 'repeat_days', nextStep: 'next_step' };
+      if ('nextStep' in fields) {
+        const t = String(fields.nextStep ?? '').trim().slice(0, 140);
+        fields = { ...fields, nextStep: t || null };
+      }
       if ('repeatDays' in fields) {
         fields = { ...fields, repeatDays: cleanDays(fields.repeatDays) };
         if (fields.repeatDays) fields.kind = 'project';
@@ -207,9 +213,9 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
     restoreItem(item, touches) {
       // used by Undo after a delete
       tx(() => {
-        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null]);
+        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days, next_step)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null, item.nextStep ?? null]);
         for (const t of touches || []) run('INSERT INTO touches (item_id, day, at) VALUES (?, ?, ?)', [item.id, t.day, t.at]);
       });
     },
