@@ -109,3 +109,16 @@ h1 { font: 650 26px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0;
 .days button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .edit .days { flex-basis: 100%; margin-top: 0; }
 .tag.rep { color: var(--accent); }
+
+/* next tiny step */
+.step { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.step-label { color: var(--mute); font-size: 12px; font-weight: 600; }
+.step-text { flex: 1 1 180px; font-weight: 500; user-select: text; overflow-wrap: anywhere; }
+.step .link { margin-left: auto; }
+.step:has(> .link:only-child) { background: none; padding: 0; }
+.step:has(> .link:only-child) .link { margin-left: 0; }
+.step-inline { display: flex; gap: 6px; flex: 1; }
+.step-inline input, .step-form input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 14px; user-select: text; }
+.step-form label { display: block; color: var(--mute); font-size: 13px; margin: 6px 0 8px; }
+.step-form input { width: 100%; font-size: 15px; }
+.row-step { display: block; color: var(--mute); font-size: 12px; margin-top: 2px; }

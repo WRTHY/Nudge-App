@@ -135,3 +135,17 @@ test('recurring items: weekday lists are cleaned and a repeat is never a one-off
   // reopening does not add a second Record a MM
   db.close();
 });
+
+test('next tiny step is saved, trimmed, cleared and survives delete/restore', async () => {
+  const db = await openDatabase(tmpFile());
+  const sec = db.snapshot().sections[2].id;
+  const id = db.addItem({ sectionId: sec, title: 'Finish chorus' });
+  db.updateItem(id, { nextStep: '  Open the session  ' });
+  assert.equal(find(db, id).nextStep, 'Open the session');
+  const item = find(db, id);
+  db.deleteItem(id);
+  db.restoreItem(item, []);
+  assert.equal(find(db, id).nextStep, 'Open the session');
+  db.updateItem(id, { nextStep: '   ' });
+  assert.equal(find(db, id).nextStep, null);
+});
