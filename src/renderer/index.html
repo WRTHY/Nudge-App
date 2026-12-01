@@ -28,6 +28,10 @@
         <button data-m="newSection">New section</button>
         <button data-m="import">Import Year Calendar (.xlsx)…</button>
         <button data-m="export">Export backup…</button>
+        <div class="menu-foot">
+          <span id="versionText">Version</span>
+          <button data-m="update" id="updateBtn" class="link">Check for updates</button>
+        </div>
       </div>
     </div>
   </header>
@@ -37,6 +41,11 @@
     <button role="tab" data-tab="week" aria-selected="false">This week</button>
     <button role="tab" data-tab="trends" aria-selected="false">Trends</button>
   </nav>
+
+  <div class="update-bar" id="updateBar" hidden>
+    <span id="updateMsg"></span>
+    <button class="primary" id="updateGo">Restart to update</button>
+  </div>
 
   <div id="view-today">
   <section class="next" id="next" aria-live="polite"></section>

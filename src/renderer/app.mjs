@@ -405,7 +405,46 @@ $('menu').addEventListener('click', async (e) => {
     const file = await api.exportJson();
     if (file) toast(`Saved backup to ${file}`);
   }
+  if (m === 'update') {
+    e.stopPropagation(); // keep the menu open to show the result
+    const st = updateState;
+    if (st && (st.status === 'ready' || st.status === 'available')) api.installUpdate();
+    else renderUpdate(await api.checkForUpdate());
+  }
 });
+
+/* version + updates */
+let updateState = null;
+function renderUpdate(st) {
+  if (!st) return;
+  updateState = st;
+  $('versionText').textContent = `Version ${st.version}`;
+  const btn = $('updateBtn');
+  const label = {
+    off: 'Dev build',
+    idle: 'Check for updates',
+    checking: 'Checking…',
+    latest: 'Up to date',
+    downloading: `Downloading ${st.next}… ${st.percent || 0}%`,
+    ready: `Restart for ${st.next}`,
+    available: `Get ${st.next}`,
+    error: 'Check failed, retry',
+  }[st.status] || 'Check for updates';
+  btn.textContent = label;
+  btn.disabled = st.status === 'off' || st.status === 'checking' || st.status === 'downloading';
+  btn.title = st.status === 'error' ? st.error || '' : '';
+  const bar = st.status === 'ready' || st.status === 'available';
+  $('updateBar').hidden = !bar;
+  if (bar) {
+    $('updateMsg').textContent = st.status === 'ready'
+      ? `Version ${st.next} is downloaded.`
+      : `Version ${st.next} is out. The portable app can't update itself.`;
+    $('updateGo').textContent = st.status === 'ready' ? 'Restart to update' : 'Download';
+  }
+}
+$('updateGo').onclick = () => api.installUpdate();
+api.onUpdate(renderUpdate);
+api.appInfo().then((info) => renderUpdate(info.update)).catch(() => {});
 function uniqueName(base) {
   const names = new Set(state.sections.map((s) => s.name));
   let n = base, k = 2;

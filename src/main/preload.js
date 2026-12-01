@@ -41,4 +41,8 @@ contextBridge.exposeInMainWorld('tracker', {
   captureKey: call('capture:key'),
   onCaptureOpen: (fn) => ipcRenderer.on('capture:open', () => fn()),
   onTimer: (fn) => ipcRenderer.on('timer', (_e, t) => fn(t)),
+  appInfo: call('app:info'),
+  checkForUpdate: call('update:check'),
+  installUpdate: call('update:install'),
+  onUpdate: (fn) => ipcRenderer.on('update', (_e, s) => fn(s)),
 });

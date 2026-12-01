@@ -1,6 +1,6 @@
 {
   "name": "desktop-task-tracker",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A small desktop tracker for tasks and projects that suggests what to pick up next.",
   "main": "src/main/main.js",
   "author": "James Usher",
@@ -13,6 +13,7 @@
     "dist:dir": "electron-builder --win --dir"
   },
   "dependencies": {
+    "electron-updater": "6.8.11",
     "exceljs": "^4.4.0",
     "sql.js": "1.17.0"
   },
@@ -41,7 +42,18 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "TaskTracker-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "WRTHY",
+        "repo": "desktop-task-tracker"
+      }
+    ],
+    "portable": {
+      "artifactName": "TaskTracker-Portable-${version}.${ext}"
     }
   }
 }

@@ -6,6 +6,13 @@ const fs = require('fs');
 const { openDatabase, localDay } = require('./db');
 const { readWorkbookFile } = require('./importer');
 const { FocusTimer } = require('./timer');
+const { createUpdates, fetchLatestTag, isNewer, RELEASES_URL } = require('./updater');
+
+const VERSION = app.getVersion();
+// The portable .exe unpacks to a temp folder; this is the real file the user double-clicked.
+const PORTABLE_EXE = process.env.PORTABLE_EXECUTABLE_FILE || null;
+const exePath = () => PORTABLE_EXE || process.execPath;
+const baseTip = () => `Task Tracker ${VERSION}`;
 
 let win = null;
 let tray = null;
@@ -20,7 +27,7 @@ function broadcast(channel, payload) {
 const timer = new FocusTimer({
   onChange: (t) => {
     broadcast('timer', t);
-    if (tray) tray.setToolTip(t && !t.finished ? `Task Tracker · ${t.title} · ${Math.ceil(t.remainingMs / 60000)} min left` : 'Task Tracker');
+    if (tray) tray.setToolTip(t && !t.finished ? `Task Tracker · ${t.title} · ${Math.ceil(t.remainingMs / 60000)} min left` : baseTip());
   },
   onFinish: (t) => {
     if (Notification.isSupported()) {
@@ -171,29 +178,89 @@ function setStrip(on) {
 function createTray() {
   const img = nativeImage.createFromPath(TRAY_ICON).resize({ width: 16, height: 16, quality: 'best' });
   tray = new Tray(img);
-  tray.setToolTip('Task Tracker');
+  tray.setToolTip(baseTip());
   const build = () => Menu.buildFromTemplate([
     { label: 'Show / hide', click: toggleWindow },
     { label: captureKey ? `Quick capture    ${keyLabel(captureKey)}` : 'Quick capture', click: showCapture },
     { label: 'Show next-up strip', type: 'checkbox', checked: readSettings().strip !== false, click: (m) => setStrip(m.checked) },
     { label: 'Keep on top', type: 'checkbox', checked: !!readSettings().alwaysOnTop,
       click: (m) => { writeSettings({ alwaysOnTop: m.checked }); win.setAlwaysOnTop(m.checked); win.webContents.send('refresh'); } },
-    { label: 'Start with Windows', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin,
-      click: (m) => app.setLoginItemSettings({ openAtLogin: m.checked }) },
+    { label: 'Start with Windows', type: 'checkbox', checked: startsWithWindows(),
+      click: (m) => setStartWithWindows(m.checked) },
     { type: 'separator' },
     { label: 'Open data folder', click: () => shell.openPath(app.getPath('userData')) },
     { type: 'separator' },
+    { label: `Version ${VERSION}`, enabled: false },
+    updateMenuItem(),
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]);
   tray.setContextMenu(build());
   tray.on('click', toggleWindow);
   tray.on('right-click', () => tray.setContextMenu(build()));
+  rebuildTray = () => tray.setContextMenu(build());
+}
+let rebuildTray = () => {};
+
+/* ---------- start with Windows ---------- */
+
+// Always register the exe that is running now, so a newer install (or the portable file
+// rather than its temp copy) is what starts at login.
+function setStartWithWindows(on) {
+  writeSettings({ startWithWindows: on });
+  app.setLoginItemSettings({ openAtLogin: on, path: exePath() });
+}
+function startsWithWindows() {
+  const s = readSettings().startWithWindows;
+  return s != null ? s : app.getLoginItemSettings().openAtLogin;
+}
+
+/* ---------- updates ---------- */
+
+const updates = createUpdates({
+  version: VERSION,
+  mode: !app.isPackaged ? 'off' : PORTABLE_EXE ? 'manual' : 'auto',
+  loadUpdater: () => require('electron-updater').autoUpdater,
+  fetchLatest: () => fetchLatestTag((url, opts) => require('electron').net.fetch(url, opts)),
+  onChange: (s) => {
+    broadcast('update', s);
+    rebuildTray();
+    if (s.status === 'ready' && !notifiedUpdate) {
+      notifiedUpdate = true;
+      if (Notification.isSupported()) {
+        const n = new Notification({ title: `Task Tracker ${s.next} is ready`, body: 'Restart the app to update. Your data stays where it is.', icon: ICON });
+        n.on('click', installUpdate);
+        n.show();
+      }
+    }
+  },
+});
+let notifiedUpdate = false;
+
+function installUpdate() {
+  const s = updates.get();
+  if (s.status === 'available') { shell.openExternal(RELEASES_URL); return false; }
+  return updates.install(() => { quitting = true; timer.stop(); });
+}
+
+function updateMenuItem() {
+  const s = updates.get();
+  if (s.status === 'ready') return { label: `Restart to update to ${s.next}`, click: installUpdate };
+  if (s.status === 'available') return { label: `Download ${s.next}…`, click: installUpdate };
+  if (s.status === 'downloading') return { label: `Downloading ${s.next}… ${s.percent || 0}%`, enabled: false };
+  if (s.status === 'off') return { label: 'Updates: running from source', enabled: false };
+  return { label: s.status === 'checking' ? 'Checking for updates…' : 'Check for updates', enabled: s.status !== 'checking', click: () => updates.check() };
+}
+
+function scheduleUpdateChecks() {
+  if (updates.get().mode === 'off') return;
+  setTimeout(() => updates.check(), 15 * 1000);
+  setInterval(() => updates.check(), 4 * 60 * 60 * 1000);
 }
 
 // IPC: every database call from the window goes through here.
 function registerIpc() {
   // After any change, tell the other windows (the strip, the main window) to refresh.
-  const READS = new Set(['db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide']);
+  const READS = new Set(['app:info', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide']);
   const handle = (name, fn) => ipcMain.handle(name, async (e, ...args) => {
     const res = await fn(...args);
     if (!READS.has(name)) {
@@ -252,6 +319,9 @@ function registerIpc() {
   handle('capture:close', () => { if (captureWin) captureWin.hide(); });
   handle('capture:key', () => keyLabel(captureKey));
   handle('app:settings', () => readSettings());
+  handle('app:info', () => ({ version: VERSION, portable: !!PORTABLE_EXE, update: updates.get() }));
+  handle('update:check', () => updates.check());
+  handle('update:install', () => installUpdate());
   handle('app:setAlwaysOnTop', (on) => { writeSettings({ alwaysOnTop: !!on }); win.setAlwaysOnTop(!!on); return !!on; });
   handle('app:exportJson', async () => {
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
@@ -265,10 +335,20 @@ function registerIpc() {
   });
 }
 
-if (!app.requestSingleInstanceLock()) {
-  app.quit();
-} else {
-  app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
+/* ---------- one copy at a time, newest wins ---------- */
+
+// Only one copy runs. Opening it again shows the running window, unless the new copy is a
+// newer version: then the old one (often hiding in the tray) quits and the new one takes over.
+const lockData = { version: VERSION };
+let lastSecondInstance = 0;
+
+function start() {
+  app.on('second-instance', (_e, _argv, _cwd, data) => {
+    if (data && isNewer(data.version, VERSION)) { quitting = true; timer.stop(); app.quit(); return; }
+    // A newer copy that lost the lock retries for a few seconds; only surface the window once.
+    if (win && Date.now() - lastSecondInstance > 3000) { win.show(); win.focus(); }
+    lastSecondInstance = Date.now();
+  });
   app.whenReady().then(async () => {
     db = await openDatabase(path.join(app.getPath('userData'), 'tracker.sqlite'), { wasmPath: wasmPath() });
     registerIpc();
@@ -276,8 +356,22 @@ if (!app.requestSingleInstanceLock()) {
     registerCaptureKey();
     createTray();
     if (readSettings().strip !== false) createStrip();
+    if (readSettings().startWithWindows) app.setLoginItemSettings({ openAtLogin: true, path: exePath() });
+    scheduleUpdateChecks();
   });
   app.on('will-quit', () => globalShortcut.unregisterAll());
   app.on('before-quit', () => { quitting = true; });
   app.on('window-all-closed', () => { /* stay in the tray */ });
 }
+
+// An older copy that was asked to step aside needs a moment to close; keep asking for ~5s.
+async function waitForLock() {
+  for (let i = 0; i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+    if (app.requestSingleInstanceLock(lockData)) return true;
+  }
+  return false;
+}
+
+if (app.requestSingleInstanceLock(lockData)) start();
+else waitForLock().then((ok) => (ok ? start() : app.quit()));

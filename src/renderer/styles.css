@@ -105,7 +105,7 @@ h1 { font: 650 26px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0;
 .routine .meta { color: var(--mute); font-size: 12px; white-space: nowrap; }
 .routine .meta.late { color: var(--slipping); }
 .days { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
-.days button { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 4px 0; width: 40px; font-size: 12px; color: var(--mute); }
+.days button { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 4px 0; width: 40px; font-size: 12px; color: var(--mute); white-space: nowrap; }
 .days button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .edit .days { flex-basis: 100%; margin-top: 0; }
 .tag.rep { color: var(--accent); }
@@ -143,3 +143,11 @@ h1 { font: 650 26px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0;
 .chip-btn.ghosty { color: var(--mute); background: none; box-shadow: none; margin-left: auto; }
 .capture-tip { color: var(--mute); font-size: 12px; margin: 8px 2px 0; }
 .capture-tip:empty { display: none; }
+
+/* version + updates */
+.menu .menu-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; padding: 8px 10px 6px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mute); white-space: nowrap; }
+.menu .menu-foot button { display: inline; width: auto; padding: 0; font-size: 12px; color: var(--mute); text-decoration: underline; border-radius: 0; }
+.menu .menu-foot button:hover { background: none; color: var(--ink); }
+.menu .menu-foot button:disabled { text-decoration: none; cursor: default; }
+.update-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line); font-size: 13px; }
+.update-bar .primary { padding: 6px 12px; white-space: nowrap; }

@@ -34,6 +34,9 @@ jobs:
           name: Task Tracker ${{ github.event.inputs.tag || github.ref_name }}
           make_latest: "true"
           generate_release_notes: true
+          # latest.yml and the blockmap are what the installed app's auto-updater reads.
           files: |
             dist/*.exe
+            dist/latest.yml
+            dist/*.blockmap
           fail_on_unmatched_files: true
