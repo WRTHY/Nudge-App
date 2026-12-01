@@ -1,0 +1,240 @@
+import { suggest, sectionQuiet, daysSince, dayKey, freshness, parseQuickAdd } from './scoring.mjs';
+
+const api = window.tracker;
+const $ = (id) => document.getElementById(id);
+const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let state = { sections: [], items: [] };
+let openItem = null;
+let renaming = null;
+let addKind = 'project';
+let undoFn = null;
+let toastTimer = 0;
+
+async function load() {
+  state = await api.snapshot();
+  render();
+}
+
+async function act(fn) {
+  try { await fn(); } catch (e) { toast(`Couldn't save: ${e.message || e}`); }
+  await load();
+}
+
+function toast(msg, undo) {
+  undoFn = undo || null;
+  $('toastMsg').textContent = msg;
+  $('toastUndo').hidden = !undo;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; undoFn = null; }, 5000);
+}
+$('toastUndo').onclick = () => { const f = undoFn; undoFn = null; $('toast').hidden = true; if (f) act(f); };
+
+/* ---------- render ---------- */
+
+function render() {
+  const { sections, items } = state;
+  const today = dayKey();
+  const moved = items.filter((i) => daysSince(i.lastTouched) === 0).length;
+  $('todayLine').textContent = `${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })} · ${moved ? `${moved} moved today` : 'nothing moved yet'}`;
+
+  const sel = $('addSection');
+  const cur = sel.value;
+  sel.innerHTML = sections.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  if (sections.some((s) => String(s.id) === cur)) sel.value = cur;
+
+  renderNext(sections, items, today);
+  renderSections(sections, items);
+}
+
+function renderNext(sections, items) {
+  const el = $('next');
+  const [top] = suggest(items, sections);
+  const live = items.filter((i) => !i.doneAt).length;
+  if (!top) {
+    el.className = 'next empty';
+    el.innerHTML = `<div class="next-label"><span>Up next</span></div>
+      <p class="next-title">${live ? 'All caught up for today' : 'Add something to get started'}</p>
+      <p class="next-why">${live ? 'Everything has been touched or skipped today.' : 'Work, side projects, the song you keep meaning to finish. Add them below and this will tell you what to pick up.'}</p>`;
+    return;
+  }
+  const { item, reason } = top;
+  const d = daysSince(item.lastTouched);
+  const sec = sections.find((s) => s.id === item.sectionId);
+  el.className = `next ${freshness(item)}`;
+  el.innerHTML = `<div class="next-label"><span>Up next</span><span class="chip"></span></div>
+    <p class="next-title"></p>
+    <p class="next-why"></p>
+    <div class="next-meter"><b>${d ?? daysSince(item.createdAt)}</b><span>${d == null ? 'days since you added it' : d === 1 ? 'day since you touched it' : 'days since you touched it'}</span></div>
+    <div class="next-actions">
+      <button class="primary" data-a="touch">${item.kind === 'task' ? 'Done' : 'Did it today'}</button>
+      <button class="secondary" data-a="snooze">Not today</button>
+    </div>`;
+  el.querySelector('.chip').textContent = sec ? sec.name : '';
+  el.querySelector('.next-title').textContent = item.title;
+  el.querySelector('.next-why').textContent = reason;
+  el.querySelector('[data-a=touch]').onclick = () => touch(item);
+  el.querySelector('[data-a=snooze]').onclick = () => {
+    const prev = item.snoozedUntil ?? null;
+    act(() => api.updateItem(item.id, { snoozedUntil: dayKey() }));
+    toast('Skipped for today', () => api.updateItem(item.id, { snoozedUntil: prev }));
+  };
+}
+
+function renderSections(sections, items) {
+  const quiet = sectionQuiet(items, sections);
+  $('sections').innerHTML = sections.map((s) => {
+    const rows = items.filter((i) => i.sectionId === s.id && !i.doneAt)
+      .sort((a, b) => (daysSince(b.lastTouched) ?? 1e9) - (daysSince(a.lastTouched) ?? 1e9) || a.createdAt - b.createdAt);
+    const q = quiet[s.id];
+    const meta = q == null ? '' : q === 0 ? 'active today' : `quiet ${q}d`;
+    const head = renaming === s.id
+      ? `<h2><input data-rename="${s.id}" value="${esc(s.name)}" aria-label="Section name"></h2>`
+      : `<h2>${esc(s.name)}</h2>`;
+    return `<section class="section" data-section="${s.id}">
+      <div class="section-head">${head}<span class="meta">${meta}</span>
+        <button class="icon-btn" data-sa="rename" title="Rename" aria-label="Rename section"><svg viewBox="0 0 24 24"><path d="M4 17.5V20h2.5L17 9.5 14.5 7zM19.7 6.8a1 1 0 0 0 0-1.4l-1.1-1.1a1 1 0 0 0-1.4 0l-1 1 2.5 2.5z"/></svg></button>
+      </div>
+      ${rows.length ? rows.map((i) => rowHtml(i, sections)).join('')
+        : `<div class="empty-row">Nothing here yet. <button class="link" data-sa="delete">Remove section</button></div>`}
+    </section>`;
+  }).join('');
+  const r = document.querySelector('[data-rename]');
+  if (r) { r.focus(); r.select(); }
+}
+
+function rowHtml(i, sections) {
+  const d = daysSince(i.lastTouched);
+  const age = d == null ? 'new' : d === 0 ? 'today' : `${d}d`;
+  let h = `<div class="row" data-id="${i.id}" data-f="${freshness(i)}">
+    <span class="dot"></span>
+    <span class="title" data-a="open">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}${i.kind === 'task' ? '<span class="tag">one-off</span>' : ''}</span>
+    <span class="age" title="${i.touches30} days worked in the last 30">${age}</span>
+    <button class="check${d === 0 ? ' on' : ''}" data-a="touch" aria-label="${i.kind === 'task' ? 'Mark done' : 'Did it today'}" title="${i.kind === 'task' ? 'Done' : d === 0 ? 'Undo today' : 'Did it today'}">${CHECK}</button>`;
+  if (openItem === i.id) {
+    h += `<div class="edit">
+      <input data-f="title" value="${esc(i.title)}" aria-label="Title">
+      <select data-f="sectionId" aria-label="Section">${sections.map((s) => `<option value="${s.id}"${s.id === i.sectionId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+      <select data-f="kind" aria-label="Kind"><option value="project"${i.kind !== 'task' ? ' selected' : ''}>Ongoing</option><option value="task"${i.kind === 'task' ? ' selected' : ''}>One-off</option></select>
+      <button class="small" data-a="priority">${i.priority ? 'Remove priority' : 'Mark priority'}</button>
+      <button class="small danger" data-a="delete">Delete</button>
+    </div>`;
+  }
+  return h + '</div>';
+}
+
+/* ---------- actions ---------- */
+
+function touch(item) {
+  if (daysSince(item.lastTouched) === 0 && item.kind !== 'task') {
+    act(() => api.untouchToday(item.id));
+    return;
+  }
+  act(() => api.touch(item.id));
+  toast(item.kind === 'task' ? `Done: ${item.title}` : `Logged: ${item.title}`, () => api.untouchToday(item.id));
+}
+
+$('add').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const parsed = parseQuickAdd($('addText').value);
+  if (!parsed) return;
+  const sectionId = Number($('addSection').value) || state.sections[0]?.id;
+  if (!sectionId) { toast('Add a section first'); return; }
+  $('addText').value = '';
+  act(() => api.addItem({ ...parsed, sectionId, kind: addKind }));
+});
+
+document.querySelectorAll('.seg button').forEach((b) => {
+  b.onclick = () => {
+    addKind = b.dataset.kind;
+    document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  };
+});
+
+$('sections').addEventListener('click', (e) => {
+  const sa = e.target.closest('[data-sa]');
+  if (sa) {
+    const id = Number(sa.closest('[data-section]').dataset.section);
+    if (sa.dataset.sa === 'rename') { renaming = renaming === id ? null : id; render(); }
+    if (sa.dataset.sa === 'delete') act(() => api.deleteSection(id));
+    return;
+  }
+  const a = e.target.closest('[data-a]');
+  const row = e.target.closest('.row');
+  if (!a || !row) return;
+  const item = state.items.find((i) => i.id === Number(row.dataset.id));
+  if (!item) return;
+  switch (a.dataset.a) {
+    case 'touch': touch(item); break;
+    case 'open': openItem = openItem === item.id ? null : item.id; render(); break;
+    case 'priority': act(() => api.updateItem(item.id, { priority: item.priority ? 0 : 1 })); break;
+    case 'delete': deleteItem(item); break;
+  }
+});
+
+async function deleteItem(item) {
+  const touches = await api.touchesFor(item.id);
+  openItem = null;
+  act(() => api.deleteItem(item.id));
+  toast(`Deleted ${item.title}`, () => api.restoreItem(item, touches));
+}
+
+$('sections').addEventListener('change', (e) => {
+  const f = e.target.dataset.f;
+  const row = e.target.closest('.row');
+  if (!f || !row) return;
+  let v = e.target.value.trim();
+  if (!v) return;
+  if (f === 'sectionId') v = Number(v);
+  act(() => api.updateItem(Number(row.dataset.id), { [f]: v }));
+});
+
+$('sections').addEventListener('keydown', (e) => {
+  const r = e.target.dataset.rename;
+  if (!r) return;
+  if (e.key === 'Enter') { const v = e.target.value; renaming = null; act(() => api.renameSection(Number(r), v)); }
+  if (e.key === 'Escape') { renaming = null; render(); }
+});
+$('sections').addEventListener('focusout', (e) => {
+  const r = e.target.dataset?.rename;
+  if (r && renaming) { const v = e.target.value; renaming = null; act(() => api.renameSection(Number(r), v)); }
+});
+
+/* header */
+$('menuBtn').onclick = (e) => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden; };
+document.addEventListener('click', () => { $('menu').hidden = true; });
+$('menu').addEventListener('click', async (e) => {
+  const m = e.target.dataset.m;
+  if (m === 'newSection') {
+    const id = await api.addSection(uniqueName('New section')).catch((err) => toast(err.message));
+    if (id) { renaming = id; await load(); }
+  }
+  if (m === 'export') {
+    const file = await api.exportJson();
+    if (file) toast(`Saved backup to ${file}`);
+  }
+});
+function uniqueName(base) {
+  const names = new Set(state.sections.map((s) => s.name));
+  let n = base, k = 2;
+  while (names.has(n)) n = `${base} ${k++}`;
+  return n;
+}
+
+$('pin').onclick = async () => {
+  const on = $('pin').getAttribute('aria-pressed') !== 'true';
+  const res = await api.setAlwaysOnTop(on);
+  $('pin').setAttribute('aria-pressed', String(res));
+};
+
+// keyboard: Ctrl+N focuses quick add
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') { e.preventDefault(); $('addText').focus(); }
+});
+
+api.onRefresh(load);
+setInterval(load, 30 * 60 * 1000);
+api.settings().then((s) => $('pin').setAttribute('aria-pressed', String(!!s.alwaysOnTop)));
+load();

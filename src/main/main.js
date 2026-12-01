@@ -1,0 +1,141 @@
+// Electron main process: one small window, a tray icon, and the local database.
+
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, shell } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { openDatabase } = require('./db');
+
+let win = null;
+let tray = null;
+let db = null;
+let quitting = false;
+
+const ICON = path.join(__dirname, '..', '..', 'build', 'icon.png');
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+
+function readSettings() {
+  try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; }
+}
+function writeSettings(patch) {
+  const next = { ...readSettings(), ...patch };
+  try { fs.writeFileSync(settingsFile(), JSON.stringify(next, null, 2)); } catch { /* not fatal */ }
+  return next;
+}
+
+function wasmPath() {
+  // In a packaged app the .wasm is unpacked next to app.asar.
+  const p = require.resolve('sql.js/dist/sql-wasm.wasm');
+  return p.replace('app.asar', 'app.asar.unpacked');
+}
+
+function createWindow() {
+  const s = readSettings();
+  const b = s.bounds || {};
+  win = new BrowserWindow({
+    width: b.width || 420,
+    height: b.height || 720,
+    x: b.x, y: b.y,
+    minWidth: 340,
+    minHeight: 420,
+    alwaysOnTop: !!s.alwaysOnTop,
+    title: 'Task Tracker',
+    icon: ICON,
+    backgroundColor: '#0b0b0c',
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  win.once('ready-to-show', () => win.show());
+
+  const saveBounds = () => { if (!win.isMinimized()) writeSettings({ bounds: win.getBounds() }); };
+  win.on('resized', saveBounds);
+  win.on('moved', saveBounds);
+
+  // Closing hides to the tray, so the tracker stays one click away.
+  win.on('close', (e) => {
+    if (!quitting && readSettings().closeToTray !== false) { e.preventDefault(); win.hide(); }
+  });
+
+  // Open external links in the browser, never inside the app.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  // Re-render when the window comes back (days may have rolled over).
+  win.on('show', () => win.webContents.send('refresh'));
+  win.on('focus', () => win.webContents.send('refresh'));
+}
+
+function toggleWindow() {
+  if (!win) return;
+  if (win.isVisible() && win.isFocused()) win.hide();
+  else { win.show(); win.focus(); }
+}
+
+function createTray() {
+  const img = nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 });
+  tray = new Tray(img);
+  tray.setToolTip('Task Tracker');
+  const build = () => Menu.buildFromTemplate([
+    { label: 'Show / hide', click: toggleWindow },
+    { label: 'Keep on top', type: 'checkbox', checked: !!readSettings().alwaysOnTop,
+      click: (m) => { writeSettings({ alwaysOnTop: m.checked }); win.setAlwaysOnTop(m.checked); win.webContents.send('refresh'); } },
+    { label: 'Start with Windows', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin,
+      click: (m) => app.setLoginItemSettings({ openAtLogin: m.checked }) },
+    { type: 'separator' },
+    { label: 'Open data folder', click: () => shell.openPath(app.getPath('userData')) },
+    { type: 'separator' },
+    { label: 'Quit', click: () => { quitting = true; app.quit(); } },
+  ]);
+  tray.setContextMenu(build());
+  tray.on('click', toggleWindow);
+  tray.on('right-click', () => tray.setContextMenu(build()));
+}
+
+// IPC: every database call from the window goes through here.
+function registerIpc() {
+  const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
+  handle('db:snapshot', () => db.snapshot());
+  handle('db:addSection', (name) => db.addSection(name));
+  handle('db:renameSection', (id, name) => db.renameSection(id, name));
+  handle('db:deleteSection', (id) => db.deleteSection(id));
+  handle('db:addItem', (item) => db.addItem(item));
+  handle('db:updateItem', (id, fields) => db.updateItem(id, fields));
+  handle('db:deleteItem', (id) => db.deleteItem(id));
+  handle('db:restoreItem', (item, touches) => db.restoreItem(item, touches));
+  handle('db:touchesFor', (id) => db.touchesFor(id));
+  handle('db:touch', (id) => db.touch(id));
+  handle('db:untouchToday', (id) => db.untouchToday(id));
+  handle('app:settings', () => readSettings());
+  handle('app:setAlwaysOnTop', (on) => { writeSettings({ alwaysOnTop: !!on }); win.setAlwaysOnTop(!!on); return !!on; });
+  handle('app:exportJson', async () => {
+    const { canceled, filePath } = await dialog.showSaveDialog(win, {
+      title: 'Export backup',
+      defaultPath: `task-tracker-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (canceled || !filePath) return null;
+    fs.writeFileSync(filePath, JSON.stringify(db.exportJson(), null, 2));
+    return filePath;
+  });
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
+  app.whenReady().then(async () => {
+    db = await openDatabase(path.join(app.getPath('userData'), 'tracker.sqlite'), { wasmPath: wasmPath() });
+    registerIpc();
+    createWindow();
+    createTray();
+  });
+  app.on('before-quit', () => { quitting = true; });
+  app.on('window-all-closed', () => { /* stay in the tray */ });
+}
