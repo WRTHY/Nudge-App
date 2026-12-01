@@ -155,15 +155,16 @@ export function routineStatus(item, now = Date.now()) {
   if (!dues.length) return null;
   const hist = dues.map((d, i) => ({ due: d, done: satisfied(item, d, i === 0 ? null : dues[i - 1], today) }));
   const current = hist[0];
+  const created = dayKey(item.createdAt);
   let streak = 0;
   for (const h of hist.slice(current.done ? 0 : 1)) { if (h.done) streak++; else break; }
-  const created = dayKey(item.createdAt);
   const counted = hist.filter((h) => h.due >= created && (h.done || h.due < today)); // today's open one isn't a miss yet
   return {
     due: current.due,
     done: current.done,
     dueToday: current.due === today,
-    late: !current.done && current.due < today,
+    // Not late for a day that came before you added it: a new Friday routine waits for Friday.
+    late: !current.done && current.due < today && current.due >= created,
     streak,
     history: hist.reverse(),
     rate: counted.length ? counted.filter((h) => h.done).length / counted.length : null,

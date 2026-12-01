@@ -1,6 +1,7 @@
-import { suggest, sectionQuiet, daysSince, dayKey, freshness, parseQuickAdd, checklist, isRecurring, repeatLabel, routineStatus, repeatDays, WEEKDAY_SHORT } from './scoring.mjs';
+import { suggest, sectionQuiet, daysSince, dayKey, freshness, checklist, isRecurring, repeatLabel, routineStatus, repeatDays, WEEKDAY_SHORT } from './scoring.mjs';
 import { createLife } from './life.mjs';
 import { sectionRows, isManual, moveId } from './order.mjs';
+import { parseSmart, guessSection, completions, suggestedTasks } from './smart.mjs';
 
 const api = window.tracker;
 const $ = (id) => document.getElementById(id);
@@ -393,22 +394,147 @@ function touch(item) {
 
 $('add').addEventListener('submit', (e) => {
   e.preventDefault();
-  const parsed = parseQuickAdd($('addText').value);
-  if (!parsed) return;
+  const parsed = parseSmart($('addText').value, state.sections);
+  if (!parsed.title) return;
   const sectionId = Number($('addSection').value) || state.sections[0]?.id;
   if (!sectionId) { toast('Add a section first'); return; }
-  $('addText').value = '';
   if (addKind === 'repeat' && !addDays.length) { toast('Pick at least one day'); return; }
-  act(() => api.addItem({ ...parsed, sectionId, kind: addKind === 'repeat' ? 'project' : addKind, repeatDays: addKind === 'repeat' ? addDays : null }));
+  $('addText').value = '';
+  const item = { title: parsed.title, priority: parsed.priority, sectionId, kind: addKind === 'repeat' ? 'project' : addKind, repeatDays: addKind === 'repeat' ? addDays : null };
+  resetSmart();
+  act(() => api.addItem(item));
 });
 
+function setKind(kind) {
+  addKind = kind;
+  document.querySelectorAll('#add .seg button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.kind === kind)));
+  $('addDays').hidden = addKind !== 'repeat';
+  $('addDays').innerHTML = daysHtml(addDays);
+}
 document.querySelectorAll('#add .seg button').forEach((b) => {
-  b.onclick = () => {
-    addKind = b.dataset.kind;
-    document.querySelectorAll('#add .seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    $('addDays').hidden = addKind !== 'repeat';
-    $('addDays').innerHTML = daysHtml(addDays);
-  };
+  b.onclick = () => { autoRepeat = false; setKind(b.dataset.kind); };
+});
+
+/* ---------- the smarter adder ----------
+   As you type: a #tag or a guess picks the section, "every Mon" / "daily" / "weekdays"
+   sets Repeats, "!" marks priority, and a list offers what's already there (jump to it)
+   or one-offs you've done before (add again). Empty and focused: a few suggestions. */
+
+const addText = $('addText');
+let acList = [];
+let acIndex = -1;
+let sectionPicked = false; // you chose a section yourself: guesses stop overriding it
+let autoRepeat = false;    // Repeats was switched on by the text, so it can switch back off
+
+$('addSection').addEventListener('change', () => { sectionPicked = true; });
+
+function resetSmart() {
+  sectionPicked = false;
+  if (autoRepeat) { autoRepeat = false; setKind('project'); }
+  closeAc();
+  $('addHint').hidden = true;
+}
+
+function onAddInput() {
+  const parsed = parseSmart(addText.value, state.sections);
+  const tagged = parsed.sectionId != null;
+  const guess = tagged ? parsed.sectionId : parsed.title.length >= 3 ? guessSection(parsed.title, state.items, state.sections) : null;
+  if (guess && (tagged || !sectionPicked)) $('addSection').value = String(guess);
+  if (parsed.repeatDays) { addDays = parsed.repeatDays; autoRepeat = true; setKind('repeat'); }
+  else if (autoRepeat) { autoRepeat = false; setKind('project'); }
+
+  const bits = [];
+  const sec = state.sections.find((x) => x.id === guess);
+  if (sec && (tagged || !sectionPicked)) bits.push(`→ ${sec.name}${tagged ? '' : ' (guessed)'}`);
+  if (parsed.repeatDays) bits.push(repeatLabel({ repeatDays: parsed.repeatDays.join(',') }));
+  if (parsed.priority) bits.push('priority');
+  $('addHint').hidden = !bits.length || !parsed.title;
+  $('addHint').textContent = bits.join(' · ');
+
+  renderAc(completions(addText.value, state.items, state.sections));
+  renderSuggest();
+}
+
+function renderAc(list) {
+  acList = list;
+  acIndex = list.length && list[0].type === 'section' ? 0 : -1;
+  const el = $('addList');
+  el.hidden = !list.length;
+  addText.setAttribute('aria-expanded', String(!!list.length));
+  el.innerHTML = list.map((c, i) => `<div class="ac-opt" role="option" id="ac-${i}" data-ac="${i}" aria-selected="${i === acIndex}">
+    <span class="ac-kind ac-${c.type}">${c.type === 'section' ? '#' : c.type === 'open' ? '↗' : '↻'}</span>
+    <span class="ac-label">${esc(c.label)}</span>${c.hint ? `<span class="ac-hint">${esc(c.hint)}</span>` : ''}</div>`).join('');
+  markAc();
+}
+function markAc() {
+  for (const o of $('addList').querySelectorAll('[data-ac]')) o.setAttribute('aria-selected', String(Number(o.dataset.ac) === acIndex));
+  if (acIndex >= 0) addText.setAttribute('aria-activedescendant', `ac-${acIndex}`); else addText.removeAttribute('aria-activedescendant');
+}
+function closeAc() { renderAc([]); }
+
+async function pickAc(c) {
+  if (!c) return;
+  if (c.type === 'section') { addText.value = c.value; addText.focus(); onAddInput(); return; }
+  addText.value = '';
+  resetSmart();
+  renderSuggest();
+  if (c.type === 'again') {
+    const id = await api.addItem({ sectionId: c.item.sectionId, title: c.item.title, kind: 'task', priority: c.item.priority });
+    await load();
+    toast(`Added again: ${c.item.title}`, () => api.deleteItem(id));
+    return;
+  }
+  // Already on the list: open it rather than adding a twin.
+  openItem = c.item.id;
+  render();
+  const row = document.querySelector(`#sections .row[data-id="${c.item.id}"]`);
+  if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.add('just-dropped'); }
+  else toast(`${c.item.title} is already in your Inbox`);
+}
+
+addText.addEventListener('input', onAddInput);
+addText.addEventListener('focus', () => { renderSuggest(); });
+addText.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== addText) { closeAc(); $('addSuggest').hidden = true; } }, 150));
+addText.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && acList.length) { e.preventDefault(); closeAc(); return; }
+  if (!acList.length) return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); acIndex = (acIndex + 1) % acList.length; markAc(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); acIndex = acIndex <= 0 ? acList.length - 1 : acIndex - 1; markAc(); }
+  else if ((e.key === 'Enter' || e.key === 'Tab') && acIndex >= 0) { e.preventDefault(); pickAc(acList[acIndex]); }
+});
+// mousedown, not click, so the input keeps focus
+$('addList').addEventListener('mousedown', (e) => {
+  const o = e.target.closest('[data-ac]');
+  if (!o) return;
+  e.preventDefault();
+  pickAc(acList[Number(o.dataset.ac)]);
+});
+
+let suggestList = [];
+function renderSuggest() {
+  const el = $('addSuggest');
+  const show = document.activeElement === addText && !addText.value.trim();
+  suggestList = show ? suggestedTasks(state.items, state.sections) : [];
+  el.hidden = !suggestList.length;
+  el.innerHTML = suggestList.length
+    ? `<span class="sg-label">Ideas</span>${suggestList.map((c, i) => `<button type="button" class="chip-btn sg sg-${c.type}" data-sg="${i}">${esc(c.label)}</button>`).join('')}`
+    : '';
+}
+$('addSuggest').addEventListener('mousedown', async (e) => {
+  const b = e.target.closest('[data-sg]');
+  if (!b) return;
+  e.preventDefault();
+  const c = suggestList[Number(b.dataset.sg)];
+  if (!c) return;
+  if (c.type === 'quiet') { addText.value = c.value; addText.focus(); onAddInput(); return; }
+  if (c.type === 'again') { pickAc(c); return; }
+  if (c.type === 'step') {
+    addText.blur();
+    openItem = c.item.id;
+    render();
+    const input = document.querySelector(`#sections .row[data-id="${c.item.id}"] [data-f="nextStep"]`);
+    if (input) { input.scrollIntoView({ block: 'center', behavior: 'smooth' }); input.focus(); }
+  }
 });
 $('addDays').addEventListener('click', (e) => {
   const b = e.target.closest('[data-day]');
