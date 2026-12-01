@@ -1,5 +1,6 @@
 import { suggest, sectionQuiet, daysSince, dayKey, freshness, parseQuickAdd, checklist, isRecurring, repeatLabel, routineStatus, repeatDays, WEEKDAY_SHORT } from './scoring.mjs';
 import { createLife } from './life.mjs';
+import { sectionRows, isManual, moveId } from './order.mjs';
 
 const api = window.tracker;
 const $ = (id) => document.getElementById(id);
@@ -214,7 +215,7 @@ function renderInbox(sections, items) {
   if (!list.length) return;
   const targets = sections.filter((s) => s.id !== id);
   el.innerHTML = `<div class="inbox-head"><h3>Inbox</h3><span class="meta">${list.length} to sort · file each one into a section</span></div>
-    ${list.map((i) => `<div class="inbox-row" data-id="${i.id}">
+    ${list.map((i) => `<div class="inbox-row" draggable="true" data-id="${i.id}" title="Drag into a section, or pick one">
       <span class="title">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}</span>
       <div class="file-to">${targets.map((s) => `<button class="chip-btn" data-file="${s.id}">${esc(s.name)}</button>`).join('')}<button class="chip-btn ghosty" data-drop aria-label="Delete ${esc(i.title)}">×</button></div>
     </div>`).join('')}`;
@@ -231,15 +232,16 @@ $('inbox').addEventListener('click', (e) => {
 function renderSections(sections, items) {
   const quiet = sectionQuiet(items, sections);
   $('sections').innerHTML = sections.filter((s) => s.name !== 'Inbox').map((s) => {
-    const rows = items.filter((i) => i.sectionId === s.id && !i.doneAt)
-      .sort((a, b) => (daysSince(b.lastTouched) ?? 1e9) - (daysSince(a.lastTouched) ?? 1e9) || a.createdAt - b.createdAt);
+    const rows = sectionRows(items, s.id);
+    const manual = isManual(items, s.id);
     const q = quiet[s.id];
     const meta = q == null ? '' : q === 0 ? 'active today' : `quiet ${q}d`;
     const head = renaming === s.id
       ? `<h2><input data-rename="${s.id}" value="${esc(s.name)}" aria-label="Section name"></h2>`
       : `<h2>${esc(s.name)}</h2>`;
     return `<section class="section" data-section="${s.id}">
-      <div class="section-head">${head}<span class="meta">${meta}</span>
+      <div class="section-head" draggable="${renaming === s.id ? 'false' : 'true'}" title="Drag to reorder sections">${head}<span class="meta">${meta}</span>
+        ${manual ? '<button class="icon-btn" data-sa="autoOrder" title="Back to stalest first" aria-label="Sort stalest first"><svg viewBox="0 0 24 24"><path d="M7 4v13.2l-2.6-2.6L3 16l5 5 5-5-1.4-1.4L9 17.2V4zm7 2h7v2h-7zm0 5h5v2h-5zm0 5h3v2h-3z"/></svg></button>' : ''}
         <button class="icon-btn" data-sa="rename" title="Rename" aria-label="Rename section"><svg viewBox="0 0 24 24"><path d="M4 17.5V20h2.5L17 9.5 14.5 7zM19.7 6.8a1 1 0 0 0 0-1.4l-1.1-1.1a1 1 0 0 0-1.4 0l-1 1 2.5 2.5z"/></svg></button>
       </div>
       ${rows.length ? rows.map((i) => rowHtml(i, sections)).join('')
@@ -248,6 +250,7 @@ function renderSections(sections, items) {
   }).join('');
   const r = document.querySelector('[data-rename]');
   if (r) { r.focus(); r.select(); }
+  markDropped();
 }
 
 function rowHtml(i, sections) {
@@ -255,7 +258,7 @@ function rowHtml(i, sections) {
   const age = d == null ? 'new' : d === 0 ? 'today' : `${d}d`;
   const rs = isRecurring(i) ? routineStatus(i) : null;
   const on = rs ? rs.done : d === 0;
-  let h = `<div class="row" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}">
+  let h = `<div class="row" draggable="${openItem === i.id ? 'false' : 'true'}" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}">
     <span class="dot"></span>
     <span class="title" data-a="open">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}${i.kind === 'task' ? '<span class="tag">one-off</span>' : ''}${rs ? `<span class="tag rep">${esc(repeatLabel(i))}</span>` : ''}${i.nextStep ? `<span class="row-step">${esc(i.nextStep)}</span>` : ''}</span>
     <span class="age" title="${i.touches30} days worked in the last 30">${age}</span>
@@ -272,6 +275,102 @@ function rowHtml(i, sections) {
     </div>`;
   }
   return h + '</div>';
+}
+
+/* ---------- drag and drop ----------
+   Drag a row to reorder it or move it to another section (Inbox rows too).
+   Drag a section's header to reorder sections. Undo is on the toast. */
+
+let drag = null; // { kind: 'item' | 'section', id, el }
+const dropLine = document.createElement('div');
+dropLine.className = 'drop-line';
+const placement = (items) => items.map((i) => ({ id: i.id, sectionId: i.sectionId, position: i.position ?? null }));
+
+document.addEventListener('dragstart', (e) => {
+  if (e.target.closest('input, select, button, .edit')) { e.preventDefault(); return; }
+  const row = e.target.closest('.row[draggable="true"], .inbox-row[draggable="true"]');
+  const head = !row && e.target.closest('.section-head[draggable="true"]');
+  if (!row && !head) return;
+  drag = row
+    ? { kind: 'item', id: Number(row.dataset.id), el: row }
+    : { kind: 'section', id: Number(head.closest('[data-section]').dataset.section), el: head.closest('.section') };
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', String(drag.id));
+  requestAnimationFrame(() => drag && drag.el.classList.add('dragging'));
+  document.body.classList.add(drag.kind === 'item' ? 'dragging-item' : 'dragging-section');
+});
+
+// Where would it land? Returns { target, before } and moves the drop line there.
+function dropSpot(e) {
+  if (!drag) return null;
+  if (drag.kind === 'item') {
+    const sec = e.target.closest('#sections .section');
+    if (!sec) return null;
+    const rows = [...sec.querySelectorAll(':scope > .row')].filter((r) => r !== drag.el);
+    const before = rows.find((r) => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; }) || null;
+    const anchor = before || sec.querySelector(':scope > .empty-row') || null;
+    if (anchor) sec.insertBefore(dropLine, anchor); else sec.appendChild(dropLine);
+    return { target: Number(sec.dataset.section), before: before ? Number(before.dataset.id) : null };
+  }
+  const box = $('sections');
+  if (!e.target.closest('#sections')) return null;
+  const secs = [...box.querySelectorAll(':scope > .section')].filter((s) => s !== drag.el);
+  const before = secs.find((s) => { const b = s.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; }) || null;
+  box.insertBefore(dropLine, before);
+  return { before: before ? Number(before.dataset.section) : null };
+}
+
+document.addEventListener('dragover', (e) => {
+  const spot = dropSpot(e);
+  if (!spot) { dropLine.remove(); return; }
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  for (const s of document.querySelectorAll('.section.drop-into')) if (Number(s.dataset.section) !== spot.target) s.classList.remove('drop-into');
+  if (drag.kind === 'item') document.querySelector(`.section[data-section="${spot.target}"]`)?.classList.add('drop-into');
+});
+
+document.addEventListener('drop', (e) => {
+  const spot = dropSpot(e);
+  if (!spot) return;
+  e.preventDefault();
+  const d = drag;
+  endDrag();
+  if (d.kind === 'item') {
+    const item = state.items.find((i) => i.id === d.id);
+    if (!item) return;
+    const ids = sectionRows(state.items, spot.target).map((i) => i.id);
+    const next = moveId(ids, d.id, spot.before);
+    if (item.sectionId === spot.target && next.join() === ids.join()) return;
+    const before = placement(state.items.filter((i) => i.sectionId === spot.target || i.id === d.id));
+    const to = state.sections.find((s) => s.id === spot.target);
+    justDropped = d.id;
+    act(() => api.reorderItems(spot.target, next));
+    toast(item.sectionId === spot.target ? `Moved ${item.title}` : `Moved ${item.title} to ${to ? to.name : 'section'}`, () => api.restorePlacement(before));
+  } else {
+    const order = state.sections.filter((s) => s.name !== 'Inbox').map((s) => s.id);
+    const next = moveId(order, d.id, spot.before);
+    if (next.join() === order.join()) return;
+    const prev = state.sections.map((s) => s.id);
+    act(() => api.reorderSections(next));
+    toast('Sections reordered', () => api.reorderSections(prev));
+  }
+});
+
+function endDrag() {
+  if (drag) drag.el.classList.remove('dragging');
+  drag = null;
+  dropLine.remove();
+  document.body.classList.remove('dragging-item', 'dragging-section');
+  for (const s of document.querySelectorAll('.drop-into')) s.classList.remove('drop-into');
+}
+document.addEventListener('dragend', endDrag);
+
+// A little settle-in bounce on the row that was just dropped.
+let justDropped = null;
+function markDropped() {
+  if (justDropped == null) return;
+  document.querySelector(`#sections .row[data-id="${justDropped}"]`)?.classList.add('just-dropped');
+  justDropped = null;
 }
 
 /* ---------- actions ---------- */
@@ -335,6 +434,11 @@ $('sections').addEventListener('click', (e) => {
     const id = Number(sa.closest('[data-section]').dataset.section);
     if (sa.dataset.sa === 'rename') { renaming = renaming === id ? null : id; render(); }
     if (sa.dataset.sa === 'delete') act(() => api.deleteSection(id));
+    if (sa.dataset.sa === 'autoOrder') {
+      const before = placement(state.items.filter((i) => i.sectionId === id));
+      act(() => api.clearOrder(id));
+      toast('Back to stalest first', () => api.restorePlacement(before));
+    }
     return;
   }
   const a = e.target.closest('[data-a]');

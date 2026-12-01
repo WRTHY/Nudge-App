@@ -290,6 +290,10 @@ function registerIpc() {
   handle('db:addSection', (name) => db.addSection(name));
   handle('db:renameSection', (id, name) => db.renameSection(id, name));
   handle('db:deleteSection', (id) => db.deleteSection(id));
+  handle('db:reorderItems', (sectionId, ids) => db.reorderItems(sectionId, ids));
+  handle('db:clearOrder', (sectionId) => db.clearOrder(sectionId));
+  handle('db:restorePlacement', (list) => db.restorePlacement(list));
+  handle('db:reorderSections', (ids) => db.reorderSections(ids));
   handle('db:addItem', (item) => db.addItem(item));
   handle('db:updateItem', (id, fields) => db.updateItem(id, fields));
   handle('db:deleteItem', (id) => db.deleteItem(id));
