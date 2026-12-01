@@ -20,6 +20,7 @@ The weights live in [`src/renderer/scoring.mjs`](src/renderer/scoring.mjs) if yo
 
 - **Ongoing** items (projects, habits) get a tick each day you work on them. Tick again to undo today.
 - **One-off** items are done once and disappear.
+- **Repeats** items (like *Record a MM*, every Monday) are checkboxes. On the days they're due they show up under the Up next card. Anything left open stays there, marked "from Mon", until you tick it or it comes round again. Ticking it on Tuesday still counts for Monday. They're left out of Up next, and Trends shows your streak and hit rate. A fresh database starts with *Record a MM* every Monday in Music.
 - Click an item's name to rename it, move it to another section, change its type, mark priority or delete it.
 - The pin button keeps the window on top of other windows.
 - Closing the window hides it to the system tray. Right-click the tray icon for **Keep on top**, **Start with Windows**, **Open data folder** and **Quit**.
@@ -48,6 +49,10 @@ Projects stay on the first tab. The other two cover the things you measure:
 | `Mix monday`, `Practice singing` | A session for each `x`. |
 
 The first column must hold the week's start date as `Jan.5` or `Jan.1 - Jan.4`. Running the import again replaces what the last import brought in for those years, and keeps anything you typed into the app.
+
+## Planned: social media stats
+
+Growing your socials is next on the list. Measurements already record where each value came from (`entries.source`: typed in the app, or `import:2025`), so follower and engagement numbers from Instagram, TikTok or YouTube can arrive as measurements with their own source (for example `social:instagram`). They'll then show up in This week and Trends like everything else, and can count toward a "grow my socials" project. Nothing is connected yet.
 
 ## Running it from source
 

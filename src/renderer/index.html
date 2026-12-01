@@ -38,6 +38,7 @@
 
   <div id="view-today">
   <section class="next" id="next" aria-live="polite"></section>
+  <section class="routines" id="routines" hidden></section>
 
   <form class="add" id="add" autocomplete="off">
     <input id="addText" placeholder="Add a task or project" aria-label="New item">
@@ -46,9 +47,11 @@
       <div class="seg" role="radiogroup" aria-label="Kind">
         <button type="button" data-kind="project" aria-pressed="true">Ongoing</button>
         <button type="button" data-kind="task" aria-pressed="false">One-off</button>
+        <button type="button" data-kind="repeat" aria-pressed="false">Repeats</button>
       </div>
       <button type="submit" class="primary">Add</button>
     </div>
+    <div class="days" id="addDays" hidden role="group" aria-label="Repeat on"></div>
   </form>
 
   <main id="sections"></main>

@@ -63,6 +63,7 @@ export function suggest(items, sections, now = Date.now()) {
   const quiet = sectionQuiet(items, sections, now);
   const names = Object.fromEntries(sections.map((s) => [s.id, s.name]));
   return active(items)
+    .filter((i) => !i.repeatDays) // routines have their own checklist
     .filter((i) => i.snoozedUntil !== today && daysSince(i.lastTouched, now) !== 0)
     .map((item) => ({ item, score: score(item, quiet, now), reason: reason(item, quiet, names, now) }))
     .sort((a, b) => b.score - a.score || a.item.createdAt - b.item.createdAt);
@@ -98,4 +99,81 @@ export function parseQuickAdd(text) {
   const priority = /!\s*$/.test(t);
   t = t.replace(/!+\s*$/, '').trim().slice(0, 140);
   return t ? { title: t, priority } : null;
+}
+
+/* ---------- recurring items ---------- */
+
+export const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** Weekdays (Sunday = 0) a recurring item is due on; empty for normal items. */
+export function repeatDays(item) {
+  return item.repeatDays ? String(item.repeatDays).split(',').map(Number) : [];
+}
+export const isRecurring = (item) => repeatDays(item).length > 0;
+
+/** "Every Mon", "Mon, Thu", "Every day", "Weekdays". */
+export function repeatLabel(item) {
+  const d = repeatDays(item);
+  if (d.length === 7) return 'Every day';
+  if (d.join() === '1,2,3,4,5') return 'Weekdays';
+  if (d.length === 1) return `Every ${WEEKDAY_SHORT[d[0]]}`;
+  return d.map((x) => WEEKDAY_SHORT[x]).join(', ');
+}
+
+const shift = (day, n) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n); return dayKey(d.getTime()); };
+const weekday = (day) => new Date(`${day}T12:00:00`).getDay();
+
+/** Due dates on or before `today`, newest first, going back `limit` occurrences. */
+export function dueDates(item, today, limit = 12) {
+  const days = repeatDays(item);
+  if (!days.length) return [];
+  const out = [];
+  for (let i = 0; out.length < limit && i < 400; i++) {
+    const d = shift(today, -i);
+    if (d < dayKey(item.createdAt) && out.length) break;
+    if (days.includes(weekday(d))) out.push(d);
+  }
+  return out;
+}
+
+/**
+ * Was the occurrence due on `due` done? Anything logged from that day up to (not including) the
+ * next due day counts, so recording Monday's mix on Tuesday still ticks Monday.
+ */
+function satisfied(item, due, nextDue, today) {
+  const end = nextDue || shift(today, 1);
+  return (item.recentDays || []).some((d) => d >= due && d < end);
+}
+
+/**
+ * Where a recurring item stands today: the latest due date, whether it's done,
+ * whether it's late (due earlier and still open), the current streak, and recent history.
+ */
+export function routineStatus(item, now = Date.now()) {
+  const today = dayKey(now);
+  const dues = dueDates(item, today, 26);
+  if (!dues.length) return null;
+  const hist = dues.map((d, i) => ({ due: d, done: satisfied(item, d, i === 0 ? null : dues[i - 1], today) }));
+  const current = hist[0];
+  let streak = 0;
+  for (const h of hist.slice(current.done ? 0 : 1)) { if (h.done) streak++; else break; }
+  const created = dayKey(item.createdAt);
+  const counted = hist.filter((h) => h.due >= created && (h.done || h.due < today)); // today's open one isn't a miss yet
+  return {
+    due: current.due,
+    done: current.done,
+    dueToday: current.due === today,
+    late: !current.done && current.due < today,
+    streak,
+    history: hist.reverse(),
+    rate: counted.length ? counted.filter((h) => h.done).length / counted.length : null,
+  };
+}
+
+/** Recurring items to show on today's checklist: due today, or still open from an earlier due day. */
+export function checklist(items, now = Date.now()) {
+  return active(items).filter(isRecurring)
+    .map((item) => ({ item, status: routineStatus(item, now) }))
+    .filter(({ status }) => status && (status.dueToday || status.late))
+    .sort((a, b) => Number(a.status.done) - Number(b.status.done) || (a.status.due < b.status.due ? -1 : 1));
 }

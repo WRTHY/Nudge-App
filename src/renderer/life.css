@@ -79,3 +79,11 @@ textarea.field { width: 100%; min-height: 70px; resize: vertical; font: inherit;
 .timeline time { color: var(--mute); font-variant-numeric: tabular-nums; }
 .week-nav .range { color: var(--mute); font-size: 13px; font-weight: 400; }
 .danger-btn { margin-right: auto; color: var(--stale); }
+.routine-trend { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.routine-trend:last-child { border-bottom: 0; padding-bottom: 0; }
+.routine-trend b { font-weight: 600; flex: 1; }
+.dots { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+.dots i { height: 10px; border-radius: 3px; background: var(--surface-2); }
+.dots i.hit { background: var(--fresh); }
+.dots i.miss { background: color-mix(in srgb, var(--stale) 55%, var(--surface-2)); }
+.dots i.open { background: var(--surface-2); outline: 1px dashed var(--mute); outline-offset: -1px; }

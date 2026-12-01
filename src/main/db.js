@@ -60,6 +60,8 @@ const MIGRATIONS = [
      milestone TEXT NOT NULL DEFAULT '',
      source TEXT
    );`,
+  // 3: recurring items. repeat_days holds weekdays as "0".."6" (Sunday = 0), comma separated.
+  `ALTER TABLE items ADD COLUMN repeat_days TEXT;`,
 ];
 
 const DEFAULT_SECTIONS = ['Work', 'Personal', 'Music'];
@@ -76,6 +78,12 @@ function localDay(ts) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** "1,3" style weekday list (Sunday = 0), sorted and de-duplicated, or null. Accepts an array too. */
+const cleanDays = (v) => {
+  const list = (Array.isArray(v) ? v : String(v ?? '').split(','))
+    .map((x) => String(x).trim()).filter((x) => x !== '').map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+  return list.length ? [...new Set(list)].sort((a, b) => a - b).join(',') : null;
+};
 const numOrNull = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 const strOrNull = (v) => { const t = String(v ?? '').trim(); return t ? t.slice(0, 200) : null; };
 
@@ -120,6 +128,18 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         DEFAULT_SECTIONS.forEach((name, i) =>
           run('INSERT INTO sections (name, position, created_at) VALUES (?, ?, ?)', [name, i, now()]));
       }
+      if (version < 3) {
+        // The first recurring item: record a Mix Monday every Monday.
+        let music = one("SELECT id FROM sections WHERE name = 'Music'");
+        if (!music) {
+          const pos = one('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM sections').p;
+          run("INSERT INTO sections (name, position, created_at) VALUES ('Music', ?, ?)", [pos, now()]);
+          music = { id: one('SELECT last_insert_rowid() AS id').id };
+        }
+        if (!one("SELECT id FROM items WHERE title = 'Record a MM'")) {
+          run("INSERT INTO items (section_id, title, kind, created_at, repeat_days) VALUES (?, 'Record a MM', 'project', ?, '1')", [music.id, now()]);
+        }
+      }
     });
   }
 
@@ -131,9 +151,12 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       const items = all(`
         SELECT i.id, i.section_id AS sectionId, i.title, i.kind, i.priority,
                i.created_at AS createdAt, i.done_at AS doneAt, i.snoozed_until AS snoozedUntil,
+               i.repeat_days AS repeatDays,
+               (SELECT GROUP_CONCAT(day) FROM (SELECT DISTINCT day FROM touches t WHERE t.item_id = i.id AND t.at > ? ORDER BY day)) AS recentDays,
                (SELECT MAX(at) FROM touches t WHERE t.item_id = i.id) AS lastTouched,
                (SELECT COUNT(DISTINCT day) FROM touches t WHERE t.item_id = i.id AND t.at > ?) AS touches30
-        FROM items i ORDER BY i.id`, [now() - 30 * 86400000]);
+        FROM items i ORDER BY i.id`, [now() - 200 * 86400000, now() - 30 * 86400000]);
+      for (const it of items) it.recentDays = it.recentDays ? it.recentDays.split(',') : [];
       return { sections, items };
     },
 
@@ -155,17 +178,22 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       tx(() => run('DELETE FROM sections WHERE id = ?', [id]));
     },
 
-    addItem({ sectionId, title, kind = 'project', priority = 0 }) {
+    addItem({ sectionId, title, kind = 'project', priority = 0, repeatDays = null }) {
       title = String(title || '').trim().slice(0, 140);
       if (!title) throw new Error('Title is empty');
       return tx(() => {
-        run('INSERT INTO items (section_id, title, kind, priority, created_at) VALUES (?, ?, ?, ?, ?)',
-          [sectionId, title, kind === 'task' ? 'task' : 'project', priority ? 1 : 0, now()]);
+        const rep = cleanDays(repeatDays);
+        run('INSERT INTO items (section_id, title, kind, priority, created_at, repeat_days) VALUES (?, ?, ?, ?, ?, ?)',
+          [sectionId, title, kind === 'task' && !rep ? 'task' : 'project', priority ? 1 : 0, now(), rep]);
         return lastId();
       });
     },
     updateItem(id, fields) {
-      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at' };
+      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at', repeatDays: 'repeat_days' };
+      if ('repeatDays' in fields) {
+        fields = { ...fields, repeatDays: cleanDays(fields.repeatDays) };
+        if (fields.repeatDays) fields.kind = 'project';
+      }
       const sets = [], vals = [];
       for (const [k, col] of Object.entries(allowed)) {
         if (k in fields) { sets.push(`${col} = ?`); vals.push(fields[k]); }
@@ -179,9 +207,9 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
     restoreItem(item, touches) {
       // used by Undo after a delete
       tx(() => {
-        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null]);
+        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null]);
         for (const t of touches || []) run('INSERT INTO touches (item_id, day, at) VALUES (?, ?, ?)', [item.id, t.day, t.at]);
       });
     },

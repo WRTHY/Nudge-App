@@ -1,6 +1,6 @@
 // "This week" and "Trends" views: measurements, the weekly journal, and long-term trends.
 
-import { dayKey } from './scoring.mjs';
+import { dayKey, isRecurring, routineStatus, repeatLabel } from './scoring.mjs';
 import {
   weekOf, addDays, weeksOfYear, weeklySeries, yearSummary, sameDayLastYear, pctChange,
   groups, goalProgress, sectionWeeks, lastWeeks, fmt,
@@ -257,6 +257,12 @@ export function createLife({ api, getProjects, toast }) {
         return `<span class="name">${esc(s.name)}</span><div class="cells">${w26.map((w) => { const n = m.get(w) || 0; return `<i data-n="${Math.min(4, n)}" title="Week of ${shortDate(w)}: ${n} day${n === 1 ? '' : 's'}"></i>`; }).join('')}</div>`;
       }).join('')}</div></section>` : '';
 
+    const routines = getProjects().items.filter((i) => !i.doneAt && isRecurring(i)).map((i) => ({ item: i, st: routineStatus(i) })).filter((r) => r.st);
+    const routineCard = routines.length ? `<section class="panel"><h3>Routines</h3><p class="hint">Last 12 times each was due</p>
+      ${routines.map(({ item, st }) => `<div class="routine-trend"><div class="card-head"><b>${esc(item.title)}</b><span class="muted">${esc(repeatLabel(item))}</span></div>
+        <div class="dots">${st.history.slice(-12).map((h) => `<i class="${h.done ? 'hit' : h.due === dayKey() ? 'open' : 'miss'}" title="${shortDate(h.due)}: ${h.done ? 'done' : 'missed'}"></i>`).join('')}</div>
+        <div class="facts"><span><b>${st.streak}</b> in a row</span>${st.rate != null ? `<span><b>${Math.round(st.rate * 100)}%</b> since you added it</span>` : ''}</div></div>`).join('')}</section>` : '';
+
     const ms = data.journal.filter((j) => j.milestone && j.week.startsWith(String(year))).reverse();
     const timeline = `<section class="panel"><h3>Milestones in ${year}</h3>
       ${ms.length ? `<ul class="timeline">${ms.map((j) => `<li><time>${shortDate(j.week)}</time><span>${esc(j.milestone).replace(/\n/g, '<br>')}</span></li>`).join('')}</ul>` : '<p class="empty-state">Nothing yet. Add one from This week.</p>'}</section>`;
@@ -264,7 +270,7 @@ export function createLife({ api, getProjects, toast }) {
     el.innerHTML = `
       <div class="trend-head"><h2>Trends</h2>
         <select class="field" id="trendYear" aria-label="Year">${years.map((y) => `<option${y === year ? ' selected' : ''}>${y}</option>`).join('')}</select></div>
-      ${groupCards}${cards || '<section class="panel"><p class="empty-state">Add a measurement on This week, or import your Year Calendar from the ⋯ menu, and your trends will show up here.</p></section>'}
+      ${routineCard}${groupCards}${cards || '<section class="panel"><p class="empty-state">Add a measurement on This week, or import your Year Calendar from the ⋯ menu, and your trends will show up here.</p></section>'}
       ${heat}${timeline}`;
     applyWidths(el);
     el.querySelector('#trendYear').onchange = (e) => { year = Number(e.target.value); renderTrends(el); };
