@@ -71,6 +71,10 @@ npm run dist
 
 This writes an installer and a portable `.exe` to `dist/`. GitHub Actions also builds both on every push to `main`; download them from the run's **Artifacts**. The builds aren't code-signed, so Windows SmartScreen will warn the first time you run one ("More info → Run anyway").
 
+## Releases
+
+The latest installer and portable `.exe` are always on the repo's **Releases** page. To publish a new one, push a tag like `v0.3.0`, or run the **Release** workflow from the Actions tab with a tag name. It runs the tests, builds on Windows, and attaches both `.exe` files to a release marked as latest.
+
 ## Tests
 
 ```powershell
