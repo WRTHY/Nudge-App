@@ -20,6 +20,7 @@ The weights live in [`src/renderer/scoring.mjs`](src/renderer/scoring.mjs) if yo
 
 - **Ongoing** items (projects, habits) get a tick each day you work on them. Tick again to undo today.
 - **One-off** items are done once and disappear.
+- **Repeats** items (like *Record a MM*, every Monday) are checkboxes. On the days they're due they show up under the Up next card. Anything left open stays there, marked "from Mon", until you tick it or it comes round again. Ticking it on Tuesday still counts for Monday. They're left out of Up next, and Trends shows your streak and hit rate. A fresh database starts with *Record a MM* every Monday in Music.
 - Click an item's name to rename it, move it to another section, change its type, mark priority or delete it.
 - The pin button keeps the window on top of other windows.
 - Closing the window hides it to the system tray. Right-click the tray icon for **Keep on top**, **Start with Windows**, **Open data folder** and **Quit**.
@@ -27,6 +28,31 @@ The weights live in [`src/renderer/scoring.mjs`](src/renderer/scoring.mjs) if yo
 - **⋯ → Export backup** saves everything as JSON.
 
 Your data lives in `%APPDATA%\desktop-task-tracker\tracker.sqlite`.
+
+## This week and Trends
+
+Projects stay on the first tab. The other two cover the things you measure:
+
+- **This week**: log numbers for anything you track (miles, weight, lifts, minutes practised). Each measurement counts in one of three ways: it **adds up over the week**, the **latest value counts**, or it's a **personal best**. It can have a goal, and it can be linked to a project, so logging a run also marks your half marathon project as worked on that day. Below that is a weekly **journal**: what happened, plus a milestone.
+- **Trends**: one card per measurement for the chosen year, with a weekly chart, last year drawn behind it, and a comparison with the same point last year. Measurements can share a group with a group goal (for example Bench, Squat and Deadlift in the "1000 lb club" with a goal of 1000), and the group card adds up the year's bests. There's also a heat strip of how many days you worked on each section over the last 26 weeks, and a timeline of the year's milestones. A measurement with nothing logged this year shows when you last did it.
+
+### Importing a Year Calendar spreadsheet
+
+**⋯ → Import Year Calendar (.xlsx)** reads a workbook with one sheet per year (named `2025`, `2026`…) and one row per week:
+
+| Column header contains | Becomes |
+| --- | --- |
+| `Monday` … `Sunday` | **Running** (mi). A number, or text that starts with one like `2.5 miles, 50/50/10`, is read as distance. Other text is skipped. |
+| `weigh` | **Weight** (lb) on that weekday, latest value counts. A `Weight goal is` cell next to a number sets the goal. |
+| `1000` | **Bench**, **Squat** and **Deadlift** bests, from `185/225/295` or lines like `185 - Bench`. Variations like `(5x5)` or `(front)` are skipped, `(1rm)` counts. |
+| `Life events`, `Milestones`, `Cover` | The weekly journal. |
+| `Mix monday`, `Practice singing` | A session for each `x`. |
+
+The first column must hold the week's start date as `Jan.5` or `Jan.1 - Jan.4`. Running the import again replaces what the last import brought in for those years, and keeps anything you typed into the app.
+
+## Planned: social media stats
+
+Growing your socials is next on the list. Measurements already record where each value came from (`entries.source`: typed in the app, or `import:2025`), so follower and engagement numbers from Instagram, TikTok or YouTube can arrive as measurements with their own source (for example `social:instagram`). They'll then show up in This week and Trends like everything else, and can count toward a "grow my socials" project. Nothing is connected yet.
 
 ## Running it from source
 
@@ -51,7 +77,7 @@ This writes an installer and a portable `.exe` to `dist/`. GitHub Actions also b
 npm test
 ```
 
-Covers the suggestion logic and the database layer (migrations, touches, undo, delete and restore).
+Covers the suggestion logic, the measurement maths, the spreadsheet import (on a small made-up workbook) and the database layer (migrations and upgrades, touches, undo, delete and restore, linked measurements).
 
 ## Restyling
 
@@ -64,6 +90,9 @@ src/main/main.js        Electron main process: window, tray, IPC
 src/main/preload.js     The bridge exposed to the window as window.tracker
 src/main/db.js          SQLite (sql.js) database, schema and migrations
 src/renderer/           The UI: index.html, theme.css, styles.css, app.mjs
+src/main/importer.js    Year Calendar .xlsx import (exceljs)
+src/renderer/life.mjs   This week and Trends views
 src/renderer/scoring.mjs  Pure "what's next" logic
+src/renderer/stats.mjs  Pure maths for measurements and trends
 test/                   node:test suites
 ```

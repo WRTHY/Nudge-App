@@ -1,4 +1,5 @@
-import { suggest, sectionQuiet, daysSince, dayKey, freshness, parseQuickAdd } from './scoring.mjs';
+import { suggest, sectionQuiet, daysSince, dayKey, freshness, parseQuickAdd, checklist, isRecurring, repeatLabel, routineStatus, repeatDays, WEEKDAY_SHORT } from './scoring.mjs';
+import { createLife } from './life.mjs';
 
 const api = window.tracker;
 const $ = (id) => document.getElementById(id);
@@ -9,13 +10,36 @@ let state = { sections: [], items: [] };
 let openItem = null;
 let renaming = null;
 let addKind = 'project';
+let addDays = [new Date().getDay()];
+const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const daysHtml = (sel) => DAY_ORDER.map((d) => `<button type="button" data-day="${d}" aria-pressed="${sel.includes(d)}">${WEEKDAY_SHORT[d]}</button>`).join('');
 let undoFn = null;
 let toastTimer = 0;
+
+let tab = 'today';
+const life = createLife({ api, getProjects: () => state, toast: (m) => toast(m) });
 
 async function load() {
   state = await api.snapshot();
   render();
+  if (tab !== 'today') { await life.load(); renderTab(); }
 }
+
+function renderTab() {
+  if (tab === 'week') life.renderWeek($('view-week'));
+  if (tab === 'trends') life.renderTrends($('view-trends'));
+}
+
+document.querySelectorAll('.tabs [data-tab]').forEach((b) => {
+  b.onclick = async () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll('.tabs [data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    $('view-today').hidden = tab !== 'today';
+    $('view-week').hidden = tab !== 'week';
+    $('view-trends').hidden = tab !== 'trends';
+    await load();
+  };
+});
 
 async function act(fn) {
   try { await fn(); } catch (e) { toast(`Couldn't save: ${e.message || e}`); }
@@ -46,6 +70,7 @@ function render() {
   if (sections.some((s) => String(s.id) === cur)) sel.value = cur;
 
   renderNext(sections, items, today);
+  renderRoutines(items);
   renderSections(sections, items);
 }
 
@@ -83,6 +108,27 @@ function renderNext(sections, items) {
   };
 }
 
+function renderRoutines(items) {
+  const el = $('routines');
+  const list = checklist(items);
+  el.hidden = !list.length;
+  el.innerHTML = list.map(({ item, status }) => {
+    const meta = status.late
+      ? `<span class="meta late">from ${WEEKDAY_SHORT[new Date(`${status.due}T12:00:00`).getDay()]}</span>`
+      : `<span class="meta">${status.streak > 1 ? `${status.streak} in a row` : esc(repeatLabel(item))}</span>`;
+    return `<div class="routine${status.done ? ' done' : ''}" data-id="${item.id}">
+      <button class="check${status.done ? ' on' : ''}" data-a="touch" aria-label="${status.done ? 'Undo' : 'Done'}: ${esc(item.title)}">${CHECK}</button>
+      <span class="title">${esc(item.title)}</span>${meta}</div>`;
+  }).join('');
+}
+$('routines').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-a=touch]');
+  const row = e.target.closest('.routine');
+  if (!a || !row) return;
+  const item = state.items.find((i) => i.id === Number(row.dataset.id));
+  if (item) touch(item);
+});
+
 function renderSections(sections, items) {
   const quiet = sectionQuiet(items, sections);
   $('sections').innerHTML = sections.map((s) => {
@@ -108,16 +154,19 @@ function renderSections(sections, items) {
 function rowHtml(i, sections) {
   const d = daysSince(i.lastTouched);
   const age = d == null ? 'new' : d === 0 ? 'today' : `${d}d`;
-  let h = `<div class="row" data-id="${i.id}" data-f="${freshness(i)}">
+  const rs = isRecurring(i) ? routineStatus(i) : null;
+  const on = rs ? rs.done : d === 0;
+  let h = `<div class="row" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}">
     <span class="dot"></span>
-    <span class="title" data-a="open">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}${i.kind === 'task' ? '<span class="tag">one-off</span>' : ''}</span>
+    <span class="title" data-a="open">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}${i.kind === 'task' ? '<span class="tag">one-off</span>' : ''}${rs ? `<span class="tag rep">${esc(repeatLabel(i))}</span>` : ''}</span>
     <span class="age" title="${i.touches30} days worked in the last 30">${age}</span>
-    <button class="check${d === 0 ? ' on' : ''}" data-a="touch" aria-label="${i.kind === 'task' ? 'Mark done' : 'Did it today'}" title="${i.kind === 'task' ? 'Done' : d === 0 ? 'Undo today' : 'Did it today'}">${CHECK}</button>`;
+    <button class="check${on ? ' on' : ''}" data-a="touch" aria-label="${i.kind === 'task' ? 'Mark done' : 'Did it today'}" title="${i.kind === 'task' ? 'Done' : d === 0 ? 'Undo today' : 'Did it today'}">${CHECK}</button>`;
   if (openItem === i.id) {
     h += `<div class="edit">
       <input data-f="title" value="${esc(i.title)}" aria-label="Title">
       <select data-f="sectionId" aria-label="Section">${sections.map((s) => `<option value="${s.id}"${s.id === i.sectionId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
-      <select data-f="kind" aria-label="Kind"><option value="project"${i.kind !== 'task' ? ' selected' : ''}>Ongoing</option><option value="task"${i.kind === 'task' ? ' selected' : ''}>One-off</option></select>
+      <select data-f="kind" aria-label="Kind"><option value="project"${i.kind !== 'task' && !rs ? ' selected' : ''}>Ongoing</option><option value="task"${i.kind === 'task' ? ' selected' : ''}>One-off</option><option value="repeat"${rs ? ' selected' : ''}>Repeats</option></select>
+      ${rs ? `<div class="days" role="group" aria-label="Repeat on">${daysHtml(repeatDays(i))}</div>` : ''}
       <button class="small" data-a="priority">${i.priority ? 'Remove priority' : 'Mark priority'}</button>
       <button class="small danger" data-a="delete">Delete</button>
     </div>`;
@@ -128,6 +177,13 @@ function rowHtml(i, sections) {
 /* ---------- actions ---------- */
 
 function touch(item) {
+  if (isRecurring(item)) {
+    const st = routineStatus(item);
+    if (st && st.done && daysSince(item.lastTouched) === 0) { act(() => api.untouchToday(item.id)); return; }
+    act(() => api.touch(item.id));
+    toast(`Done: ${item.title}`, () => api.untouchToday(item.id));
+    return;
+  }
   if (daysSince(item.lastTouched) === 0 && item.kind !== 'task') {
     act(() => api.untouchToday(item.id));
     return;
@@ -143,17 +199,37 @@ $('add').addEventListener('submit', (e) => {
   const sectionId = Number($('addSection').value) || state.sections[0]?.id;
   if (!sectionId) { toast('Add a section first'); return; }
   $('addText').value = '';
-  act(() => api.addItem({ ...parsed, sectionId, kind: addKind }));
+  if (addKind === 'repeat' && !addDays.length) { toast('Pick at least one day'); return; }
+  act(() => api.addItem({ ...parsed, sectionId, kind: addKind === 'repeat' ? 'project' : addKind, repeatDays: addKind === 'repeat' ? addDays : null }));
 });
 
 document.querySelectorAll('.seg button').forEach((b) => {
   b.onclick = () => {
     addKind = b.dataset.kind;
     document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    $('addDays').hidden = addKind !== 'repeat';
+    $('addDays').innerHTML = daysHtml(addDays);
   };
+});
+$('addDays').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-day]');
+  if (!b) return;
+  const d = Number(b.dataset.day);
+  addDays = addDays.includes(d) ? addDays.filter((x) => x !== d) : [...addDays, d];
+  b.setAttribute('aria-pressed', String(addDays.includes(d)));
 });
 
 $('sections').addEventListener('click', (e) => {
+  const dayBtn = e.target.closest('.edit [data-day]');
+  if (dayBtn) {
+    const item = state.items.find((i) => i.id === Number(dayBtn.closest('.row').dataset.id));
+    const d = Number(dayBtn.dataset.day);
+    const cur = repeatDays(item);
+    const next = cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d];
+    if (!next.length) { toast('A repeating item needs at least one day'); return; }
+    act(() => api.updateItem(item.id, { repeatDays: next }));
+    return;
+  }
   const sa = e.target.closest('[data-sa]');
   if (sa) {
     const id = Number(sa.closest('[data-section]').dataset.section);
@@ -188,7 +264,13 @@ $('sections').addEventListener('change', (e) => {
   let v = e.target.value.trim();
   if (!v) return;
   if (f === 'sectionId') v = Number(v);
-  act(() => api.updateItem(Number(row.dataset.id), { [f]: v }));
+  const id = Number(row.dataset.id);
+  if (f === 'kind') {
+    if (v === 'repeat') { act(() => api.updateItem(id, { repeatDays: [new Date().getDay()] })); return; }
+    act(() => api.updateItem(id, { kind: v, repeatDays: null }));
+    return;
+  }
+  act(() => api.updateItem(id, { [f]: v }));
 });
 
 $('sections').addEventListener('keydown', (e) => {
@@ -210,6 +292,12 @@ $('menu').addEventListener('click', async (e) => {
   if (m === 'newSection') {
     const id = await api.addSection(uniqueName('New section')).catch((err) => toast(err.message));
     if (id) { renaming = id; await load(); }
+  }
+  if (m === 'import') {
+    try {
+      const res = await api.importCalendar();
+      if (res) { toast(`Imported ${res.entries} entries and ${res.journal} journal weeks`); await load(); }
+    } catch (err) { toast(`Import failed: ${err.message || err}`); }
   }
   if (m === 'export') {
     const file = await api.exportJson();

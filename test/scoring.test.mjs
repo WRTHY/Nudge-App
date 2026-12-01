@@ -80,3 +80,40 @@ test('quick add: trailing ! marks priority', () => {
   assert.deepEqual(parseQuickAdd('Call the bank'), { title: 'Call the bank', priority: false });
   assert.equal(parseQuickAdd('  ! '), null);
 });
+
+import { routineStatus, checklist, repeatLabel } from '../src/renderer/scoring.mjs';
+
+// 2026-12-01 is a Tuesday.
+const mm = (recentDays, extra = {}) => ({ id: 9, sectionId: 3, title: 'Record a MM', kind: 'project', repeatDays: '1', createdAt: new Date('2026-09-01T12:00:00').getTime(), doneAt: null, recentDays, ...extra });
+
+test('routine: Monday not done yet shows as late on Tuesday', () => {
+  const s = routineStatus(mm(['2026-11-23']), NOW);
+  assert.equal(s.due, '2026-11-30');
+  assert.equal(s.late, true);
+  assert.equal(s.done, false);
+  assert.equal(s.streak, 1, 'last week still counts toward the streak');
+});
+
+test('routine: recording on Tuesday still ticks Monday', () => {
+  const s = routineStatus(mm(['2026-11-16', '2026-11-23', '2026-12-01']), NOW);
+  assert.equal(s.done, true);
+  assert.equal(s.streak, 3);
+});
+
+test('routine: a missed week breaks the streak; history and rate', () => {
+  const s = routineStatus(mm(['2026-11-09', '2026-11-30']), NOW);
+  assert.equal(s.streak, 1);
+  assert.equal(s.history.at(-1).done, true);
+  assert.equal(s.history.at(-2).done, false);
+  assert.ok(s.rate > 0 && s.rate < 1);
+});
+
+test('checklist shows due and late routines, not suggestions', () => {
+  const daily = mm([], { id: 10, title: 'Stretch', repeatDays: '0,1,2,3,4,5,6' });
+  const sunday = mm([], { id: 11, title: 'Plan week', repeatDays: '0' }); // last due Sunday, open -> late
+  const list = checklist([mm(['2026-11-30']), daily, sunday], NOW).map((x) => x.item.title);
+  assert.deepEqual(list.sort(), ['Plan week', 'Stretch'], 'Monday’s mix was done, so it is off the list until next Monday');
+  assert.equal(suggest([mm([]), item(1, 1, 3)], sections, NOW).length, 1, 'routines are left out of Up next');
+  assert.equal(repeatLabel(mm([])), 'Every Mon');
+  assert.equal(repeatLabel(daily), 'Every day');
+});

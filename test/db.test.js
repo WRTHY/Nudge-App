@@ -5,6 +5,8 @@ const os = require('os');
 const path = require('path');
 const { openDatabase } = require('../src/main/db');
 
+const find = (db, id) => db.snapshot().items.find((i) => i.id === id);
+const mine = (db) => db.snapshot().items.filter((i) => i.title !== 'Record a MM');
 const tmpFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tracker-')), 'tracker.sqlite');
 
 test('new database starts with default sections and survives reopening', async () => {
@@ -32,9 +34,9 @@ test('touching a one-off task completes it; untouch restores it', async () => {
   const sec = db.snapshot().sections[0].id;
   const id = db.addItem({ sectionId: sec, title: 'Reply to vendor', kind: 'task' });
   db.touch(id);
-  assert.ok(db.snapshot().items[0].doneAt);
+  assert.ok(find(db, id).doneAt);
   db.untouchToday(id);
-  const it = db.snapshot().items[0];
+  const it = find(db, id);
   assert.equal(it.doneAt, null);
   assert.equal(it.lastTouched, null);
 });
@@ -47,13 +49,13 @@ test('delete and restore keeps touch history', async () => {
   db.touch(id);
   t += 3 * 86400000;
   db.touch(id);
-  const item = db.snapshot().items[0];
+  const item = find(db, id);
   const touches = db.touchesFor(id);
   db.deleteItem(id);
-  assert.equal(db.snapshot().items.length, 0);
+  assert.equal(find(db, id), undefined);
   db.restoreItem(item, touches);
   assert.equal(db.touchesFor(id).length, 2);
-  assert.equal(db.snapshot().items[0].lastTouched, t);
+  assert.equal(find(db, id).lastTouched, t);
 });
 
 test('deleting a section removes its items', async () => {
@@ -61,7 +63,7 @@ test('deleting a section removes its items', async () => {
   const sec = db.addSection('Garden');
   db.addItem({ sectionId: sec, title: 'Plant bulbs' });
   db.deleteSection(sec);
-  assert.equal(db.snapshot().items.length, 0);
+  assert.equal(mine(db).length, 0);
   assert.throws(() => db.addSection('  '), /empty/);
 });
 
@@ -70,7 +72,66 @@ test('updateItem only touches allowed fields', async () => {
   const [a, b] = db.snapshot().sections;
   const id = db.addItem({ sectionId: a.id, title: 'x' });
   db.updateItem(id, { title: 'y', sectionId: b.id, bogus: 1 });
-  const it = db.snapshot().items[0];
+  const it = find(db, id);
   assert.equal(it.title, 'y');
   assert.equal(it.sectionId, b.id);
+});
+
+test('logging a measurement linked to a project counts as working on it', async () => {
+  let t = new Date('2026-12-01T09:00:00').getTime();
+  const db = await openDatabase(tmpFile(), { now: () => t });
+  const sec = db.snapshot().sections[1].id;
+  const item = db.addItem({ sectionId: sec, title: 'Half marathon' });
+  const m = db.addMetric({ name: 'Running', unit: 'mi', kind: 'sum', goal: 10, itemId: item });
+  db.logEntry(m, 3, '2026-12-01');
+  db.logEntry(m, 2, '2026-12-01');
+  db.logEntry(m, 4, '2026-11-28');
+  assert.equal(db.touchesFor(item).length, 2, 'one touch per day');
+  assert.equal(find(db, item).lastTouched, t);
+  const life = db.lifeSnapshot();
+  assert.equal(life.entries.length, 3);
+  assert.equal(life.touchDays.length, 2);
+  assert.throws(() => db.logEntry(m, 'abc'), /number/);
+  db.deleteItem(item);
+  assert.equal(db.lifeSnapshot().metrics[0].itemId, null, 'unlinked, not deleted');
+});
+
+test('a version 1 database upgrades in place', async () => {
+  const initSqlJs = require('sql.js');
+  const SQL = await initSqlJs();
+  const old = new SQL.Database();
+  old.exec(`CREATE TABLE sections (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+    CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, section_id INTEGER NOT NULL REFERENCES sections(id) ON DELETE CASCADE, title TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'project', priority INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, done_at INTEGER, snoozed_until TEXT);
+    CREATE TABLE touches (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE, day TEXT NOT NULL, at INTEGER NOT NULL);
+    INSERT INTO sections (name, position, created_at) VALUES ('Music', 0, 1);
+    INSERT INTO items (section_id, title, created_at) VALUES (1, 'Mix Monday', 1);
+    PRAGMA user_version = 1;`);
+  const file = tmpFile();
+  fs.writeFileSync(file, Buffer.from(old.export()));
+  const db = await openDatabase(file);
+  assert.equal(db.snapshot().items[0].title, 'Mix Monday');
+  assert.equal(db.snapshot().sections.length, 1, 'no default sections added on upgrade');
+  const mm = db.snapshot().items.find((i) => i.title === 'Record a MM');
+  assert.equal(mm.repeatDays, '1', 'Record a MM every Monday, in the existing Music section');
+  assert.equal(mm.sectionId, 1);
+  db.addMetric({ name: 'Mixes', kind: 'sum' });
+  assert.equal(db.lifeSnapshot().metrics.length, 1);
+});
+
+test('recurring items: weekday lists are cleaned and a repeat is never a one-off', async () => {
+  const db = await openDatabase(tmpFile());
+  const sec = db.snapshot().sections[0].id;
+  const mm = db.snapshot().items.find((i) => i.title === 'Record a MM');
+  assert.equal(mm.repeatDays, '1');
+  const id = db.addItem({ sectionId: sec, title: 'Stretch', kind: 'task', repeatDays: [5, 1, 1, 9] });
+  let it = find(db, id);
+  assert.equal(it.repeatDays, '1,5');
+  assert.equal(it.kind, 'project');
+  db.touch(id);
+  assert.equal(find(db, id).doneAt, null, 'ticking a repeat does not finish it');
+  assert.equal(find(db, id).recentDays.length, 1);
+  db.updateItem(id, { repeatDays: '' });
+  assert.equal(find(db, id).repeatDays, null);
+  // reopening does not add a second Record a MM
+  db.close();
 });

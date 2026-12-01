@@ -7,6 +7,7 @@
   <title>Task Tracker</title>
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="life.css">
 </head>
 <body>
   <header class="top">
@@ -23,12 +24,21 @@
       </button>
       <div class="menu" id="menu" hidden>
         <button data-m="newSection">New section</button>
+        <button data-m="import">Import Year Calendar (.xlsx)…</button>
         <button data-m="export">Export backup…</button>
       </div>
     </div>
   </header>
 
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="today" aria-selected="true">Projects</button>
+    <button role="tab" data-tab="week" aria-selected="false">This week</button>
+    <button role="tab" data-tab="trends" aria-selected="false">Trends</button>
+  </nav>
+
+  <div id="view-today">
   <section class="next" id="next" aria-live="polite"></section>
+  <section class="routines" id="routines" hidden></section>
 
   <form class="add" id="add" autocomplete="off">
     <input id="addText" placeholder="Add a task or project" aria-label="New item">
@@ -37,12 +47,18 @@
       <div class="seg" role="radiogroup" aria-label="Kind">
         <button type="button" data-kind="project" aria-pressed="true">Ongoing</button>
         <button type="button" data-kind="task" aria-pressed="false">One-off</button>
+        <button type="button" data-kind="repeat" aria-pressed="false">Repeats</button>
       </div>
       <button type="submit" class="primary">Add</button>
     </div>
+    <div class="days" id="addDays" hidden role="group" aria-label="Repeat on"></div>
   </form>
 
   <main id="sections"></main>
+  </div>
+
+  <div id="view-week" hidden></div>
+  <div id="view-trends" hidden></div>
 
   <div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
   <script type="module" src="app.mjs"></script>
