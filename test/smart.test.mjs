@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import { parseSmart, guessSection, completions, suggestedTasks, words } from '../src/renderer/smart.mjs';
+
+const D = 86400000;
+const now = new Date('2026-12-01T12:00:00').getTime();
+const sections = [{ id: 1, name: 'Work' }, { id: 2, name: 'Personal' }, { id: 3, name: 'Music' }, { id: 9, name: 'Inbox' }];
+let n = 0;
+const item = (title, o = {}) => ({ id: ++n, title, sectionId: 1, kind: 'project', createdAt: now - 20 * D, lastTouched: null, doneAt: null, nextStep: null, repeatDays: null, priority: 0, ...o });
+
+test('words drops filler', () => {
+  assert.deepEqual(words('Finish the chorus for Glass!'), ['finish', 'chorus', 'glass']);
+});
+
+test('parseSmart reads tags, priority and repeat phrases', () => {
+  assert.deepEqual(parseSmart('#mu Finish chorus !', sections), { title: 'Finish chorus', sectionId: 3, repeatDays: null, priority: true });
+  assert.deepEqual(parseSmart('Record a MM every Monday', sections).repeatDays, [1]);
+  assert.equal(parseSmart('Record a MM every Monday', sections).title, 'Record a MM');
+  assert.deepEqual(parseSmart('Stretch daily', sections).repeatDays, [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(parseSmart('Standup weekdays', sections).repeatDays, [1, 2, 3, 4, 5]);
+  assert.deepEqual(parseSmart('Long run every sat and sun', sections).repeatDays, [0, 6]);
+  assert.deepEqual(parseSmart('Bins on Thursdays', sections).repeatDays, [4]);
+  assert.deepEqual(parseSmart('Lift mon/wed/fri', sections).repeatDays, null, 'bare days are not a repeat');
+  assert.deepEqual(parseSmart('Lift every mon/wed/fri', sections).repeatDays, [1, 3, 5]);
+  assert.equal(parseSmart('Gym Monday', sections).repeatDays, null, 'a single bare day is a one-off');
+  assert.equal(parseSmart('Mix #nope later', sections).sectionId, null, 'unknown tag stays in the title');
+  assert.equal(parseSmart('Mix #nope later', sections).title, 'Mix #nope later');
+});
+
+test('guessSection learns from what is already in each section', () => {
+  const items = [
+    item('Mix the chorus for Glass', { sectionId: 3 }),
+    item('Record vocals for Glass', { sectionId: 3 }),
+    item('Q4 planning doc', { sectionId: 1 }),
+    item('Review planning notes', { sectionId: 1 }),
+    item('Call Mum', { sectionId: 2 }),
+  ];
+  assert.equal(guessSection('Master Glass', items, sections), 3);
+  assert.equal(guessSection('Planning for Q1', items, sections), 1);
+  assert.equal(guessSection('New music video', items, sections), 3, 'section name counts');
+  assert.equal(guessSection('Buy socks', items, sections), null, 'no evidence, no guess');
+  assert.equal(guessSection('Glass planning', items, sections), null, 'a tie is no guess');
+});
+
+test('completions: tags, already on the list, and done one-offs to add again', () => {
+  const items = [
+    item('Buy groceries', { kind: 'task', doneAt: now - 3 * D, sectionId: 2 }),
+    item('Finish chorus for Glass', { sectionId: 3 }),
+    item('Buy guitar strings', { kind: 'task', sectionId: 3 }),
+  ];
+  assert.deepEqual(completions('#m', items, sections).map((c) => [c.type, c.value]), [['section', '#music ']]);
+  assert.deepEqual(completions('Write #w', items, sections).map((c) => c.value), ['Write #work ']);
+  const c = completions('buy', items, sections, now);
+  assert.deepEqual(c.map((x) => [x.type, x.label]), [['open', 'Buy guitar strings'], ['again', 'Buy groceries']]);
+  assert.match(c[1].hint, /3 days ago/);
+  assert.deepEqual(completions('chorus', items, sections).map((x) => x.type), ['open']);
+  assert.deepEqual(completions('b', items, sections), [], 'one letter is too little');
+});
+
+test('suggestedTasks: repeat one-offs, a quiet section, and a missing tiny step', () => {
+  const items = [
+    item('Buy groceries', { kind: 'task', doneAt: now - 9 * D, sectionId: 2 }),
+    item('Buy groceries', { kind: 'task', doneAt: now - 2 * D, sectionId: 2 }),
+    item('Pay rent', { kind: 'task', doneAt: now - 30 * D, sectionId: 2 }),       // only once: not suggested
+    item('Glass EP', { sectionId: 3, lastTouched: now - 12 * D }),                  // Music quiet 12 days, no step
+    item('Q4 doc', { sectionId: 1, lastTouched: now, nextStep: 'Outline' }),
+    item('Record a MM', { sectionId: 3, repeatDays: '1', lastTouched: now - 12 * D }),
+  ];
+  const s = suggestedTasks(items, sections, now);
+  assert.deepEqual(s.map((x) => x.type), ['again', 'quiet', 'step']);
+  assert.equal(s[0].label, 'Add again: Buy groceries');
+  assert.equal(s[1].label, 'Something for Personal?');
+  assert.equal(s[1].section.name, 'Personal', 'Personal has nothing open, so it comes first');
+  assert.equal(s[1].value, '#personal ');
+  assert.equal(s[2].item.title, 'Glass EP');
+});
