@@ -13,6 +13,7 @@
     "dist:dir": "electron-builder --win --dir"
   },
   "dependencies": {
+    "exceljs": "^4.4.0",
     "sql.js": "1.17.0"
   },
   "devDependencies": {
@@ -22,9 +23,25 @@
   "build": {
     "appId": "dev.jamesusher.tasktracker",
     "productName": "Task Tracker",
-    "files": ["src/**/*", "build/icon.png", "build/tray.png", "package.json"],
-    "asarUnpack": ["node_modules/sql.js/dist/sql-wasm.wasm"],
-    "win": { "target": ["nsis", "portable"], "icon": "build/icon.png" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "build/tray.png",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/sql.js/dist/sql-wasm.wasm"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   }
 }

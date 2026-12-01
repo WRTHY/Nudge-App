@@ -29,14 +29,55 @@ const MIGRATIONS = [
      at INTEGER NOT NULL
    );
    CREATE INDEX touches_item ON touches(item_id, at);`,
+  // 2: measurements (miles, weight, lifts...) and a weekly journal
+  `CREATE TABLE metrics (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     name TEXT NOT NULL UNIQUE,
+     unit TEXT NOT NULL DEFAULT '',
+     kind TEXT NOT NULL DEFAULT 'sum' CHECK (kind IN ('sum','latest','best')),
+     goal REAL,
+     goal_dir TEXT NOT NULL DEFAULT 'up' CHECK (goal_dir IN ('up','down')),
+     grp TEXT,
+     grp_goal REAL,
+     item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+     position INTEGER NOT NULL DEFAULT 0,
+     archived INTEGER NOT NULL DEFAULT 0,
+     created_at INTEGER NOT NULL
+   );
+   CREATE TABLE entries (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     metric_id INTEGER NOT NULL REFERENCES metrics(id) ON DELETE CASCADE,
+     day TEXT NOT NULL,
+     value REAL NOT NULL,
+     note TEXT,
+     source TEXT,
+     at INTEGER NOT NULL
+   );
+   CREATE INDEX entries_metric_day ON entries(metric_id, day);
+   CREATE TABLE journal (
+     week TEXT PRIMARY KEY,
+     events TEXT NOT NULL DEFAULT '',
+     milestone TEXT NOT NULL DEFAULT '',
+     source TEXT
+   );`,
 ];
 
 const DEFAULT_SECTIONS = ['Work', 'Personal', 'Music'];
+
+/** Monday of the week containing YYYY-MM-DD, as YYYY-MM-DD. */
+function weekOf(day) {
+  const d = new Date(`${day}T12:00:00`);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return localDay(d.getTime());
+}
 
 function localDay(ts) {
   const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+
+const numOrNull = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+const strOrNull = (v) => { const t = String(v ?? '').trim(); return t ? t.slice(0, 200) : null; };
 
 async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
   const SQL = await initSqlJs(wasmPath ? { locateFile: () => wasmPath } : undefined);
@@ -169,6 +210,123 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       });
     },
 
+    /* ---------- measurements and journal ---------- */
+
+    lifeSnapshot() {
+      const metrics = all(`SELECT id, name, unit, kind, goal, goal_dir AS goalDir, grp, grp_goal AS grpGoal,
+                                  item_id AS itemId, position, archived
+                           FROM metrics ORDER BY position, id`);
+      const entries = all('SELECT id, metric_id AS metricId, day, value, note, source FROM entries ORDER BY day, id');
+      const journal = all('SELECT week, events, milestone FROM journal ORDER BY week');
+      const touchDays = all('SELECT i.section_id AS sectionId, t.day FROM touches t JOIN items i ON i.id = t.item_id');
+      return { metrics, entries, journal, touchDays };
+    },
+
+    addMetric(m) {
+      const name = String(m.name || '').trim().slice(0, 40);
+      if (!name) throw new Error('Name is empty');
+      return tx(() => {
+        const pos = one('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM metrics').p;
+        run(`INSERT INTO metrics (name, unit, kind, goal, goal_dir, grp, grp_goal, item_id, position, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [name, String(m.unit || '').slice(0, 12), ['sum', 'latest', 'best'].includes(m.kind) ? m.kind : 'sum',
+            numOrNull(m.goal), m.goalDir === 'down' ? 'down' : 'up', strOrNull(m.grp), numOrNull(m.grpGoal),
+            m.itemId || null, pos, now()]);
+        return lastId();
+      });
+    },
+    updateMetric(id, fields) {
+      const map = { name: 'name', unit: 'unit', kind: 'kind', goal: 'goal', goalDir: 'goal_dir', grp: 'grp', grpGoal: 'grp_goal', itemId: 'item_id', archived: 'archived' };
+      const sets = [], vals = [];
+      for (const [k, col] of Object.entries(map)) {
+        if (!(k in fields)) continue;
+        let v = fields[k];
+        if (k === 'goal' || k === 'grpGoal') v = numOrNull(v);
+        if (k === 'grp') v = strOrNull(v);
+        if (k === 'itemId') v = v || null;
+        sets.push(`${col} = ?`); vals.push(v);
+      }
+      if (sets.length) tx(() => run(`UPDATE metrics SET ${sets.join(', ')} WHERE id = ?`, [...vals, id]));
+    },
+    deleteMetric(id) {
+      tx(() => run('DELETE FROM metrics WHERE id = ?', [id]));
+    },
+
+    /** Log a value. If the measurement is linked to a project, that counts as working on it that day. */
+    logEntry(metricId, value, day, note) {
+      const v = Number(value);
+      if (!Number.isFinite(v)) throw new Error('Not a number');
+      day = day || localDay(now());
+      return tx(() => {
+        run('INSERT INTO entries (metric_id, day, value, note, at) VALUES (?, ?, ?, ?, ?)', [metricId, day, v, strOrNull(note), now()]);
+        const id = lastId();
+        const m = one('SELECT item_id FROM metrics WHERE id = ?', [metricId]);
+        if (m && m.item_id) {
+          const had = one('SELECT COUNT(*) AS n FROM touches WHERE item_id = ? AND day = ?', [m.item_id, day]).n;
+          if (!had) {
+            const at = day === localDay(now()) ? now() : new Date(`${day}T12:00:00`).getTime();
+            run('INSERT INTO touches (item_id, day, at) VALUES (?, ?, ?)', [m.item_id, day, at]);
+          }
+        }
+        return id;
+      });
+    },
+    deleteEntry(id) {
+      tx(() => run('DELETE FROM entries WHERE id = ?', [id]));
+    },
+
+    setJournal(week, fields) {
+      tx(() => {
+        run('INSERT OR IGNORE INTO journal (week) VALUES (?)', [week]);
+        if ('events' in fields) run('UPDATE journal SET events = ?, source = NULL WHERE week = ?', [String(fields.events || '').slice(0, 2000), week]);
+        if ('milestone' in fields) run('UPDATE journal SET milestone = ?, source = NULL WHERE week = ?', [String(fields.milestone || '').slice(0, 500), week]);
+      });
+    },
+
+    /**
+     * Bring in data parsed from a spreadsheet. Re-importing replaces what the previous import added
+     * (for the same years) and never touches anything typed into the app.
+     * data: { metrics: [{name, unit, kind, goal, goalDir, grp, grpGoal}], entries: [{metric, day, value, note}],
+     *         journal: [{week, events, milestone}], years: ['2025', ...] }
+     */
+    importData(data) {
+      return tx(() => {
+        const ids = {};
+        for (const m of data.metrics) {
+          const found = one('SELECT id, goal, grp_goal FROM metrics WHERE name = ?', [m.name]);
+          if (found) {
+            ids[m.name] = found.id;
+            if (found.goal == null && m.goal != null) run('UPDATE metrics SET goal = ?, goal_dir = ? WHERE id = ?', [m.goal, m.goalDir || 'up', found.id]);
+            if (found.grp_goal == null && m.grpGoal != null) run('UPDATE metrics SET grp = COALESCE(grp, ?), grp_goal = ? WHERE id = ?', [m.grp, m.grpGoal, found.id]);
+          } else {
+            const pos = one('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM metrics').p;
+            run(`INSERT INTO metrics (name, unit, kind, goal, goal_dir, grp, grp_goal, position, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              [m.name, m.unit || '', m.kind, numOrNull(m.goal), m.goalDir === 'down' ? 'down' : 'up', strOrNull(m.grp), numOrNull(m.grpGoal), pos, now()]);
+            ids[m.name] = lastId();
+          }
+        }
+        for (const y of data.years) run('DELETE FROM entries WHERE source = ?', [`import:${y}`]);
+        let n = 0;
+        for (const e of data.entries) {
+          if (!ids[e.metric]) continue;
+          run('INSERT INTO entries (metric_id, day, value, note, source, at) VALUES (?, ?, ?, ?, ?, ?)',
+            [ids[e.metric], e.day, e.value, strOrNull(e.note), `import:${e.day.slice(0, 4)}`, now()]);
+          n++;
+        }
+        let j = 0;
+        for (const w of data.journal) {
+          const cur = one('SELECT source, events, milestone FROM journal WHERE week = ?', [w.week]);
+          if (cur && cur.source == null && (cur.events || cur.milestone)) continue; // typed in the app: keep it
+          run(`INSERT INTO journal (week, events, milestone, source) VALUES (?, ?, ?, 'import')
+               ON CONFLICT(week) DO UPDATE SET events = excluded.events, milestone = excluded.milestone, source = 'import'`,
+            [w.week, w.events || '', w.milestone || '']);
+          j++;
+        }
+        return { metrics: Object.keys(ids).length, entries: n, journal: j };
+      });
+    },
+
     /** Full JSON export, for backups. */
     exportJson() {
       return {
@@ -177,6 +335,9 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         sections: all('SELECT * FROM sections'),
         items: all('SELECT * FROM items'),
         touches: all('SELECT * FROM touches'),
+        metrics: all('SELECT * FROM metrics'),
+        entries: all('SELECT * FROM entries'),
+        journal: all('SELECT * FROM journal'),
       };
     },
 
@@ -186,4 +347,4 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
   return api;
 }
 
-module.exports = { openDatabase, localDay };
+module.exports = { openDatabase, localDay, weekOf };

@@ -74,3 +74,41 @@ test('updateItem only touches allowed fields', async () => {
   assert.equal(it.title, 'y');
   assert.equal(it.sectionId, b.id);
 });
+
+test('logging a measurement linked to a project counts as working on it', async () => {
+  let t = new Date('2026-12-01T09:00:00').getTime();
+  const db = await openDatabase(tmpFile(), { now: () => t });
+  const sec = db.snapshot().sections[1].id;
+  const item = db.addItem({ sectionId: sec, title: 'Half marathon' });
+  const m = db.addMetric({ name: 'Running', unit: 'mi', kind: 'sum', goal: 10, itemId: item });
+  db.logEntry(m, 3, '2026-12-01');
+  db.logEntry(m, 2, '2026-12-01');
+  db.logEntry(m, 4, '2026-11-28');
+  assert.equal(db.touchesFor(item).length, 2, 'one touch per day');
+  assert.equal(db.snapshot().items[0].lastTouched, t);
+  const life = db.lifeSnapshot();
+  assert.equal(life.entries.length, 3);
+  assert.equal(life.touchDays.length, 2);
+  assert.throws(() => db.logEntry(m, 'abc'), /number/);
+  db.deleteItem(item);
+  assert.equal(db.lifeSnapshot().metrics[0].itemId, null, 'unlinked, not deleted');
+});
+
+test('a version 1 database upgrades in place', async () => {
+  const initSqlJs = require('sql.js');
+  const SQL = await initSqlJs();
+  const old = new SQL.Database();
+  old.exec(`CREATE TABLE sections (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+    CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, section_id INTEGER NOT NULL REFERENCES sections(id) ON DELETE CASCADE, title TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'project', priority INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, done_at INTEGER, snoozed_until TEXT);
+    CREATE TABLE touches (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE, day TEXT NOT NULL, at INTEGER NOT NULL);
+    INSERT INTO sections (name, position, created_at) VALUES ('Music', 0, 1);
+    INSERT INTO items (section_id, title, created_at) VALUES (1, 'Mix Monday', 1);
+    PRAGMA user_version = 1;`);
+  const file = tmpFile();
+  fs.writeFileSync(file, Buffer.from(old.export()));
+  const db = await openDatabase(file);
+  assert.equal(db.snapshot().items[0].title, 'Mix Monday');
+  assert.equal(db.snapshot().sections.length, 1, 'no default sections added on upgrade');
+  db.addMetric({ name: 'Mixes', kind: 'sum' });
+  assert.equal(db.lifeSnapshot().metrics.length, 1);
+});

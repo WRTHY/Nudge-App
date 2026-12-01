@@ -4,6 +4,7 @@ const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, shell } = 
 const path = require('path');
 const fs = require('fs');
 const { openDatabase } = require('./db');
+const { readWorkbookFile } = require('./importer');
 
 let win = null;
 let tray = null;
@@ -113,6 +114,24 @@ function registerIpc() {
   handle('db:touchesFor', (id) => db.touchesFor(id));
   handle('db:touch', (id) => db.touch(id));
   handle('db:untouchToday', (id) => db.untouchToday(id));
+  handle('db:lifeSnapshot', () => db.lifeSnapshot());
+  handle('db:addMetric', (m) => db.addMetric(m));
+  handle('db:updateMetric', (id, f) => db.updateMetric(id, f));
+  handle('db:deleteMetric', (id) => db.deleteMetric(id));
+  handle('db:logEntry', (id, value, day, note) => db.logEntry(id, value, day, note));
+  handle('db:deleteEntry', (id) => db.deleteEntry(id));
+  handle('db:setJournal', (week, f) => db.setJournal(week, f));
+  handle('app:importCalendar', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: 'Import Year Calendar',
+      filters: [{ name: 'Excel workbook', extensions: ['xlsx'] }],
+      properties: ['openFile'],
+    });
+    if (canceled || !filePaths[0]) return null;
+    const parsed = await readWorkbookFile(filePaths[0]);
+    if (!parsed.years.length) throw new Error('No sheets named by year (like "2025") with Monday–Sunday columns were found.');
+    return { ...db.importData(parsed), years: parsed.years };
+  });
   handle('app:settings', () => readSettings());
   handle('app:setAlwaysOnTop', (on) => { writeSettings({ alwaysOnTop: !!on }); win.setAlwaysOnTop(!!on); return !!on; });
   handle('app:exportJson', async () => {

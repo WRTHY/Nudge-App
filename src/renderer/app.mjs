@@ -1,4 +1,5 @@
 import { suggest, sectionQuiet, daysSince, dayKey, freshness, parseQuickAdd } from './scoring.mjs';
+import { createLife } from './life.mjs';
 
 const api = window.tracker;
 const $ = (id) => document.getElementById(id);
@@ -12,10 +13,30 @@ let addKind = 'project';
 let undoFn = null;
 let toastTimer = 0;
 
+let tab = 'today';
+const life = createLife({ api, getProjects: () => state, toast: (m) => toast(m) });
+
 async function load() {
   state = await api.snapshot();
   render();
+  if (tab !== 'today') { await life.load(); renderTab(); }
 }
+
+function renderTab() {
+  if (tab === 'week') life.renderWeek($('view-week'));
+  if (tab === 'trends') life.renderTrends($('view-trends'));
+}
+
+document.querySelectorAll('.tabs [data-tab]').forEach((b) => {
+  b.onclick = async () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll('.tabs [data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    $('view-today').hidden = tab !== 'today';
+    $('view-week').hidden = tab !== 'week';
+    $('view-trends').hidden = tab !== 'trends';
+    await load();
+  };
+});
 
 async function act(fn) {
   try { await fn(); } catch (e) { toast(`Couldn't save: ${e.message || e}`); }
@@ -210,6 +231,12 @@ $('menu').addEventListener('click', async (e) => {
   if (m === 'newSection') {
     const id = await api.addSection(uniqueName('New section')).catch((err) => toast(err.message));
     if (id) { renaming = id; await load(); }
+  }
+  if (m === 'import') {
+    try {
+      const res = await api.importCalendar();
+      if (res) { toast(`Imported ${res.entries} entries and ${res.journal} journal weeks`); await load(); }
+    } catch (err) { toast(`Import failed: ${err.message || err}`); }
   }
   if (m === 'export') {
     const file = await api.exportJson();
