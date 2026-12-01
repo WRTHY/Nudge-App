@@ -20,9 +20,9 @@
 
 /* buttons */
 .primary, .btn-sm.primary {
-  background: var(--brand); color: #fff; border: 0;
+  background: var(--brand); color: var(--accent-ink); border: 0;
   border-radius: var(--radius-sm);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 3px 0 var(--accent-edge), 0 6px 14px -4px rgb(74 43 179 / .45);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 3px 0 var(--accent-edge), 0 6px 14px -4px var(--accent-glow);
 }
 .primary:hover, .btn-sm.primary:hover { filter: brightness(1.07); }
 .secondary, .btn-sm, .edit .small { background: var(--surface-2); border: 0; box-shadow: inset 0 0 0 1px var(--line); border-radius: var(--radius-sm); }
@@ -61,7 +61,7 @@
   .check:active { transform: scale(.86); }
   .primary:active, .btn-sm.primary:active {
     transform: translateY(3px) scale(.99);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), 0 0 0 var(--accent-edge), 0 2px 5px -2px rgb(74 43 179 / .4);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), 0 0 0 var(--accent-edge), 0 2px 5px -2px var(--accent-glow);
   }
   .menu:not([hidden]) { animation: pop .22s var(--spring); transform-origin: top right; }
   @keyframes pop { from { opacity: 0; transform: scale(.94) translateY(-4px); } to { opacity: 1; transform: none; } }

@@ -1,37 +1,42 @@
 /* Brand tokens. Swap these to restyle the whole app.
-   Greys and accents follow Radix Colors (mauve + violet), the Radix Themes look
-   with radius set to "large". Motion tokens give every control the same press. */
+   Palette: "Cream & Violet" from James's portfolio (portfolio-usher src/index.css).
+   Light is warm cream with violet; dark is slate/navy with soft violet.
+   Structure and the springy press (tactile.css) follow Radix Themes. */
 :root {
-  --font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-display: "Inter", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  /* General Sans is the portfolio's text face; used when it's installed, else Segoe UI. */
+  --font: "General Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "General Sans", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
 
-  /* dark (Radix mauve-dark 1-12, violet-dark) */
-  --bg: #121113;
-  --surface: #1a191b;
-  --surface-2: #232225;
-  --surface-3: #2b292d;
-  --line: #323035;
-  --line-strong: #49474e;
-  --ink: #eeeef0;
-  --mute: #b5b2bc;
-  --accent: #7d66d9;
-  --accent-soft: #33255b;
-  --accent-text: #baa7ff;
-  --accent-ink: #ffffff;
-  --accent-edge: #4a2bb3;
-  --brand: linear-gradient(120deg, #3b6cff, #8b4dff 55%, #ff4fa3);
+  /* dark: slate */
+  --bg: #16171d;
+  --surface: #1c1e26;
+  --surface-2: #1f2028;
+  --surface-3: #282a35;
+  --line: #2e303a;
+  --line-strong: #444756;
+  --ink: #f3f4f6;
+  --mute: #9ca3af;
+  --accent: #a78bfa;
+  --accent-soft: rgba(167, 139, 250, .15);
+  --accent-text: #c4b5fd;
+  --accent-ink: #16171d;
+  --accent-edge: #6d28d9;
+  --accent-glow: rgba(167, 139, 250, .35);
+  /* the name-mark gradient stays on the icon; in the app the violet carries the brand */
+  --brand: linear-gradient(120deg, #a78bfa, #8b5cf6);
 
-  --fresh: #30a46c;
-  --ok: #7d66d9;
-  --slipping: #ffc53d;
-  --stale: #ff6369;
+  --fresh: #4ade80;
+  --ok: #a78bfa;
+  --slipping: #fbbf24;
+  --stale: #ff6b5e;
 
-  --radius: 16px;
-  --radius-sm: 10px;
-  --radius-xs: 7px;
+  /* portfolio: 12px cards, 8px buttons */
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-xs: 6px;
 
-  --shadow-card: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px -12px rgb(0 0 0 / .5);
-  --shadow-pop: 0 0 0 1px var(--line), 0 12px 32px -8px rgb(0 0 0 / .55);
+  --shadow-card: 0 0 0 1px var(--line), 0 10px 24px -8px rgb(0 0 0 / .4);
+  --shadow-pop: 0 0 0 1px var(--line), 0 6px 16px -2px rgb(0 0 0 / .7);
 
   /* the "creamy click": quick travel down, soft overshooting return */
   --press-down: 60ms ease-out;
@@ -42,23 +47,29 @@
 
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #fdfcfd;
-    --surface: #faf9fb;
-    --surface-2: #f2eff3;
-    --surface-3: #eae7ec;
-    --line: #e3dfe6;
-    --line-strong: #c8c5cd;
-    --ink: #211f26;
-    --mute: #65636d;
-    --accent: #6e56cf;
-    --accent-soft: #ede9fe;
-    --accent-text: #6550b9;
-    --accent-edge: #4a2bb3;
-    --fresh: #218358;
-    --ok: #6e56cf;
-    --slipping: #ab6400;
-    --stale: #ce2c31;
-    --shadow-card: 0 0 0 1px var(--line), 0 1px 2px rgb(30 20 50 / .05), 0 8px 24px -14px rgb(30 20 50 / .18);
-    --shadow-pop: 0 0 0 1px var(--line), 0 12px 32px -10px rgb(30 20 50 / .25);
+    /* light: cream */
+    --bg: #f8f1e1;
+    --surface: #fffaf0;
+    --surface-2: #f1e6cc;
+    --surface-3: #efe3c8;
+    --line: #dccba3;
+    --line-strong: #c2ad7f;
+    --ink: #1f1710;
+    --mute: #5c5346;
+    --accent: #6d28d9;
+    --accent-soft: rgba(109, 40, 217, .1);
+    --accent-text: #6d28d9;
+    --accent-ink: #f8f1e1;
+    --accent-edge: #4c1d95;
+    --accent-glow: rgba(109, 40, 217, .35);
+    --brand: linear-gradient(120deg, #7c3aed, #6d28d9);
+    --fresh: #15803d;
+    --ok: #6d28d9;
+    --slipping: #b45309;
+    --stale: #c2410c;
+    --shadow-card: 0 0 0 1px var(--line), 0 10px 24px -8px rgb(60 40 10 / .12);
+    --shadow-pop: 0 0 0 1px var(--line), 0 6px 16px -2px rgb(40 25 5 / .35);
   }
 }
+
+::selection { background: var(--accent); color: var(--accent-ink); }

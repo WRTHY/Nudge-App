@@ -1,6 +1,6 @@
 // Electron main process: one small window, a tray icon, and the local database.
 
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, shell, Notification, globalShortcut, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, shell, Notification, globalShortcut, screen, nativeTheme } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { openDatabase, localDay } = require('./db');
@@ -70,7 +70,7 @@ function createWindow() {
     alwaysOnTop: !!s.alwaysOnTop,
     title: 'Task Tracker',
     icon: ICON,
-    backgroundColor: '#0b0b0c',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#16171d' : '#f8f1e1',
     autoHideMenuBar: true,
     show: false,
     webPreferences: {

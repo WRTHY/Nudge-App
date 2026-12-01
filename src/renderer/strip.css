@@ -19,8 +19,8 @@ body { padding: 4px; }
 .acts { display: flex; gap: 2px; -webkit-app-region: no-drag; }
 .acts button { width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--mute); display: grid; place-items: center; cursor: pointer; padding: 0; }
 .acts button:hover { background: var(--surface-2); color: var(--ink); }
-.acts button.go { background: var(--brand, var(--accent)); color: #fff; }
-.acts button.go:hover { filter: brightness(1.08); color: #fff; }
+.acts button.go { background: var(--brand, var(--accent)); color: var(--accent-ink); }
+.acts button.go:hover { filter: brightness(1.08); color: var(--accent-ink); }
 .acts svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .acts .go svg { fill: currentColor; stroke: none; }
 @media (prefers-reduced-motion: no-preference) {
