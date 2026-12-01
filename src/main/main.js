@@ -52,6 +52,23 @@ function writeSettings(patch) {
   return next;
 }
 
+/* ---------- theme: System / Light / Dark ---------- */
+
+const THEMES = ['system', 'light', 'dark'];
+const currentTheme = () => (THEMES.includes(readSettings().theme) ? readSettings().theme : 'system');
+const isDark = () => { const t = currentTheme(); return t === 'dark' || (t === 'system' && nativeTheme.shouldUseDarkColors); };
+
+// Each window's preload pins <html data-theme>; nativeTheme covers native bits (scrollbars, title bar).
+function setTheme(t) {
+  const theme = THEMES.includes(t) ? t : 'system';
+  writeSettings({ theme });
+  nativeTheme.themeSource = theme;
+  broadcast('theme', theme);
+  if (win) win.setBackgroundColor(isDark() ? '#16171d' : '#f8f1e1');
+  rebuildTray();
+  return theme;
+}
+
 function wasmPath() {
   // In a packaged app the .wasm is unpacked next to app.asar.
   const p = require.resolve('sql.js/dist/sql-wasm.wasm');
@@ -70,7 +87,7 @@ function createWindow() {
     alwaysOnTop: !!s.alwaysOnTop,
     title: 'Task Tracker',
     icon: ICON,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#16171d' : '#f8f1e1',
+    backgroundColor: isDark() ? '#16171d' : '#f8f1e1',
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -183,6 +200,7 @@ function createTray() {
     { label: 'Show / hide', click: toggleWindow },
     { label: captureKey ? `Quick capture    ${keyLabel(captureKey)}` : 'Quick capture', click: showCapture },
     { label: 'Show next-up strip', type: 'checkbox', checked: readSettings().strip !== false, click: (m) => setStrip(m.checked) },
+    { label: 'Theme', submenu: THEMES.map((t) => ({ label: t[0].toUpperCase() + t.slice(1), type: 'radio', checked: currentTheme() === t, click: () => setTheme(t) })) },
     { label: 'Keep on top', type: 'checkbox', checked: !!readSettings().alwaysOnTop,
       click: (m) => { writeSettings({ alwaysOnTop: m.checked }); win.setAlwaysOnTop(m.checked); win.webContents.send('refresh'); } },
     { label: 'Start with Windows', type: 'checkbox', checked: startsWithWindows(),
@@ -260,7 +278,7 @@ function scheduleUpdateChecks() {
 // IPC: every database call from the window goes through here.
 function registerIpc() {
   // After any change, tell the other windows (the strip, the main window) to refresh.
-  const READS = new Set(['app:info', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide']);
+  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide']);
   const handle = (name, fn) => ipcMain.handle(name, async (e, ...args) => {
     const res = await fn(...args);
     if (!READS.has(name)) {
@@ -322,6 +340,8 @@ function registerIpc() {
   handle('app:info', () => ({ version: VERSION, portable: !!PORTABLE_EXE, update: updates.get() }));
   handle('update:check', () => updates.check());
   handle('update:install', () => installUpdate());
+  handle('app:setTheme', (t) => setTheme(t));
+  ipcMain.on('theme:get', (e) => { e.returnValue = currentTheme(); });
   handle('app:setAlwaysOnTop', (on) => { writeSettings({ alwaysOnTop: !!on }); win.setAlwaysOnTop(!!on); return !!on; });
   handle('app:exportJson', async () => {
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
@@ -350,6 +370,7 @@ function start() {
     lastSecondInstance = Date.now();
   });
   app.whenReady().then(async () => {
+    nativeTheme.themeSource = currentTheme();
     db = await openDatabase(path.join(app.getPath('userData'), 'tracker.sqlite'), { wasmPath: wasmPath() });
     registerIpc();
     createWindow();

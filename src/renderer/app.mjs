@@ -303,10 +303,10 @@ $('add').addEventListener('submit', (e) => {
   act(() => api.addItem({ ...parsed, sectionId, kind: addKind === 'repeat' ? 'project' : addKind, repeatDays: addKind === 'repeat' ? addDays : null }));
 });
 
-document.querySelectorAll('.seg button').forEach((b) => {
+document.querySelectorAll('#add .seg button').forEach((b) => {
   b.onclick = () => {
     addKind = b.dataset.kind;
-    document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelectorAll('#add .seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     $('addDays').hidden = addKind !== 'repeat';
     $('addDays').innerHTML = daysHtml(addDays);
   };
@@ -411,6 +411,17 @@ $('menu').addEventListener('click', async (e) => {
     if (st && (st.status === 'ready' || st.status === 'available')) api.installUpdate();
     else renderUpdate(await api.checkForUpdate());
   }
+});
+
+/* theme: Auto / Light / Dark (the preload already applied it before first paint) */
+function renderThemePick(t) {
+  for (const b of document.querySelectorAll('[data-theme-pick]')) b.setAttribute('aria-pressed', String(b.dataset.themePick === t));
+}
+renderThemePick(api.theme ? api.theme() : 'system');
+document.querySelector('.menu-theme').addEventListener('click', async (e) => {
+  e.stopPropagation(); // keep the menu open while trying themes
+  const b = e.target.closest('[data-theme-pick]');
+  if (b) renderThemePick(await api.setTheme(b.dataset.themePick));
 });
 
 /* version + updates */

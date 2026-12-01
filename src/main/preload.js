@@ -3,6 +3,19 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const call = (ch) => (...args) => ipcRenderer.invoke(ch, ...args);
 
+// Theme: pin <html data-theme> before first paint so there's no flash, and follow changes live.
+let theme = 'system';
+try { theme = ipcRenderer.sendSync('theme:get'); } catch { /* keep system */ }
+function applyTheme() {
+  const root = document.documentElement;
+  if (!root) return;
+  if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+  else delete root.dataset.theme;
+}
+applyTheme();
+window.addEventListener('DOMContentLoaded', applyTheme);
+ipcRenderer.on('theme', (_e, t) => { theme = t; applyTheme(); });
+
 contextBridge.exposeInMainWorld('tracker', {
   snapshot: call('db:snapshot'),
   addSection: call('db:addSection'),
@@ -42,6 +55,8 @@ contextBridge.exposeInMainWorld('tracker', {
   onCaptureOpen: (fn) => ipcRenderer.on('capture:open', () => fn()),
   onTimer: (fn) => ipcRenderer.on('timer', (_e, t) => fn(t)),
   appInfo: call('app:info'),
+  theme: () => theme,
+  setTheme: call('app:setTheme'),
   checkForUpdate: call('update:check'),
   installUpdate: call('update:install'),
   onUpdate: (fn) => ipcRenderer.on('update', (_e, s) => fn(s)),

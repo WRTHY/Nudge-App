@@ -151,3 +151,9 @@ h1 { font: 650 26px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0;
 .menu .menu-foot button:disabled { text-decoration: none; cursor: default; }
 .update-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line); font-size: 13px; }
 .update-bar .primary { padding: 6px 12px; white-space: nowrap; }
+
+/* theme picker in the menu */
+.menu .menu-theme { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 10px; margin-top: 4px; border-top: 1px solid var(--line); font-size: 13px; color: var(--mute); }
+.menu .menu-theme .seg { padding: 2px; }
+.menu .menu-theme .seg button { display: inline-block; width: auto; padding: 4px 9px; font-size: 12px; color: var(--mute); }
+.menu .menu-theme .seg button[aria-pressed="true"] { color: var(--ink); background: var(--bg); }

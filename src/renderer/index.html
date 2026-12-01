@@ -28,6 +28,14 @@
         <button data-m="newSection">New section</button>
         <button data-m="import">Import Year Calendar (.xlsx)…</button>
         <button data-m="export">Export backup…</button>
+        <div class="menu-theme" role="radiogroup" aria-label="Theme">
+          <span>Theme</span>
+          <div class="seg seg-sm">
+            <button type="button" data-theme-pick="system" aria-pressed="false" title="Follow Windows">Auto</button>
+            <button type="button" data-theme-pick="light" aria-pressed="false" title="Light">Light</button>
+            <button type="button" data-theme-pick="dark" aria-pressed="false" title="Dark">Dark</button>
+          </div>
+        </div>
         <div class="menu-foot">
           <span id="versionText">Version</span>
           <button data-m="update" id="updateBtn" class="link">Check for updates</button>
