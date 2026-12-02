@@ -48,10 +48,16 @@ test.describe('settings', () => {
     await expect.poll(() => readSettings(dataDir).strip).toBe(false);
   });
 
-  test('Weekly review sits in the nav, and + New section after the sections', async ({ nudge }) => {
+  test('three places: Today, Review (with the weekly review) and Progress; + New section after the sections', async ({ nudge }) => {
+    await expect(nudge.page.getByRole('tab')).toHaveText(['Today', 'Review', 'Progress']);
+    await expect(nudge.page.getByTestId('new-section')).toHaveText('+ New section');
     await nudge.openReview();
     await expect(nudge.review.root).toBeVisible();
     await nudge.review.root.getByRole('button', { name: 'Later' }).click();
-    await expect(nudge.page.getByTestId('new-section')).toHaveText('+ New section');
+    await expect(nudge.page.getByTestId('view-week')).toBeVisible();
+    await nudge.goTo('Progress');
+    await expect(nudge.page.getByTestId('progress-pulse').getByTestId('momentum')).toBeVisible();
+    await expect(nudge.page.getByTestId('view-year')).toBeVisible();
+    await expect(nudge.page.getByTestId('view-trends')).toBeVisible();
   });
 });

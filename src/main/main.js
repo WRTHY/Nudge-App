@@ -526,7 +526,8 @@ function registerIpc() {
     if (!touchedToday) db.touch(itemId);
     if (sessionId) db.endSession(sessionId);
     // No length given (the strip): 5 minutes on a low-energy day, else your usual length.
-    const fallback = readSettings().pomodoro ? 25 : db.snapshot().energy === 'low' ? 5 : readSettings().focusMinutes || 10;
+    const s = readSettings();
+    const fallback = s.pomodoro ? 25 : s.showEnergy && db.snapshot().energy === 'low' ? 5 : s.focusMinutes || 10;
     const mins = Math.max(1, Math.min(120, Math.round(Number(minutes) || fallback)));
     sessionId = db.startSession(itemId, mins, guessMin);
     openPlaylist(itemId);

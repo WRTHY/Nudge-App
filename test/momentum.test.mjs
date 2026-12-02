@@ -197,3 +197,8 @@ test('db: badges are recorded once', async () => {
   assert.deepEqual(db.unlock(['first-start', 'bad key!']), []);
   assert.equal(db.momentum().unlocks.length, 2);
 });
+
+test('suggestOptions ignores a stored energy level while the Energy check is off', () => {
+  assert.equal(suggestOptions({ energy: 'low' }, { learning: false }).energy, null);
+  assert.equal(suggestOptions({ energy: 'low' }, { learning: false, showEnergy: true }).energy, 'low');
+});

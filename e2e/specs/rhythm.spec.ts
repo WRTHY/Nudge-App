@@ -74,7 +74,7 @@ test.describe('wind-down', () => {
     await nudge.windDown.save();
     await nudge.toast.expectMessage("Good night. Tomorrow's start is ready.");
     await expect(nudge.sections.row('Finish the song').locator('.row-step')).toHaveText('Record the second verse');
-    await nudge.goTo('This week');
+    await nudge.goTo('Review');
     await expect(nudge.page.getByTestId('journal').locator('#jEvents')).toHaveValue(/: Chorus finally works$/);
   });
 });
@@ -99,6 +99,7 @@ test.describe('weekly review', () => {
     await nudge.review.focusRow('Website').getByLabel('First step for Website').fill('Sketch the home page');
     await nudge.review.finish();
     await nudge.toast.expectMessage('Fresh week. 1 focus project set.');
+    await expect(nudge.page.locator('#view-today')).toBeVisible();
 
     await nudge.upNext.expectSuggesting('Website');
     await expect(nudge.upNext.reason).toContainText("this week's focus projects");
