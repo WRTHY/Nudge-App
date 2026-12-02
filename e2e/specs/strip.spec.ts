@@ -2,7 +2,7 @@ import { test, expect, withData } from '../fixtures';
 import { Strip } from '../pages/Strip';
 
 test.describe('next-up strip', () => {
-  test.use({ settings: { strip: true, theme: 'light' } });
+  test.use({ settings: { strip: true, theme: 'light', launch: false, windDown: false, nudgeStyle: 'off' } });
   test.use(withData((s) => { s.withoutStarterRoutine(); s.touchOn(s.item('Write the newsletter', { nextStep: 'Open the draft' }), [5]); }));
 
   test('shows the same pick as Up next, with its first step', async ({ app, nudge }) => {

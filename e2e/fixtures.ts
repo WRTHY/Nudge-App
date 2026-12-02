@@ -75,7 +75,8 @@ async function finishRun(run: Run, failed: boolean, testInfo: TestInfo, label: s
 
 export const test = base.extend<Fixtures>({
   seed: [undefined, { option: true }],
-  settings: [{ strip: false, theme: 'light' }, { option: true }],
+  // Evening cards and nudges follow the real clock, so they're off unless a test turns them on.
+  settings: [{ strip: false, theme: 'light', launch: false, windDown: false, nudgeStyle: 'off' }, { option: true }],
 
   dataDir: async ({ seed, settings }, use) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nudge-e2e-'));

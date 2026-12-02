@@ -2,10 +2,11 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { UpNextCard } from './UpNextCard';
 import { Sections } from './Sections';
 import { AiHelper, BrainDump, Pulse, Toast } from './Panels';
+import { EveningLaunch, WindDown, WeeklyReview, RhythmSettings } from './Rhythm';
 import { ThisWeek, Trends } from './LifeViews';
 import { dragAndDrop } from '../support/drag';
 
-type MenuItem = 'Quick capture…' | 'Brain dump…' | 'New section' | 'Export backup…' | 'AI helper…';
+type MenuItem = 'Quick capture…' | 'Brain dump…' | 'New section' | 'Export backup…' | 'AI helper…' | 'Weekly review…' | 'Evenings & rewards…';
 type Tab = 'Projects' | 'This week' | 'Trends';
 type Kind = 'Ongoing' | 'One-off' | 'Repeats';
 
@@ -22,6 +23,10 @@ export class NudgePage {
   readonly aiHelper: AiHelper;
   readonly thisWeek: ThisWeek;
   readonly trends: Trends;
+  readonly launch: EveningLaunch;
+  readonly windDown: WindDown;
+  readonly review: WeeklyReview;
+  readonly rhythmSettings: RhythmSettings;
 
   readonly energy: Locator;
   readonly inbox: Locator;
@@ -40,6 +45,10 @@ export class NudgePage {
     this.aiHelper = new AiHelper(page);
     this.thisWeek = new ThisWeek(page);
     this.trends = new Trends(page);
+    this.launch = new EveningLaunch(page);
+    this.windDown = new WindDown(page);
+    this.review = new WeeklyReview(page);
+    this.rhythmSettings = new RhythmSettings(page);
     this.energy = page.getByTestId('energy');
     this.inbox = page.getByTestId('inbox');
     this.doneToday = page.getByTestId('done-today');
@@ -53,7 +62,9 @@ export class NudgePage {
   async ready() {
     // app.mjs sets <body data-ready> once its startup loads have all settled.
     await expect(this.page.locator('body')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
-    await expect(this.page.getByTestId('up-next').locator('.next-label')).toBeVisible();
+    // Up next, or an evening card in its place.
+    await expect(this.page.getByTestId('up-next').locator('.next-label')
+      .or(this.page.getByTestId('evening-launch')).or(this.page.getByTestId('wind-down')).filter({ visible: true }).first()).toBeVisible();
     await expect(this.page.getByTestId('pulse').getByTestId('streak')).toBeVisible();
   }
 

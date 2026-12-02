@@ -232,3 +232,72 @@ test('Phase 1: skips, energy, sessions and if-then cues', async () => {
   assert.deepEqual(db.cuesDue('21:23'), [], 'no reminder once you have started today');
   db.close();
 });
+
+test('Phase 2: rewards, moments, felt notes, nudges, stuck, focus and parking', async () => {
+  let t = new Date('2026-12-02T21:00:00').getTime();
+  const db = await openDatabase(tmpFile(), { now: () => t });
+  const id = db.addItem({ sectionId: db.snapshot().sections[2].id, title: 'Finish the song' });
+
+  // A starter reward menu exists, and can be edited.
+  const menu = db.snapshot().rhythm.rewards;
+  assert.deepEqual(menu.map((r) => r.size), ['small', 'small', 'medium', 'big']);
+  const drink = db.addReward('A Spindrift', 'small');
+  db.updateReward(drink, { label: 'A cold Spindrift' });
+  assert.throws(() => db.addReward('', 'small'), /Name the reward/);
+  assert.throws(() => db.updateReward(drink, { size: 'huge' }), /small, medium or big/);
+  for (const r of menu) db.deleteReward(r.id);
+
+  // 9 minutes earns nothing, 12 earns a small one, 26 a medium one, and crossing an hour a big one (once a day).
+  const run = (min) => { const sid = db.startSession(id, 10); t += min * 60000; return db.endSession(sid); };
+  assert.deepEqual(run(9).earned, []);
+  assert.deepEqual(run(12).earned.map((e) => e.label), ['A cold Spindrift']);
+  db.addReward('A game session', 'big');
+  const long = run(40);
+  assert.deepEqual(long.earned.map((e) => e.size), ['small', 'big'], 'no medium on the menu: falls back to small; 61 min today: big');
+  assert.deepEqual(run(30).earned.map((e) => e.size), ['small'], 'only one big reward a day');
+  const earned = db.snapshot().rhythm.earned;
+  assert.equal(earned.length, 4);
+  db.enjoyReward(earned[0].id);
+  assert.ok(db.snapshot().rhythm.earned.find((e) => e.id === earned[0].id).enjoyedAt);
+  assert.equal(db.endSession(long.id).earned.length, 0, 'ending twice earns nothing more');
+
+  // How it felt.
+  db.setFelt(long.id, '  So glad I started  ');
+  assert.equal(db.snapshot().sessions.find((s) => s.id === long.id).felt, 'So glad I started');
+
+  // Evening moments.
+  db.markMoment('launch', '2026-12-02');
+  db.markMoment('launch', '2026-12-02');
+  assert.equal(db.momentDone('launch', '2026-12-02'), true);
+  assert.equal(db.snapshot().rhythm.moments.length, 1);
+  db.unmarkMoment('launch', '2026-12-02');
+  assert.equal(db.momentDone('launch', '2026-12-02'), false);
+  assert.throws(() => db.markMoment('party', '2026-12-02'), /Unknown moment/);
+
+  // Nudges: a session started within the hour credits the nudge.
+  const nid = db.logNudge('launch', 'firm', id, '2026-12-02');
+  assert.equal(db.nudgeSent('launch', '2026-12-02'), true);
+  t += 20 * 60000;
+  db.startSession(id, 5);
+  const n = db.snapshot().rhythm.nudges.find((x) => x.id === nid);
+  assert.equal(n.style, 'firm');
+  assert.ok(n.startedAt);
+
+  // Stuck: answer recorded, "Not now" snoozes.
+  db.markStuck(id, 'notnow', '2026-12-05');
+  assert.ok(find(db, id).lastStuck);
+  assert.equal(find(db, id).snoozedUntil, '2026-12-05');
+  assert.throws(() => db.markStuck(id, 'meh'), /Unknown reason/);
+
+  // Focus week and parking.
+  db.updateItem(id, { focusWeek: '2026-11-30', parked: true });
+  assert.equal(find(db, id).focusWeek, '2026-11-30');
+  assert.equal(find(db, id).parked, 1);
+  db.updateItem(id, { focusWeek: 'soon', parked: 0 });
+  assert.equal(find(db, id).focusWeek, null);
+  assert.equal(find(db, id).parked, 0);
+
+  const backup = db.exportJson();
+  assert.ok(Array.isArray(backup.rewards) && Array.isArray(backup.nudges) && Array.isArray(backup.moments));
+  db.close();
+});
