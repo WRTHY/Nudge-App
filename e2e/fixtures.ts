@@ -72,7 +72,33 @@ async function startTracing(app: ElectronApplication) {
 interface Run { app: ElectronApplication; trace: string }
 const runsOf = new WeakMap<TestInfo, Run[]>();
 
+/**
+ * Mutation testing only (npm run test:mutation): record which mutants this test's app reached, read
+ * from Stryker's counters in the main process and every open window. Each test launches a fresh app,
+ * so the counters belong to this test alone. See e2e/mutation/playwright-electron-runner.mjs.
+ */
+async function recordMutantCoverage(app: ElectronApplication, testInfo: TestInfo) {
+  const dir = process.env.STRYKER_COVERAGE_DIR;
+  if (!dir) return;
+  type Coverage = { static?: Record<string, number>; perTest?: Record<string, Record<string, number>> } | undefined;
+  const read = () => {
+    const cov = (globalThis as { __stryker__?: { mutantCoverage?: unknown } }).__stryker__?.mutantCoverage;
+    return cov ? JSON.parse(JSON.stringify(cov)) : undefined;
+  };
+  const all: Coverage[] = [await app.evaluate(read).catch(() => undefined)];
+  for (const page of app.windows()) all.push(await page.evaluate(read).catch(() => undefined));
+  const file = path.join(dir, `${testInfo.testId}.json`);
+  const hits: Record<string, number> = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  for (const cov of all) {
+    for (const counts of [cov?.static, ...Object.values(cov?.perTest ?? {})]) {
+      for (const [id, n] of Object.entries(counts ?? {})) hits[id] = (hits[id] ?? 0) + n;
+    }
+  }
+  fs.writeFileSync(file, JSON.stringify(hits));
+}
+
 async function finishRun(run: Run, failed: boolean, testInfo: TestInfo, label: string) {
+  await recordMutantCoverage(run.app, testInfo);
   if (failed) {
     for (const [i, page] of run.app.windows().entries()) {
       const shot = await page.screenshot().catch(() => null);

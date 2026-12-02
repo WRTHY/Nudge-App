@@ -9,8 +9,10 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.*",
+    "test:ci": "node -e \"require('fs').mkdirSync('test-results/unit',{recursive:true})\" && node --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=test-results/unit/junit.xml --test-reporter=lcov --test-reporter-destination=test-results/unit/lcov.info test/*.test.*",
     "test:e2e": "playwright test",
     "test:e2e:report": "playwright show-report",
+    "test:mutation": "node e2e/mutation/run.mjs",
     "dist": "electron-builder --win --publish never",
     "dist:dir": "electron-builder --win --dir"
   },
@@ -22,6 +24,8 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
+    "@stryker-mutator/api": "10.1.1",
+    "@stryker-mutator/core": "10.1.1",
     "electron": "45.5.0",
     "electron-builder": "26.18.0"
   },

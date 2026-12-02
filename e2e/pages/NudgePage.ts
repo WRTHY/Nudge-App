@@ -121,12 +121,18 @@ export class NudgePage {
     await this.settings.getByRole('button', { name: 'Open quick capture' }).click();
   }
   /** Paste text into the add box, as from the clipboard. */
+  /**
+   * Paste into the add box without touching the real clipboard (it's shared between parallel tests).
+   * A synthetic paste event has no default action, so this does what the browser would: if the app
+   * doesn't take the paste over (preventDefault), the text goes into the box.
+   */
   async pasteIntoAdd(text: string) {
     await this.addInput.focus();
     await this.addInput.evaluate((el, t) => {
       const data = new DataTransfer();
       data.setData('text/plain', t);
-      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      const handled = !el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      if (!handled) document.execCommand('insertText', false, t);
     }, text);
   }
 

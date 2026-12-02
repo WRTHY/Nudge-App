@@ -18,7 +18,14 @@ jobs:
       - run: npm ci
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-      - run: npm test
+      - run: npm run test:ci
+      # Results and coverage for the health dashboard (scripts/health, health.yml).
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: unit-results
+          path: test-results/unit/
+          retention-days: 14
 
   # End-to-end: Playwright drives the real Electron app on Windows, the platform Nudge ships for.
   e2e:
@@ -31,6 +38,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Electron downloads its binary on first use. Fetch it now: otherwise parallel test workers all
+      # start the download at once, and one launches the half-written file (ETXTBSY on Linux, "being
+      # used by another process" on Windows).
+      - run: node node_modules/electron/install.js
       # Electron is the browser here, so no `playwright install` is needed.
       - run: npx playwright test
         env:
@@ -41,6 +52,15 @@ jobs:
         with:
           name: playwright-report
           path: playwright-report/
+          retention-days: 14
+      - name: Upload results for the health dashboard
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: |
+            test-results/e2e.json
+            test-results/junit.xml
           retention-days: 14
       - name: Upload traces and failure screenshots
         if: ${{ failure() }}

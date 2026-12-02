@@ -1,0 +1,67 @@
+name: Health
+
+# After each CI or Mutation run on main, add its test results to the history on the `health` branch
+# and redraw the dashboard there (README.md with trend charts, plus badge data for the main README).
+# The history lives on its own branch so main's log stays about the app.
+
+on:
+  workflow_run:
+    workflows: [CI, Mutation]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: A CI or Mutation run id to record (blank = nothing new, just redraw)
+        required: false
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: health
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'cancelled' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+      - name: Check out the health branch (created the first time)
+        shell: bash
+        run: |
+          if git ls-remote --exit-code --heads "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" health >/dev/null; then
+            git clone --depth 1 --branch health "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" health
+          else
+            mkdir health && cd health && git init -b health
+            git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          fi
+      - name: Download the run's results
+        if: ${{ github.event.workflow_run.id || github.event.inputs.run_id }}
+        uses: actions/download-artifact@v4
+        continue-on-error: true # a run that failed early may have uploaded nothing
+        with:
+          run-id: ${{ github.event.workflow_run.id || github.event.inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: input
+          pattern: '{unit-results,e2e-results,mutation-report-*}'
+      - name: Record and redraw
+        run: >
+          node main/scripts/health/record.mjs --results input --out health
+          --sha "${{ github.event.workflow_run.head_sha || github.sha }}"
+          --run "${{ github.event.workflow_run.html_url }}"
+      - name: Push
+        working-directory: health
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -m "Health: ${{ github.event.workflow_run.name || 'redraw' }} ${{ github.event.workflow_run.head_sha || github.sha }}"
+          git push origin HEAD:health

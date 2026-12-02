@@ -6,11 +6,13 @@ export class Strip {
   readonly label: Locator;
   readonly title: Locator;
   readonly clock: Locator;
+  readonly badge: Locator;
   constructor(readonly page: Page) {
     this.root = page.getByTestId('next-up-strip');
     this.label = page.locator('#label');
     this.title = page.locator('#title');
     this.clock = page.locator('#clock');
+    this.badge = page.locator('#badge');
   }
   static async find(app: ElectronApplication) {
     const isStrip = (p: Page) => p.url().endsWith('/renderer/strip.html');

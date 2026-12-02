@@ -1,5 +1,20 @@
 import { test, expect } from '../fixtures';
 import { QuickCapture } from '../pages/QuickCapture';
+import type { NudgePage } from '../pages/NudgePage';
+import type { ElectronApplication } from '@playwright/test';
+
+/**
+ * Open the box with focus-loss hiding turned off. The box only exists after its first opening, and
+ * another test's window can take focus before the listener is gone, so open it again after.
+ */
+async function openSteady(app: ElectronApplication, nudge: NudgePage) {
+  await nudge.openQuickCapture();
+  const capture = await QuickCapture.find(app);
+  await capture.keepOpenOnFocusLoss();
+  await nudge.openQuickCapture();
+  await expect.poll(() => capture.isShown()).toBe(true);
+  return capture;
+}
 
 test.describe('quick capture', () => {
   test('captures into the Inbox, and one click files it into a section', async ({ app, nudge }) => {
@@ -25,6 +40,31 @@ test.describe('quick capture', () => {
     await capture.capture('#music try the new vocal chain');
     await expect(capture.hint).toHaveText('Saved to Music.');
     await nudge.sections.expectRowIn('try the new vocal chain', 'Music');
+    await expect(nudge.inbox).toBeHidden();
+  });
+
+  test('the box trims what you type and closes itself after saving', async ({ app, nudge }) => {
+    const capture = await openSteady(app, nudge);
+    await capture.capture('   Call the plumber   ');
+    await expect.poll(() => capture.isShown()).toBe(false);
+    await expect(nudge.inbox.getByTestId('inbox-row').locator('.title')).toHaveText(['Call the plumber']);
+  });
+
+  test('Esc, or Enter on an empty box, closes it without saving', async ({ app, nudge }) => {
+    const capture = await openSteady(app, nudge);
+    // Typed key by key: the box must not close on ordinary keys.
+    await capture.input.pressSequentially('Half a thought');
+    await expect.poll(() => capture.isShown()).toBe(true);
+    await capture.input.press('Escape');
+    await expect.poll(() => capture.isShown()).toBe(false);
+
+    await nudge.openQuickCapture();
+    await expect.poll(() => capture.isShown()).toBe(true);
+    // Opening again starts from a clean box.
+    await expect(capture.input).toHaveValue('');
+    await capture.input.fill('   ');
+    await capture.input.press('Enter');
+    await expect.poll(() => capture.isShown()).toBe(false);
     await expect(nudge.inbox).toBeHidden();
   });
 
@@ -70,6 +110,8 @@ test.describe('brain dump', () => {
   test('pasting one line just fills the box', async ({ nudge }) => {
     await nudge.addInput.fill('');
     await nudge.pasteIntoAdd('Call the venue');
+    // It lands in the box for you to finish, and nothing is saved yet.
+    await expect(nudge.addInput).toHaveValue('Call the venue');
     await expect(nudge.inbox).toBeHidden();
   });
 });
