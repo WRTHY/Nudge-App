@@ -106,5 +106,59 @@
    ]
   },
   "mutation": null
+ },
+ {
+  "date": "2026-12-02T21:28:21.110Z",
+  "sha": "ecfea0e",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/46973132218",
+  "unit": {
+   "tests": 132,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 97.6,
+   "branches": 82.9
+  },
+  "e2e": {
+   "tests": 127,
+   "passed": 127,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 2.9,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "life goals › a project goal follows its steps",
+     "file": "horizon.spec.ts",
+     "seconds": 6.6,
+     "flaky": false
+    },
+    {
+     "name": "drag and drop › reorders rows inside a section, and the order sticks",
+     "file": "drag-drop.spec.ts",
+     "seconds": 5.9,
+     "flaky": false
+    },
+    {
+     "name": "AI weekly review (Anthropic API mocked) › reads the week, talks it through and fills in the focus projects",
+     "file": "horizon.spec.ts",
+     "seconds": 5.6,
+     "flaky": false
+    },
+    {
+     "name": "AI weekly review (Anthropic API mocked) › an API error shows in the chat and the review still works",
+     "file": "horizon.spec.ts",
+     "seconds": 4.9,
+     "flaky": false
+    },
+    {
+     "name": "responsive layout › narrow side panel (380px) uses the whole width",
+     "file": "layout.spec.ts",
+     "seconds": 4.7,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null
  }
 ]
