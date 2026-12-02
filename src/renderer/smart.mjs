@@ -148,3 +148,34 @@ export function suggestedTasks(items, sections, now = Date.now(), limit = 4) {
 
   return out.slice(0, limit);
 }
+
+/* ---------- quick logging: "ran 3 mi", "squat 315", "weight 182.4" ----------
+   Only when the words name a measurement you track, so ordinary tasks never get logged. */
+
+const PAST = { ran: 'run', jogged: 'jog', walked: 'walk', swam: 'swim', rode: 'ride', biked: 'bike', cycled: 'cycle', rowed: 'row', lifted: 'lift', weighed: 'weight', weigh: 'weight', benched: 'bench', squatted: 'squat', deadlifted: 'deadlift' };
+const logWord = (w) => { const x = w.toLowerCase(); return PAST[x] || x.replace(/(?<=..)s$/, ''); };
+const unitOk = (typed, unit) => {
+  if (!typed) return true;
+  const a = typed.toLowerCase().replace(/s$/, '').replace(/\.$/, '');
+  const b = String(unit || '').toLowerCase().replace(/s$/, '');
+  if (!b) return false;
+  const same = { mile: 'mi', kilometer: 'km', kilometre: 'km', pound: 'lb', kilo: 'kg', minute: 'min', hour: 'h', hr: 'h' };
+  const ca = same[a] || a, cb = same[b] || b;
+  return ca === cb || ca.startsWith(cb) || cb.startsWith(ca);
+};
+
+/**
+ * "ran 3 mi" -> { metric, value: 3 } when a live measurement is called Run (or "Run miles", …).
+ * Matches the first word against the measurement's words; the unit, if typed, must agree.
+ */
+export function parseLog(text, metrics) {
+  const m = /^\s*([a-z][a-z'-]*(?:\s+[a-z][a-z'-]*)?)\s+(\d+(?:\.\d+)?)\s*([a-z]+\.?)?\s*$/i.exec(String(text ?? ''));
+  if (!m) return null;
+  const said = m[1].split(/\s+/).map(logWord);
+  const value = Number(m[2]);
+  const live = (metrics || []).filter((x) => !x.archived && !x.social);
+  const metric = live.find((x) => { const n = x.name.toLowerCase().split(/\s+/).map(logWord); return said.every((w) => n.includes(w)); })
+    || live.find((x) => logWord(x.name.split(/\s+/)[0]) === said[0]);
+  if (!metric || !unitOk(m[3], metric.unit)) return null;
+  return { metric, value };
+}

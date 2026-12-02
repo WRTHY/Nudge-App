@@ -119,7 +119,15 @@ export class NudgePage {
     await this.openSettings('General');
     await this.settings.getByRole('button', { name: 'Open quick capture' }).click();
   }
-  async openBrainDump() { await this.page.getByTestId('brain-dump-button').click(); }
+  /** Paste text into the add box, as from the clipboard. */
+  async pasteIntoAdd(text: string) {
+    await this.addInput.focus();
+    await this.addInput.evaluate((el, t) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', t);
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    }, text);
+  }
 
   /** The theme actually applied to the page: 'light' | 'dark' | undefined (following Windows). */
   async appliedTheme() { return this.page.locator('html').getAttribute('data-theme'); }

@@ -50,12 +50,26 @@ test.describe('brain dump', () => {
     await nudge.sections.expectRowIn('try the new vocal chain', 'Music');
   });
 
-  test('opens from the add box and Cancel saves nothing', async ({ nudge }) => {
-    await nudge.openBrainDump();
+  test('Cancel saves nothing', async ({ nudge }) => {
+    await nudge.brainDump.openWithShortcut();
     await expect(nudge.brainDump.root).toBeVisible();
     await nudge.brainDump.text.fill('Something');
     await nudge.brainDump.root.getByRole('button', { name: 'Cancel' }).click();
     await expect(nudge.brainDump.root).toBeHidden();
+    await expect(nudge.inbox).toBeHidden();
+  });
+
+  test('pasting a list into the add box saves every line, like a brain dump', async ({ nudge }) => {
+    await nudge.pasteIntoAdd('- Email the venue\n- Book the dentist\n#music try the new vocal chain\n');
+    await nudge.toast.expectMessage('Saved 3 thoughts, 2 in the Inbox to sort.');
+    await expect(nudge.addInput).toHaveValue('');
+    await expect(nudge.inbox.getByTestId('inbox-row').locator('.title')).toHaveText(['Email the venue', 'Book the dentist']);
+    await nudge.sections.expectRowIn('try the new vocal chain', 'Music');
+  });
+
+  test('pasting one line just fills the box', async ({ nudge }) => {
+    await nudge.addInput.fill('');
+    await nudge.pasteIntoAdd('Call the venue');
     await expect(nudge.inbox).toBeHidden();
   });
 });

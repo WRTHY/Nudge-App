@@ -2,7 +2,7 @@ import { suggest, sectionQuiet, daysSince, dayKey, freshness, checklist, isRecur
 import { createLife } from './life.mjs';
 import { dailyMoves, streakInfo, doneToday, weekCoverage, sectionHealth, areaPaths, greeting } from './pulse.mjs';
 import { sectionRows, isManual, moveId } from './order.mjs';
-import { parseSmart, guessSection, completions, suggestedTasks } from './smart.mjs';
+import { parseSmart, guessSection, completions, suggestedTasks, parseLog } from './smart.mjs';
 import { createRhythm } from './rhythm-ui.mjs';
 import { isStuck, isWelcomeBack, STUCK_REASONS, NOT_NOW_DAYS } from './rhythm.mjs';
 import { createMomentum } from './momentum-ui.mjs';
@@ -682,6 +682,8 @@ function touch(item, anchor = null) {
 
 $('add').addEventListener('submit', (e) => {
   e.preventDefault();
+  const log = parseLog($('addText').value, metricList);
+  if (log) { quickLog(log); return; }
   const parsed = parseSmart($('addText').value, state.sections);
   if (!parsed.title) return;
   const sectionId = Number($('addSection').value) || state.sections[0]?.id;
@@ -691,6 +693,29 @@ $('add').addEventListener('submit', (e) => {
   const item = { title: parsed.title, priority: parsed.priority, sectionId, kind: addKind === 'repeat' ? 'project' : addKind, repeatDays: addKind === 'repeat' ? addDays : null };
   resetSmart();
   act(() => api.addItem(item));
+});
+
+/* ---------- quick logging from the add box: "ran 3 mi" right after the gym ---------- */
+
+let metricList = []; // your measurements, so the add box knows "squat 315" is a log, not a task
+const refreshMetrics = () => api.lifeSnapshot().then((d) => { metricList = d.metrics || []; }).catch(() => {});
+async function quickLog({ metric, value }) {
+  $('addText').value = '';
+  resetSmart();
+  try {
+    const id = await api.logEntry(metric.id, value, dayKey());
+    const what = `${value}${metric.unit ? ` ${metric.unit}` : ''}`;
+    toast(`Logged ${what} to ${metric.name}`, () => api.deleteEntry(id));
+    await load();
+  } catch (err) { toast(`Couldn't log: ${cleanErr(err)}`); }
+}
+
+/* Paste a list into the add box and every line is saved, the same as a brain dump. */
+$('addText').addEventListener('paste', (e) => {
+  const lines = (e.clipboardData?.getData('text') || '').split(/\r?\n/).map((l) => l.replace(/^\s*([-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean);
+  if (lines.length < 2) return;
+  e.preventDefault();
+  saveDump(lines);
 });
 
 function setKind(kind) {
@@ -718,12 +743,22 @@ $('addSection').addEventListener('change', () => { sectionPicked = true; });
 
 function resetSmart() {
   sectionPicked = false;
+  $('addGo').textContent = 'Add';
   if (autoRepeat) { autoRepeat = false; setKind('project'); }
   closeAc();
   $('addHint').hidden = true;
 }
 
 function onAddInput() {
+  const log = parseLog(addText.value, metricList);
+  $('addGo').textContent = log ? 'Log' : 'Add';
+  if (log) {
+    $('addHint').hidden = false;
+    $('addHint').textContent = `Logs ${log.value}${log.metric.unit ? ` ${log.metric.unit}` : ''} to ${log.metric.name} for today`;
+    closeAc();
+    $('addSuggest').hidden = true;
+    return;
+  }
   const parsed = parseSmart(addText.value, state.sections);
   const tagged = parsed.sectionId != null;
   const guess = tagged ? parsed.sectionId : parsed.title.length >= 3 ? guessSection(parsed.title, state.items, state.sections) : null;
@@ -781,7 +816,7 @@ async function pickAc(c) {
 }
 
 addText.addEventListener('input', onAddInput);
-addText.addEventListener('focus', () => { renderSuggest(); });
+addText.addEventListener('focus', () => { renderSuggest(); refreshMetrics(); });
 addText.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== addText) { closeAc(); $('addSuggest').hidden = true; } }, 150));
 addText.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && acList.length) { e.preventDefault(); closeAc(); return; }
@@ -968,7 +1003,6 @@ $('updateBtn').onclick = async () => {
 
 /* the nav's Weekly review, the add box's Brain dump, and + New section after the sections */
 $('reviewBtn').onclick = () => rhythm.openReview();
-$('dumpBtn').onclick = () => openDump();
 async function newSection() {
   const id = await api.addSection(uniqueName('New section')).catch((err) => toast(err.message));
   if (id) { renaming = id; await load(); }
@@ -1044,18 +1078,20 @@ function openDump() {
   $('dumpText').focus();
 }
 $('dumpCancel').onclick = () => { $('dump').hidden = true; };
-$('dumpForm').onsubmit = async (e) => {
+$('dumpForm').onsubmit = (e) => {
   e.preventDefault();
   const lines = $('dumpText').value.split(/\r?\n/).map((l) => l.replace(/^\s*([-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean);
   $('dump').hidden = true;
-  if (!lines.length) return;
+  if (lines.length) saveDump(lines);
+};
+async function saveDump(lines) {
   try {
     const saved = await api.dump(lines);
     const inbox = saved.filter((x) => x.section === 'Inbox').length;
     await load();
     toast(`Saved ${saved.length} thought${saved.length === 1 ? '' : 's'}${inbox ? `, ${inbox} in the Inbox to sort` : ''}.`);
   } catch (err) { toast(`Couldn't save: ${cleanErr(err)}`); }
-};
+}
 $('dumpText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('dumpForm').requestSubmit(); } });
 
 /* ---------- AI helper setup ---------- */
@@ -1095,6 +1131,6 @@ startup.push(api.settings().then((s) => {
   $('pin').setAttribute('aria-pressed', String(!!s.alwaysOnTop));
   if (FOCUS_LENGTHS.includes(s.focusMinutes)) { focusMinutes = s.focusMinutes; render(); }
 }));
-startup.push(load());
+startup.push(load(), refreshMetrics());
 // Marks the first complete render (data, timer, AI and settings all loaded). The e2e tests wait on it.
 Promise.allSettled(startup).then(() => { document.body.dataset.ready = 'true'; });

@@ -60,7 +60,7 @@
 
   <form class="add" id="add" data-testid="add-form" autocomplete="off">
     <div class="ac">
-      <input id="addText" placeholder="Add a task… try #music or “every Mon”" aria-label="New item" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="addList">
+      <input id="addText" placeholder="Add a task, log “ran 3 mi”, or paste a list" aria-label="New item" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="addList">
       <div class="ac-list" id="addList" role="listbox" aria-label="Suggestions" hidden></div>
     </div>
     <p class="add-hint" id="addHint" hidden></p>
@@ -72,10 +72,10 @@
         <button type="button" data-kind="task" aria-pressed="false">One-off</button>
         <button type="button" data-kind="repeat" aria-pressed="false">Repeats</button>
       </div>
-      <button type="submit" class="primary">Add</button>
+      <button type="submit" class="primary" id="addGo">Add</button>
     </div>
     <div class="days" id="addDays" hidden role="group" aria-label="Repeat on"></div>
-    <p class="capture-tip"><span id="captureTip"></span> <button type="button" class="link" id="dumpBtn" data-testid="brain-dump-button">Brain dump</button></p>
+    <p class="capture-tip" id="captureTip"></p>
   </form>
 
   <main id="sections" data-testid="sections"></main>
@@ -139,7 +139,7 @@
             <label for="stGuess">Time guesses</label><span class="rs-inline"><input id="stGuess" type="checkbox"><span class="muted">Guess how long something takes before you start, and see how close you were</span></span>
           </div>
           <h3 class="rs-h">Shortcuts</h3>
-          <p class="panel-sub"><span id="stCaptureKey">Ctrl + Shift + Space</span> captures a thought from anywhere in Windows. Ctrl + D opens a brain dump, Ctrl + N jumps to the add box.</p>
+          <p class="panel-sub"><span id="stCaptureKey">Ctrl + Shift + Space</span> captures a thought from anywhere in Windows. Ctrl + N jumps to the add box, where you can also paste a whole list. Ctrl + D opens a bigger box for typing one.</p>
           <p><button type="button" class="btn-sm" id="stCapture">Open quick capture</button></p>
           <div class="st-about"><span id="versionText">Version</span> <button type="button" class="link" id="updateBtn">Check for updates</button></div>
         </section>
