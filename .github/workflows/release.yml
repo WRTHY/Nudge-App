@@ -31,7 +31,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          name: Task Tracker ${{ github.event.inputs.tag || github.ref_name }}
+          name: Nudge ${{ github.event.inputs.tag || github.ref_name }}
           make_latest: "true"
           generate_release_notes: true
           # latest.yml and the blockmap are what the installed app's auto-updater reads.

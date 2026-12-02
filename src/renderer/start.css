@@ -1,0 +1,86 @@
+/* Phase 1 "Start": energy, the first-step prompt, focus lengths and guesses, Not this,
+   streak freezes, Done today, warmth on stale rows, brain dump and the AI helper.
+   Built on the tokens in theme.css and the glass/hero look in zones.css. */
+
+/* ---------- energy ---------- */
+.energy { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.energy-label { color: var(--mute); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+.seg-sm button { padding: 3px 10px; font-size: 12px; }
+.energy .seg button[data-energy="low"][aria-pressed="true"] { background: color-mix(in srgb, var(--slipping) 22%, var(--surface-2)); }
+.energy .seg button[data-energy="high"][aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+
+/* ---------- hero additions ---------- */
+.next .cue-line { margin: 6px 0 0; font-size: 13px; opacity: .85; }
+.next .cue-text { font-weight: 600; }
+.next .step.ask { display: block; }
+.step-ask { display: grid; gap: 8px; }
+.step-ask label { font-weight: 600; font-size: 13px; }
+.step-ask .chip-btn { justify-self: start; }
+.next .chip-btn { background: rgb(255 255 255 / .14); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22); color: inherit; }
+.next .chip-btn:hover { background: rgb(255 255 255 / .24); }
+.next .chip-btn[aria-pressed="true"] { background: #fffaf0; color: #2b1a4f; box-shadow: none; }
+.next .ai-link { margin-left: 0; margin-top: 6px; display: inline-block; }
+.next .step:not(.ask) .ai-link { margin-left: 8px; margin-top: 0; }
+
+.next-meter { flex-wrap: wrap; }
+.guess { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 12px; }
+.guess > span { opacity: .75; margin-right: 2px; }
+.guess .chip-btn { padding: 2px 8px; font-size: 11.5px; }
+
+.next .lengths { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .2); align-self: center; }
+.next .lengths button { color: inherit; opacity: .75; min-width: 30px; }
+.next .lengths button[aria-pressed="true"] { background: rgb(255 255 255 / .22); opacity: 1; }
+.next .next-actions .ghost[data-a="pass"] { margin-left: auto; }
+.next .next-actions .ghost[data-a="snooze"] { margin-left: 0; }
+.next .worked { margin-top: 4px; font-weight: 600; }
+
+.ai-box { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); font-size: 13px; }
+.ai-head { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 4px; }
+.ai-box ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.ai-box li > span { margin-right: 8px; user-select: text; }
+.ai-wait { opacity: .8; }
+.ai-err { margin-right: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ai-wait { animation: breathe 1.4s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .45; } }
+}
+
+/* ---------- streak freezes ---------- */
+.tile-streak .tile-head { display: flex; justify-content: space-between; align-items: center; }
+.freeze { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: light-dark(#0e7490, #67e8f9); }
+.freeze svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.segs i.frz { background: light-dark(rgb(14 116 144 / .25), rgb(103 232 249 / .28)); background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgb(255 255 255 / .25) 4px 6px); }
+
+/* ---------- done today ---------- */
+.done { margin-top: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px 12px; }
+.done-head { display: flex; align-items: center; gap: 8px; }
+.done-head h3 { margin: 0; font: 600 13px/1 var(--font); }
+.done-count { background: var(--fresh); color: #fff; border-radius: 99px; font-size: 11px; font-weight: 700; padding: 2px 7px; }
+.done-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.done-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 3px 9px 3px 6px; border-radius: 99px; background: color-mix(in srgb, var(--fresh) 12%, var(--surface-2)); }
+.done-chip svg { width: 12px; height: 12px; fill: none; stroke: var(--fresh); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion: no-preference) {
+  .done-chip:last-child { animation: pop-in .45s var(--spring); }
+  @keyframes pop-in { from { transform: scale(.6); opacity: 0; } }
+}
+
+/* ---------- warmth: neglected projects visibly heat up ---------- */
+.row { --warm: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--stale) calc(var(--warm) * 14%), transparent), transparent 55%); }
+.row .dot { box-shadow: 0 0 calc(var(--warm) * 10px) calc(var(--warm) * 1px) color-mix(in srgb, var(--stale) calc(var(--warm) * 80%), transparent); }
+.row-cue { display: block; color: var(--accent-text); font-size: 12px; margin-top: 2px; }
+.cue-edit { display: flex; gap: 6px; flex: 1 1 100%; }
+.cue-edit input[type="time"] { flex: 0 0 auto; }
+
+/* ---------- panels: brain dump, AI helper ---------- */
+.overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: light-dark(rgb(40 25 5 / .35), rgb(0 0 0 / .55)); backdrop-filter: blur(3px); }
+.panel { width: min(520px, 100%); background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-pop); padding: 18px; display: grid; gap: 10px; }
+.panel h2 { margin: 0; font: 650 18px/1.2 var(--font-display); }
+.panel-sub { margin: 0; color: var(--mute); font-size: 13px; }
+.panel textarea, .panel input { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; font: 14px/1.5 var(--font); color: var(--ink); resize: vertical; user-select: text; }
+.panel textarea:focus, .panel input:focus { outline: none; border-color: var(--accent); }
+.panel-state { margin: 0; font-size: 13px; min-height: 1em; }
+.panel-actions { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
+.panel-actions .danger { color: var(--stale); margin-right: auto; }
+kbd { font: 600 10.5px/1 var(--font); padding: 2px 5px; border-radius: 4px; background: rgb(127 127 127 / .18); margin-left: 6px; opacity: .8; }
+.menu kbd { float: right; }
+code { font-size: .92em; background: var(--surface-2); padding: 0 4px; border-radius: 4px; }

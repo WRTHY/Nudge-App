@@ -194,3 +194,41 @@ test('drag and drop: reorder, move between sections, reset, and section order', 
   assert.deepEqual(db.snapshot().sections.map((s) => s.id), ids);
   assert.throws(() => db.reorderItems(9999, [a]), /No such section/);
 });
+
+test('Phase 1: skips, energy, sessions and if-then cues', async () => {
+  let t = new Date('2026-12-02T21:00:00').getTime();
+  const db = await openDatabase(tmpFile(), { now: () => t });
+  const sec = db.snapshot().sections[2].id;
+  const id = db.addItem({ sectionId: sec, title: 'Finish chorus' });
+
+  const skipId = db.skip(id);
+  assert.equal(find(db, id).lastSkipped, t);
+  assert.equal(find(db, id).skips14, 1);
+  db.unskip(skipId);
+  assert.equal(find(db, id).lastSkipped, null);
+
+  assert.equal(db.snapshot().energy, null);
+  db.setEnergy('low');
+  assert.equal(db.snapshot().energy, 'low');
+  assert.throws(() => db.setEnergy('sleepy'), /low, ok or high/);
+  db.setEnergy(null);
+  assert.equal(db.snapshot().energy, null);
+
+  const sid = db.startSession(id, 10, 30);
+  t += 23 * 60000;
+  const done = db.endSession(sid);
+  assert.equal(done.workedMin, 23);
+  assert.equal(done.guessMin, 30);
+  assert.equal(db.snapshot().sessions[0].guessMin, 30);
+
+  db.updateItem(id, { cue: '  after the dog walk ', cueTime: '9:30' });
+  assert.equal(find(db, id).cue, 'after the dog walk');
+  assert.equal(find(db, id).cueTime, '09:30');
+  db.updateItem(id, { cueTime: '25:00' });
+  assert.equal(find(db, id).cueTime, null);
+  db.updateItem(id, { cueTime: '21:23' });
+  assert.deepEqual(db.cuesDue('21:23').map((x) => x.id), [id]);
+  db.touch(id);
+  assert.deepEqual(db.cuesDue('21:23'), [], 'no reminder once you have started today');
+  db.close();
+});

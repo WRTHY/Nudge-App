@@ -1,6 +1,6 @@
-import { suggest, sectionQuiet, daysSince, dayKey, freshness, checklist, isRecurring, repeatLabel, routineStatus, repeatDays, WEEKDAY_SHORT } from './scoring.mjs';
+import { suggest, sectionQuiet, daysSince, dayKey, freshness, checklist, isRecurring, repeatLabel, routineStatus, repeatDays, WEEKDAY_SHORT, warmth, timeLabel } from './scoring.mjs';
 import { createLife } from './life.mjs';
-import { dailyMoves, streak, weekCoverage, sectionHealth, areaPaths, greeting } from './pulse.mjs';
+import { dailyMoves, streakInfo, doneToday, weekCoverage, sectionHealth, areaPaths, greeting } from './pulse.mjs';
 import { sectionRows, isManual, moveId } from './order.mjs';
 import { parseSmart, guessSection, completions, suggestedTasks } from './smart.mjs';
 
@@ -9,7 +9,20 @@ const $ = (id) => document.getElementById(id);
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-let state = { sections: [], items: [] };
+let state = { sections: [], items: [], energy: null, sessions: [] };
+let focusMinutes = 10;     // last length you picked for a focus session
+let chosenLength = null;   // a length picked on the card wins over the energy default for that start
+let guess = null;          // optional guess (minutes) for the next session
+let aiReady = false;       // an API key is saved
+const aiResult = {};       // item id -> { first, next } | { loading } | { error }
+const FOCUS_LENGTHS = [5, 10, 25];
+const GUESSES = [[15, '15m'], [30, '30m'], [60, '1h'], [120, '2h+']];
+const ENERGY = [['low', 'Low'], ['ok', 'OK'], ['high', 'Charged']];
+const opts = () => ({ energy: state.energy });
+/** Low energy defaults to the shortest session; otherwise the last length you used. */
+const sessionLength = () => (state.energy === 'low' ? 5 : focusMinutes);
+const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
+const cleanErr = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 let openItem = null;
 let focus = null; // the running "Start 10 min" timer, from the main process
 let askStep = null; // item id: after a win on the suggestion, ask for the next tiny step
@@ -75,9 +88,11 @@ function render() {
   sel.innerHTML = sections.filter((s) => s.name !== 'Inbox').map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
   if (sections.some((s) => String(s.id) === cur)) sel.value = cur;
 
+  renderEnergy();
   renderNext(sections, items, today);
   renderPulse(sections, items);
   renderRoutines(items);
+  renderDone(items);
   renderInbox(sections, items);
   renderSections(sections, items);
 }
@@ -86,7 +101,10 @@ function render() {
 function renderPulse(sections, items) {
   const listed = notInbox(items);
   const days = dailyMoves(listed, 14);
-  const run = streak(listed);
+  const st = streakInfo(listed);
+  const run = st.days;
+  const frozen = new Set(st.frozen);
+  const last7 = Array.from({ length: 7 }, (_, k) => dayKey(Date.now() - (6 - k) * 86400000));
   const week = days.slice(-7);
   const cov = weekCoverage(listed);
   const health = sectionHealth(listed, sections);
@@ -95,9 +113,9 @@ function renderPulse(sections, items) {
   const el = $('pulse');
   el.innerHTML = `
     <div class="tile tile-streak">
-      <span class="tile-label">Streak</span>
+      <span class="tile-head"><span class="tile-label">Streak</span><span class="freeze" title="Streak freezes cover a day with nothing moved. You earn one every 7 active days (up to 2). Next one in ${st.earnIn} active day${st.earnIn === 1 ? '' : 's'}." aria-label="${st.freezes} streak freezes">${FREEZE_ICON}${st.freezes}</span></span>
       <b>${run}<small>${run === 1 ? ' day' : ' days'}</small></b>
-      <span class="segs" aria-label="Days with something moved, last 7">${week.map((n, i) => `<i class="${n ? 'on' : ''}${i === 6 ? ' today' : ''}"></i>`).join('')}</span>
+      <span class="segs" aria-label="Days with something moved, last 7">${week.map((n, i) => `<i class="${n ? 'on' : frozen.has(last7[i]) ? 'frz' : ''}${i === 6 ? ' today' : ''}"${frozen.has(last7[i]) ? ' title="Covered by a streak freeze"' : ''}></i>`).join('')}</span>
     </div>
     <div class="tile tile-ring">
       <span class="ring" role="img" aria-label="${cov.pct}% of your projects moved this week"><b>${cov.pct}<small>%</small></b></span>
@@ -116,6 +134,33 @@ function renderPulse(sections, items) {
       </svg>
     </div>`;
   el.querySelector('.ring').style.setProperty('--p', String(cov.pct));
+}
+
+const FREEZE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M4.9 7l14.2 10M4.9 17L19.1 7M9 4l3 2 3-2M9 20l3-2 3 2"/></svg>';
+
+/** Today's energy: three taps, changeable any time. Reshapes what gets suggested. */
+function renderEnergy() {
+  const el = $('energy');
+  el.innerHTML = `<span class="energy-label">How's the tank?</span>
+    <div class="seg seg-sm" role="radiogroup" aria-label="Energy today">${ENERGY.map(([v, l]) => `<button type="button" data-energy="${v}" aria-pressed="${state.energy === v}">${l}</button>`).join('')}</div>`;
+}
+$('energy').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-energy]');
+  if (!b) return;
+  const v = b.dataset.energy === state.energy ? null : b.dataset.energy;
+  chosenLength = null;
+  act(() => api.setEnergy(v));
+  if (v === 'low') toast('Low tank: small steps and 5-minute sessions today. Any start counts.');
+});
+
+/** Everything ticked today, as a growing list. A good day should look like one. */
+function renderDone(items) {
+  const el = $('done');
+  const list = doneToday(notInbox(items));
+  el.hidden = !list.length;
+  if (!list.length) return;
+  el.innerHTML = `<div class="done-head"><h3>Done today</h3><span class="done-count">${list.length}</span></div>
+    <div class="done-list">${list.map((i) => `<span class="done-chip">${CHECK}${esc(i.title)}</span>`).join('')}</div>`;
 }
 
 const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -138,8 +183,9 @@ function renderFocus(el, item) {
   el.querySelector('[data-f=extend]').onclick = () => api.timer.extend(10);
   el.querySelector('[data-f=stop]').onclick = async () => {
     const id = focus.itemId;
-    await api.timer.stop();
+    focus = null;
     askStep = id; // leave yourself a step for next time
+    await api.timer.stop();
     load();
   };
 }
@@ -161,8 +207,12 @@ function renderNext(sections, items) {
   const asked = askStep && items.find((i) => i.id === askStep);
   if (asked) {
     el.className = 'next fresh';
+    const last = state.sessions.find((x) => x.itemId === asked.id && Date.now() - x.endedAt < 15 * 60000);
+    const worked = last ? Math.max(1, Math.round((last.endedAt - last.startedAt) / 60000)) : null;
+    const vs = last && last.guessMin ? ` You guessed ${fmtMin(last.guessMin)}.` : '';
     el.innerHTML = `<div class="next-label"><span>Nice, that counts</span></div>
       <p class="next-title"></p>
+      ${worked ? `<p class="next-why worked">You worked ${fmtMin(worked)}.${vs}</p>` : ''}
       <form class="step-form" id="stepForm">
         <label for="stepInput">What's the next tiny step? Make it something you could start in two minutes.</label>
         <input id="stepInput" maxlength="140" placeholder="e.g. Open the session and listen to the chorus once">
@@ -177,7 +227,7 @@ function renderNext(sections, items) {
     el.querySelector('#stepSkip').onclick = () => { askStep = null; render(); };
     return;
   }
-  const [top] = suggest(notInbox(items), sections);
+  const [top] = suggest(notInbox(items), sections, Date.now(), opts());
   const live = items.filter((i) => !i.doneAt).length;
   if (!top) {
     el.className = 'next empty';
@@ -189,39 +239,99 @@ function renderNext(sections, items) {
   const { item, reason } = top;
   const d = daysSince(item.lastTouched);
   const sec = sections.find((s) => s.id === item.sectionId);
+  const mins = chosenLength ?? sessionLength();
+  // A project with no first move asks for one up front: that's the part that makes starting possible.
+  const needsStep = !item.nextStep && item.kind !== 'task';
+  const music = sec && /music|song|mix/i.test(sec.name);
+  const ai = aiResult[item.id];
+  const cueLine = item.cue || item.cueTime ? '<p class="cue-line">When: <span class="cue-text"></span></p>' : '';
   el.className = `next ${freshness(item)}`;
   el.innerHTML = `<div class="next-label"><span>Up next</span><span class="chip"></span></div>
     <p class="next-title"></p>
     <p class="next-why"></p>
-    <div class="step" data-step>${item.nextStep
-      ? `<span class="step-label">Start with</span><span class="step-text"></span><button class="link" data-a="editStep">Change</button>`
-      : `<button class="link" data-a="editStep">+ Add a tiny first step</button>`}</div>
-    <div class="next-meter"><b>${d ?? daysSince(item.createdAt)}</b><span>${d == null ? 'days since you added it' : d === 1 ? 'day since you touched it' : 'days since you touched it'}</span></div>
+    ${cueLine}
+    <div class="step${needsStep ? ' ask' : ''}" data-step>${item.nextStep
+      ? '<span class="step-label">Start with</span><span class="step-text"></span><button class="link" data-a="editStep">Change</button>'
+      : needsStep
+        ? `<form class="step-ask"><label for="firstStep">First, what's a 2-minute first move?</label>
+            <div class="step-inline"><input id="firstStep" maxlength="140" placeholder="${music ? 'e.g. Open the session. That&#39;s it.' : 'Something you could start in two minutes'}"><button class="btn-sm primary">Save</button></div>
+            ${music ? '<button type="button" class="chip-btn" data-a="useMusic">Open the session. That&#39;s it.</button>' : ''}</form>`
+        : '<button class="link" data-a="editStep">+ Add a tiny first step</button>'}
+      ${aiReady && item.kind !== 'task' ? '<button type="button" class="link ai-link" data-a="ai">Break it down for me</button>' : ''}</div>
+    ${ai ? aiHtml(ai) : ''}
+    <div class="next-meter"><b>${d ?? daysSince(item.createdAt)}</b><span>${d == null ? 'days since you added it' : d === 1 ? 'day since you touched it' : 'days since you touched it'}</span>
+      <span class="guess" role="group" aria-label="Optional: guess how long this takes"><span>Guess</span>${GUESSES.map(([m, l]) => `<button type="button" class="chip-btn" data-guess="${m}" aria-pressed="${guess === m}">${l}</button>`).join('')}</span></div>
     <div class="next-actions">
-      <button class="primary" data-a="start">Start 10 min</button>
+      <button class="primary" data-a="start">Start ${mins} min</button>
+      <span class="seg seg-sm lengths" role="radiogroup" aria-label="Session length in minutes">${FOCUS_LENGTHS.map((m) => `<button type="button" data-len="${m}" aria-pressed="${m === mins}">${m}</button>`).join('')}</span>
       <button class="secondary" data-a="touch">${item.kind === 'task' ? 'Done' : 'Did it today'}</button>
-      <button class="ghost" data-a="snooze">Not today</button>
+      <button class="ghost" data-a="pass" title="Show the next suggestion. This one comes back in a few hours.">Not this</button>
+      <button class="ghost" data-a="snooze" title="Hide it until tomorrow">Not today</button>
     </div>`;
   el.querySelector('.chip').textContent = sec ? sec.name : '';
   el.querySelector('.next-title').textContent = item.title;
   el.querySelector('.next-why').textContent = reason;
+  if (cueLine) el.querySelector('.cue-text').textContent = [item.cue, timeLabel(item.cueTime)].filter(Boolean).join(' · ');
   if (item.nextStep) el.querySelector('.step-text').textContent = item.nextStep;
-  el.querySelector('[data-a=editStep]').onclick = () => {
+  const saveStep = (text) => act(() => api.updateItem(item.id, { nextStep: text }));
+  el.querySelector('.step-ask')?.addEventListener('submit', (e) => { e.preventDefault(); const t = e.target.querySelector('input').value.trim(); if (t) saveStep(t); });
+  el.querySelector('[data-a=useMusic]')?.addEventListener('click', () => saveStep("Open the session. That's it."));
+  el.querySelector('[data-a=editStep]')?.addEventListener('click', () => {
     const box = el.querySelector('[data-step]');
     box.innerHTML = '<form class="step-inline"><input maxlength="140" aria-label="Next tiny step" placeholder="Something you could start in two minutes"><button class="btn-sm primary">Save</button></form>';
     const inp = box.querySelector('input');
     inp.value = item.nextStep || '';
     inp.focus();
-    box.querySelector('form').onsubmit = (e) => { e.preventDefault(); act(() => api.updateItem(item.id, { nextStep: inp.value })); };
+    box.querySelector('form').onsubmit = (e) => { e.preventDefault(); saveStep(inp.value); };
     inp.onkeydown = (e) => { if (e.key === 'Escape') render(); };
-  };
+  });
+  el.querySelector('[data-a=ai]')?.addEventListener('click', () => askAi(item, sec));
+  el.querySelectorAll('[data-use-step]').forEach((b) => { b.onclick = () => { delete aiResult[item.id]; saveStep(b.dataset.useStep); }; });
+  el.querySelector('[data-a=aiClose]')?.addEventListener('click', () => { delete aiResult[item.id]; render(); });
+  el.querySelectorAll('[data-guess]').forEach((b) => { b.onclick = () => { const m = Number(b.dataset.guess); guess = guess === m ? null : m; render(); }; });
+  el.querySelectorAll('[data-len]').forEach((b) => {
+    b.onclick = () => {
+      chosenLength = Number(b.dataset.len);
+      if (state.energy !== 'low') { focusMinutes = chosenLength; api.setSetting('focusMinutes', focusMinutes); }
+      render();
+    };
+  });
   el.querySelector('[data-a=touch]').onclick = () => { if (item.kind !== 'task') askStep = item.id; touch(item); };
-  el.querySelector('[data-a=start]').onclick = async () => { focus = await api.timer.start(item.id, item.title, 10); load(); };
+  el.querySelector('[data-a=start]').onclick = async () => {
+    const g = guess;
+    guess = null;
+    chosenLength = null;
+    focus = await api.timer.start(item.id, item.title, mins, g);
+    load();
+  };
+  el.querySelector('[data-a=pass]').onclick = async () => {
+    const skipId = await api.skip(item.id);
+    await load();
+    toast(`Passed on ${item.title} for now`, () => api.unskip(skipId));
+  };
   el.querySelector('[data-a=snooze]').onclick = () => {
     const prev = item.snoozedUntil ?? null;
     act(() => api.updateItem(item.id, { snoozedUntil: dayKey() }));
     toast('Skipped for today', () => api.updateItem(item.id, { snoozedUntil: prev }));
   };
+}
+
+function aiHtml(r) {
+  if (r.loading) return '<div class="ai-box"><span class="ai-wait">Thinking of a first move…</span></div>';
+  if (r.error) return `<div class="ai-box"><span class="ai-err">${esc(r.error)}</span><button type="button" class="link" data-a="aiClose">Close</button></div>`;
+  return `<div class="ai-box"><div class="ai-head"><span>Suggested steps</span><button type="button" class="link" data-a="aiClose">Close</button></div>
+    <ol>${[r.first, ...r.next].map((t, i) => `<li><span>${esc(t)}</span><button type="button" class="chip-btn" data-use-step="${esc(t)}">${i === 0 ? 'Use as first step' : 'Use'}</button></li>`).join('')}</ol></div>`;
+}
+
+async function askAi(item, sec) {
+  aiResult[item.id] = { loading: true };
+  render();
+  try {
+    aiResult[item.id] = await api.ai.breakDown({ title: item.title, section: sec ? sec.name : '', nextStep: item.nextStep || '' });
+  } catch (e) {
+    aiResult[item.id] = { error: cleanErr(e) };
+  }
+  render();
 }
 
 function renderRoutines(items) {
@@ -290,6 +400,8 @@ function renderSections(sections, items) {
         : `<div class="empty-row">Nothing here yet. <button class="link" data-sa="delete">Remove section</button></div>`}
     </section>`;
   }).join('');
+  // Warmth goes through the CSSOM: the page's CSP doesn't allow inline style attributes.
+  for (const row of document.querySelectorAll('#sections .row[data-warm]')) row.style.setProperty('--warm', row.dataset.warm);
   const r = document.querySelector('[data-rename]');
   if (r) { r.focus(); r.select(); }
   markDropped();
@@ -300,15 +412,18 @@ function rowHtml(i, sections) {
   const age = d == null ? 'new' : d === 0 ? 'today' : `${d}d`;
   const rs = isRecurring(i) ? routineStatus(i) : null;
   const on = rs ? rs.done : d === 0;
-  let h = `<div class="row" draggable="${openItem === i.id ? 'false' : 'true'}" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}">
+  const warm = rs || i.kind === 'task' ? 0 : warmth(i);
+  const cue = i.cue || i.cueTime ? `<span class="row-cue">When: ${esc([i.cue, timeLabel(i.cueTime)].filter(Boolean).join(' · '))}</span>` : '';
+  let h = `<div class="row" draggable="${openItem === i.id ? 'false' : 'true'}" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}" data-warm="${warm.toFixed(2)}">
     <span class="dot"></span>
-    <span class="title" data-a="open">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}${i.kind === 'task' ? '<span class="tag">one-off</span>' : ''}${rs ? `<span class="tag rep">${esc(repeatLabel(i))}</span>` : ''}${i.nextStep ? `<span class="row-step">${esc(i.nextStep)}</span>` : ''}</span>
+    <span class="title" data-a="open">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}${i.kind === 'task' ? '<span class="tag">one-off</span>' : ''}${rs ? `<span class="tag rep">${esc(repeatLabel(i))}</span>` : ''}${i.nextStep ? `<span class="row-step">${esc(i.nextStep)}</span>` : ''}${cue}</span>
     <span class="age" title="${i.touches30} days worked in the last 30">${age}</span>
     <button class="check${on ? ' on' : ''}" data-a="touch" aria-label="${i.kind === 'task' ? 'Mark done' : 'Did it today'}" title="${i.kind === 'task' ? 'Done' : d === 0 ? 'Undo today' : 'Did it today'}">${CHECK}</button>`;
   if (openItem === i.id) {
     h += `<div class="edit">
       <input data-f="title" value="${esc(i.title)}" aria-label="Title">
       <input data-f="nextStep" value="${esc(i.nextStep || '')}" aria-label="Next tiny step" placeholder="Next tiny step (optional)">
+      ${i.kind !== 'task' ? `<div class="cue-edit"><input data-f="cue" value="${esc(i.cue || '')}" aria-label="When (optional)" placeholder="When? e.g. after the dog walk"><input type="time" data-f="cueTime" value="${esc(i.cueTime || '')}" aria-label="Reminder time (optional)" title="Optional: a gentle reminder at this time, and it moves to the top for a few hours"></div>` : ''}
       <select data-f="sectionId" aria-label="Section">${sections.map((s) => `<option value="${s.id}"${s.id === i.sectionId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
       <select data-f="kind" aria-label="Kind"><option value="project"${i.kind !== 'task' && !rs ? ' selected' : ''}>Ongoing</option><option value="task"${i.kind === 'task' ? ' selected' : ''}>One-off</option><option value="repeat"${rs ? ' selected' : ''}>Repeats</option></select>
       ${rs ? `<div class="days" role="group" aria-label="Repeat on">${daysHtml(repeatDays(i))}</div>` : ''}
@@ -633,7 +748,7 @@ $('sections').addEventListener('change', (e) => {
   const row = e.target.closest('.row');
   if (!f || !row) return;
   let v = e.target.value.trim();
-  if (f === 'nextStep') { act(() => api.updateItem(Number(row.dataset.id), { nextStep: v })); return; }
+  if (f === 'nextStep' || f === 'cue' || f === 'cueTime') { act(() => api.updateItem(Number(row.dataset.id), { [f]: v })); return; }
   if (!v) return;
   if (f === 'sectionId') v = Number(v);
   const id = Number(row.dataset.id);
@@ -666,6 +781,8 @@ $('menu').addEventListener('click', async (e) => {
     if (id) { renaming = id; await load(); }
   }
   if (m === 'capture') api.openCapture();
+  if (m === 'dump') openDump();
+  if (m === 'ai') openAi();
   if (m === 'import') {
     try {
       const res = await api.importCalendar();
@@ -753,12 +870,66 @@ $('pin').onclick = async () => {
 // keyboard: Ctrl+N focuses quick add
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') { e.preventDefault(); $('addText').focus(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); openDump(); }
+  if (e.key === 'Escape') { $('dump').hidden = true; $('aiPanel').hidden = true; }
 });
 
+/* ---------- brain dump: empty your head, sort it later ---------- */
+
+function openDump() {
+  $('menu').hidden = true;
+  $('dump').hidden = false;
+  $('dumpText').value = '';
+  $('dumpText').focus();
+}
+$('dumpCancel').onclick = () => { $('dump').hidden = true; };
+$('dumpForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const lines = $('dumpText').value.split(/\r?\n/).map((l) => l.replace(/^\s*([-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean);
+  $('dump').hidden = true;
+  if (!lines.length) return;
+  try {
+    const saved = await api.dump(lines);
+    const inbox = saved.filter((x) => x.section === 'Inbox').length;
+    await load();
+    toast(`Saved ${saved.length} thought${saved.length === 1 ? '' : 's'}${inbox ? `, ${inbox} in the Inbox to sort` : ''}.`);
+  } catch (err) { toast(`Couldn't save: ${cleanErr(err)}`); }
+};
+$('dumpText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('dumpForm').requestSubmit(); } });
+
+/* ---------- AI helper setup ---------- */
+
+async function openAi() {
+  $('menu').hidden = true;
+  const st = await api.ai.status();
+  aiReady = st.hasKey;
+  $('aiPanel').hidden = false;
+  $('aiState').textContent = st.hasKey ? 'A key is saved. "Break it down for me" shows on projects in Up next.' : 'No key saved yet.';
+  $('aiClear').hidden = !st.hasKey;
+  $('aiKey').value = '';
+  $('aiKey').focus();
+}
+$('aiCancel').onclick = () => { $('aiPanel').hidden = true; };
+$('aiClear').onclick = async () => { await api.ai.clearKey(); aiReady = false; $('aiPanel').hidden = true; toast('AI key removed'); render(); };
+$('aiForm').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    await api.ai.setKey($('aiKey').value);
+    aiReady = true;
+    $('aiPanel').hidden = true;
+    toast('AI helper is on. Try "Break it down for me" on Up next.');
+    render();
+  } catch (err) { $('aiState').textContent = cleanErr(err); }
+};
+
 api.onRefresh(load);
+api.ai.status().then((st) => { aiReady = st.hasKey; render(); }).catch(() => {});
 api.captureKey?.().then((k) => { if (k) $('captureTip').textContent = `Tip: press ${k} anywhere in Windows to capture a thought without opening this window.`; });
-api.onTimer((t) => { if (focus && !t) askStep = focus.itemId; focus = t; render(); }); // stopped anywhere: ask for the next step
+api.onTimer((t) => { if (focus && !t) askStep = focus.itemId; focus = t; if (t) render(); else load(); }); // stopped anywhere: ask for the next step
 api.timer.get().then((t) => { focus = t; render(); });
 setInterval(load, 30 * 60 * 1000);
-api.settings().then((s) => $('pin').setAttribute('aria-pressed', String(!!s.alwaysOnTop)));
+api.settings().then((s) => {
+  $('pin').setAttribute('aria-pressed', String(!!s.alwaysOnTop));
+  if (FOCUS_LENGTHS.includes(s.focusMinutes)) { focusMinutes = s.focusMinutes; render(); }
+});
 load();
