@@ -43,7 +43,7 @@ function render() {
   }
 
   $('clock').hidden = true;
-  [pick] = suggest(items, state.sections);
+  [pick] = suggest(items, state.sections, Date.now(), { energy: state.energy });
   if (!pick) {
     strip.dataset.f = 'fresh';
     $('label').textContent = '';
@@ -57,7 +57,7 @@ function render() {
     $('label').textContent = it.nextStep ? 'Start with' : 'Next';
     $('title').textContent = it.nextStep ? `${it.nextStep} · ${it.title}` : it.title;
     $('what').title = `${it.title}\n${pick.reason}\nClick to open Nudge`;
-    $('acts').innerHTML = `<button class="go" data-a="start" title="Start 10 min" aria-label="Start 10 minutes on ${it.title.replace(/"/g, '')}">${ICON.play}</button>`
+    $('acts').innerHTML = `<button class="go" data-a="start" title="Start a focus session" aria-label="Start a focus session on ${it.title.replace(/"/g, '')}">${ICON.play}</button>`
       + `<button data-a="touch" title="${it.kind === 'task' ? 'Done' : 'Did it today'}" aria-label="Did it today">${ICON.check}</button>`
       + `<button data-a="hide" title="Hide strip (turn it back on from the tray)" aria-label="Hide strip">${ICON.close}</button>`;
     void d;
@@ -80,7 +80,7 @@ $('acts').addEventListener('click', async (e) => {
   if (!a) return;
   const strip = $('strip');
   strip.classList.remove('ping'); void strip.offsetWidth; strip.classList.add('ping');
-  if (a === 'start' && pick) { focus = await api.timer.start(pick.item.id, pick.item.title, 10); render(); }
+  if (a === 'start' && pick) { focus = await api.timer.start(pick.item.id, pick.item.title); render(); }
   if (a === 'touch' && pick) { await api.touch(pick.item.id); load(); }
   if (a === 'extend') api.timer.extend(10);
   if (a === 'stop') { await api.timer.stop(); api.openMain(); }

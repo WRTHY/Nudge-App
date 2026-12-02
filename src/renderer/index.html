@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="life.css">
   <link rel="stylesheet" href="tactile.css">
   <link rel="stylesheet" href="zones.css">
+  <link rel="stylesheet" href="start.css">
 </head>
 <body>
   <header class="top">
@@ -33,9 +34,11 @@
       </button>
       <div class="menu" id="menu" hidden>
         <button data-m="capture">Quick capture…</button>
+        <button data-m="dump">Brain dump…<kbd>Ctrl D</kbd></button>
         <button data-m="newSection">New section</button>
         <button data-m="import">Import Year Calendar (.xlsx)…</button>
         <button data-m="export">Export backup…</button>
+        <button data-m="ai">AI helper…</button>
         <div class="menu-theme" role="radiogroup" aria-label="Theme">
           <span>Theme</span>
           <div class="seg seg-sm">
@@ -65,9 +68,11 @@
   </div>
 
   <div id="view-today">
+  <section class="energy" id="energy" aria-label="Energy today"></section>
   <section class="next" id="next" aria-live="polite"></section>
   <section class="pulse" id="pulse" aria-label="Today at a glance"></section>
   <section class="routines" id="routines" hidden></section>
+  <section class="done" id="done" aria-label="Done today" hidden></section>
   <section class="inbox" id="inbox" hidden></section>
 
   <form class="add" id="add" autocomplete="off">
@@ -95,6 +100,26 @@
 
   <div id="view-week" hidden></div>
   <div id="view-trends" hidden></div>
+
+  <div class="overlay" id="dump" hidden>
+    <form class="panel" id="dumpForm" autocomplete="off">
+      <h2>Brain dump</h2>
+      <p class="panel-sub">Everything on your mind, one thing per line. No sorting now: it all lands in the Inbox to file later. Start a line with <code>#music</code> to file it straight away.</p>
+      <textarea id="dumpText" rows="10" aria-label="Brain dump, one thing per line" placeholder="Email the venue&#10;#music try the new vocal chain&#10;Buy dog food"></textarea>
+      <div class="panel-actions"><button type="button" class="ghost" id="dumpCancel">Cancel</button><button class="primary">Save all <kbd>Ctrl Enter</kbd></button></div>
+    </form>
+  </div>
+
+  <div class="overlay" id="aiPanel" hidden>
+    <form class="panel" id="aiForm" autocomplete="off">
+      <h2>AI helper</h2>
+      <p class="panel-sub">"Break it down for me" asks Claude for a first move you could start in two minutes, plus a few next steps. It's optional and off until you add your own Anthropic API key (console.anthropic.com). You pay for what you use; each breakdown costs a fraction of a cent to a few cents.</p>
+      <p class="panel-sub">Only the project's name, its section name and its current first step are sent. The key is encrypted with Windows' data protection and stays on this PC.</p>
+      <input id="aiKey" type="password" placeholder="sk-ant-…" aria-label="Anthropic API key" spellcheck="false">
+      <p class="panel-state" id="aiState" role="status"></p>
+      <div class="panel-actions"><button type="button" class="ghost danger" id="aiClear" hidden>Remove key</button><button type="button" class="ghost" id="aiCancel">Close</button><button class="primary">Save key</button></div>
+    </form>
+  </div>
 
   <div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
   <script type="module" src="app.mjs"></script>

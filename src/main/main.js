@@ -1,12 +1,13 @@
 // Electron main process: one small window, a tray icon, and the local database.
 
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, shell, Notification, globalShortcut, screen, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, shell, Notification, globalShortcut, screen, nativeTheme, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { openDatabase, localDay } = require('./db');
 const { readWorkbookFile } = require('./importer');
 const { FocusTimer } = require('./timer');
 const { createUpdates, fetchLatestTag, isNewer, RELEASES_URL } = require('./updater');
+const ai = require('./ai');
 
 const VERSION = app.getVersion();
 
@@ -24,6 +25,8 @@ const exePath = () => PORTABLE_EXE || process.execPath;
 const baseTip = () => `Nudge ${VERSION}`;
 
 let win = null;
+let sessionId = null; // the focus session being timed, in the database
+let aiKeys = null;
 let tray = null;
 let db = null;
 let quitting = false;
@@ -40,7 +43,7 @@ const timer = new FocusTimer({
   },
   onFinish: (t) => {
     if (Notification.isSupported()) {
-      const n = new Notification({ title: '10 minutes done. That counts.', body: `${t.title}: keep going or stop here, either way it's a win.`, icon: ICON, silent: false });
+      const n = new Notification({ title: `${t.minutes} minutes done. That counts.`, body: `${t.title}: keep going or stop here, either way it's a win.`, icon: ICON, silent: true });
       n.on('click', () => { if (win) { win.show(); win.focus(); } });
       n.show();
     }
@@ -51,6 +54,9 @@ const timer = new FocusTimer({
 const ICON = path.join(__dirname, '..', '..', 'build', 'icon.png');
 const TRAY_ICON = path.join(__dirname, '..', '..', 'build', 'tray.png');
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+
+// Settings the window may change directly. Anything else goes through its own IPC call.
+const WINDOW_SETTINGS = new Set(['focusMinutes']);
 
 function readSettings() {
   try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; }
@@ -278,6 +284,29 @@ function updateMenuItem() {
   return { label: s.status === 'checking' ? 'Checking for updates…' : 'Check for updates', enabled: s.status !== 'checking', click: () => updates.check() };
 }
 
+/* ---------- if-then cues: a gentle reminder at the time you picked ---------- */
+
+const hhmm = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+function checkCues() {
+  if (!db || timer.get()) return; // never interrupt a focus session
+  for (const it of db.cuesDue(hhmm())) {
+    if (!Notification.isSupported()) return;
+    const n = new Notification({
+      title: it.cue ? `${it.cue}: time for ${it.title}` : `Time for ${it.title}`,
+      body: it.nextStep ? `Start with: ${it.nextStep}` : 'Open Nudge and start 10 minutes. Starting is the win.',
+      icon: ICON,
+      silent: true,
+    });
+    n.on('click', () => { if (win) { win.show(); win.focus(); } });
+    n.show();
+  }
+}
+function scheduleCues() {
+  // Line up with the top of each minute, then check once a minute.
+  setTimeout(() => { checkCues(); setInterval(checkCues, 60 * 1000); }, (60 - new Date().getSeconds()) * 1000 + 500);
+}
+
 function scheduleUpdateChecks() {
   if (updates.get().mode === 'off') return;
   setTimeout(() => updates.check(), 15 * 1000);
@@ -287,7 +316,7 @@ function scheduleUpdateChecks() {
 // IPC: every database call from the window goes through here.
 function registerIpc() {
   // After any change, tell the other windows (the strip, the main window) to refresh.
-  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide']);
+  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown']);
   const handle = (name, fn) => ipcMain.handle(name, async (e, ...args) => {
     const res = await fn(...args);
     if (!READS.has(name)) {
@@ -311,6 +340,27 @@ function registerIpc() {
   handle('db:touch', (id) => db.touch(id));
   handle('db:untouchToday', (id) => db.untouchToday(id));
   handle('db:lifeSnapshot', () => db.lifeSnapshot());
+  handle('db:skip', (id) => db.skip(id));
+  handle('db:unskip', (skipId) => db.unskip(skipId));
+  handle('db:setEnergy', (level) => db.setEnergy(level));
+  handle('db:dump', (lines) => {
+    const saved = [];
+    for (const line of (Array.isArray(lines) ? lines : []).slice(0, 200)) {
+      if (String(line || '').trim()) saved.push(db.capture(line));
+    }
+    return saved;
+  });
+  handle('app:setSetting', (key, value) => {
+    if (!WINDOW_SETTINGS.has(key)) throw new Error(`Unknown setting ${key}`);
+    return writeSettings({ [key]: value })[key];
+  });
+  handle('ai:status', () => ({ hasKey: aiKeys.has(), model: ai.MODEL }));
+  handle('ai:setKey', (key) => aiKeys.set(key));
+  handle('ai:clearKey', () => aiKeys.clear());
+  handle('ai:breakDown', (item) => ai.breakDown(item, {
+    keys: aiKeys,
+    makeClient: (apiKey) => { const A = require('@anthropic-ai/sdk'); return new (A.default || A)({ apiKey }); },
+  }));
   handle('db:addMetric', (m) => db.addMetric(m));
   handle('db:updateMetric', (id, f) => db.updateMetric(id, f));
   handle('db:deleteMetric', (id) => db.deleteMetric(id));
@@ -329,15 +379,27 @@ function registerIpc() {
     return { ...db.importData(parsed), years: parsed.years };
   });
   // Starting a timer counts as working on the project today: the win is starting.
-  handle('timer:start', (itemId, title, minutes) => {
+  handle('timer:start', (itemId, title, minutes, guessMin) => {
     const touchedToday = db.touchesFor(itemId).some((t) => t.day === localDay(Date.now()));
     if (!touchedToday) db.touch(itemId);
-    const t = timer.start(itemId, title, minutes || 10);
+    if (sessionId) db.endSession(sessionId);
+    // No length given (the strip): 5 minutes on a low-energy day, else your usual length.
+    const fallback = db.snapshot().energy === 'low' ? 5 : readSettings().focusMinutes || 10;
+    const mins = Math.max(1, Math.min(120, Math.round(Number(minutes) || fallback)));
+    sessionId = db.startSession(itemId, mins, guessMin);
+    const t = timer.start(itemId, title, mins);
     broadcast('refresh');
     return t;
   });
   handle('timer:extend', (minutes) => timer.extend(minutes || 10));
-  handle('timer:stop', () => { timer.stop(); return null; });
+  // Stopping returns how long you actually worked (and your guess, if you made one).
+  handle('timer:stop', () => {
+    timer.stop();
+    const done = sessionId ? db.endSession(sessionId) : null;
+    sessionId = null;
+    broadcast('refresh');
+    return done;
+  });
   handle('timer:get', () => timer.get());
   handle('capture:save', (text) => {
     const res = db.capture(text);
@@ -385,6 +447,7 @@ function start() {
   app.whenReady().then(async () => {
     nativeTheme.themeSource = currentTheme();
     db = await openDatabase(path.join(app.getPath('userData'), 'tracker.sqlite'), { wasmPath: wasmPath() });
+    aiKeys = ai.createKeyStore(app.getPath('userData'), safeStorage);
     registerIpc();
     createWindow();
     registerCaptureKey();
@@ -392,9 +455,10 @@ function start() {
     if (readSettings().strip !== false) createStrip();
     if (readSettings().startWithWindows) app.setLoginItemSettings({ openAtLogin: true, path: exePath() });
     scheduleUpdateChecks();
+    scheduleCues();
   });
   app.on('will-quit', () => globalShortcut.unregisterAll());
-  app.on('before-quit', () => { quitting = true; });
+  app.on('before-quit', () => { quitting = true; if (sessionId && db) { db.endSession(sessionId); sessionId = null; } });
   app.on('window-all-closed', () => { /* stay in the tray */ });
 }
 
