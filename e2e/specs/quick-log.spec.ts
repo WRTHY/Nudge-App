@@ -33,3 +33,28 @@ test.describe('quick logging from the add box', () => {
     await nudge.sections.expectRowIn('Email 3 people', 'Personal');
   });
 });
+
+test.describe('the three big lifts', () => {
+  test.use(withData((s) => { s.withoutStarterRoutine(); }));
+
+  test('bench, deadlift and squat log before they are set up, in a Lifts group', async ({ nudge }) => {
+    for (const [typed, hint, msg] of [
+      ['bench 225', 'Logs 225 lb to Bench for today (new, under Lifts)', 'Logged 225 lb to Bench'],
+      ['dl 405', 'Logs 405 lb to Deadlift for today (new, under Lifts)', 'Logged 405 lb to Deadlift'],
+      ['squat 315', 'Logs 315 lb to Squat for today (new, under Lifts)', 'Logged 315 lb to Squat'],
+    ]) {
+      await nudge.addInput.click();
+      await nudge.addInput.fill(typed);
+      await expect(nudge.addHint).toHaveText(hint);
+      await nudge.addInput.press('Enter');
+      await nudge.toast.expectMessage(msg);
+    }
+    // The second bench goes to the same measurement.
+    await nudge.addInput.click();
+    await nudge.addInput.fill('bench 235');
+    await expect(nudge.addHint).toHaveText('Logs 235 lb to Bench for today');
+
+    await nudge.goTo('This week');
+    await expect(nudge.page.getByTestId('metric')).toHaveCount(3);
+  });
+});

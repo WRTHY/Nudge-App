@@ -26,7 +26,7 @@ const GUESSES = [[15, '15m'], [30, '30m'], [60, '1h'], [120, '2h+']];
 const ENERGY = [['low', 'Low'], ['ok', 'OK'], ['high', 'Charged']];
 const opts = () => suggestOptions(state, settings);
 /** Low energy defaults to the shortest session; otherwise the last length you used. */
-const sessionLength = () => (state.energy === 'low' ? 5 : focusMinutes);
+const sessionLength = () => (settings.pomodoro ? 25 : state.energy === 'low' ? 5 : focusMinutes);
 const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
 const cleanErr = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 let openItem = null;
@@ -228,18 +228,51 @@ $('done').addEventListener('click', (e) => {
 
 const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-function renderFocus(el, item) {
+/** Pomodoro: a break between rounds. When it ends, the next round is one click. */
+function renderBreak(el) {
   const done = focus.finished;
+  const next = focus.round + 1;
+  el.className = `next focus break${done ? ' fresh' : ''}`;
+  el.innerHTML = `<div class="next-label"><span>${done ? "Break's over" : `Break after round ${focus.round}`}</span><span class="chip">Pomodoro</span></div>
+    <p class="next-title"></p>
+    <p class="next-why">${done ? `Round ${next} is ready when you are.` : 'Stand up, get water, look away from the screen.'}</p>
+    <div class="clock" id="clockRing" data-testid="focus-clock"><span class="clock-face"><span class="clock-label">Break</span><b id="clock">${done ? 'Done' : mmss(focus.remainingMs)}</b></span><div class="clock-bar"><i id="clockBar"></i></div></div>
+    <div class="next-actions">
+      <button class="${done ? 'primary' : 'secondary'}" data-f="round">${done ? `Start round ${next}` : 'Skip the break'} · 25 min</button>
+      <button class="ghost" data-f="stop">Stop for now</button>
+    </div>`;
+  el.querySelector('.next-title').textContent = focus.title;
+  tickClock();
+  el.querySelector('[data-f=round]').onclick = async () => {
+    const { itemId, title } = focus;
+    focus = await api.timer.start(itemId, title, 25, null, next);
+    await load();
+  };
+  el.querySelector('[data-f=stop]').onclick = async () => {
+    const id = focus.itemId;
+    focus = null;
+    askStep = id; // leave yourself a step for next time
+    await api.timer.stop();
+    await load();
+  };
+}
+
+function renderFocus(el, item) {
+  if (focus.kind === 'break') { renderBreak(el); return; }
+  const done = focus.finished;
+  const pomo = !!settings.pomodoro;
+  const breakMins = focus.round % 4 === 0 ? 15 : 5;
   const look = momentum.look();
   el.className = `next focus mode-${look.mode}${done ? ' fresh' : ''}`;
-  el.innerHTML = `<div class="next-label"><span>${done ? `${focus.minutes} minutes done. That's a win.` : look.focusLabel}</span><span class="chip">${done ? 'Logged for today' : 'Counts already'}</span></div>
+  el.innerHTML = `<div class="next-label"><span>${done ? `${focus.minutes} minutes done. That's a win.` : look.focusLabel}</span><span class="chip">${pomo ? `Round ${focus.round || 1}` : done ? 'Logged for today' : 'Counts already'}</span></div>
     <p class="next-title"></p>
     ${item && item.nextStep ? '<div class="step"><span class="step-label">Start with</span><span class="step-text"></span></div>' : ''}
     ${momentum.focusCheckInHtml(focus.itemId)}
     <div class="clock" id="clockRing" data-testid="focus-clock"><span class="clock-face"><span class="clock-label">Focus</span><b id="clock">${done ? 'Done' : mmss(focus.remainingMs)}</b></span><div class="clock-bar"><i id="clockBar"></i></div></div>
     <div class="next-actions">
+      ${done && pomo ? `<button class="primary" data-f="break">Take a ${breakMins} min break</button>` : ''}
       ${done
-        ? '<button class="primary" data-f="extend">Keep going, +10 min</button><button class="secondary" data-f="stop">Stop here</button>'
+        ? `<button class="${pomo ? 'secondary' : 'primary'}" data-f="extend">Keep going, +10 min</button><button class="${pomo ? 'ghost' : 'secondary'}" data-f="stop">Stop here</button>`
         : '<button class="secondary" data-f="extend">+10 min</button><button class="ghost" data-f="stop">Stop (still counts)</button>'}
     </div>`;
   el.querySelector('.next-title').textContent = focus.title;
@@ -247,6 +280,7 @@ function renderFocus(el, item) {
   momentum.wireFocusCheckIn(el);
   tickClock();
   el.querySelector('[data-f=extend]').onclick = () => api.timer.extend(10);
+  el.querySelector('[data-f=break]')?.addEventListener('click', async () => { focus = await api.timer.takeBreak(); await load(); });
   el.querySelector('[data-f=stop]').onclick = async () => {
     const id = focus.itemId;
     focus = null;
@@ -699,10 +733,11 @@ $('add').addEventListener('submit', (e) => {
 
 let metricList = []; // your measurements, so the add box knows "squat 315" is a log, not a task
 const refreshMetrics = () => api.lifeSnapshot().then((d) => { metricList = d.metrics || []; }).catch(() => {});
-async function quickLog({ metric, value }) {
+async function quickLog({ metric, value, create }) {
   $('addText').value = '';
   resetSmart();
   try {
+    if (create) { metric = { ...create, id: await api.addMetric(create) }; await refreshMetrics(); }
     const id = await api.logEntry(metric.id, value, dayKey());
     const what = `${value}${metric.unit ? ` ${metric.unit}` : ''}`;
     toast(`Logged ${what} to ${metric.name}`, () => api.deleteEntry(id));
@@ -754,7 +789,7 @@ function onAddInput() {
   $('addGo').textContent = log ? 'Log' : 'Add';
   if (log) {
     $('addHint').hidden = false;
-    $('addHint').textContent = `Logs ${log.value}${log.metric.unit ? ` ${log.metric.unit}` : ''} to ${log.metric.name} for today`;
+    $('addHint').textContent = `Logs ${log.value}${log.metric.unit ? ` ${log.metric.unit}` : ''} to ${log.metric.name} for today${log.create ? ' (new, under Lifts)' : ''}`;
     closeAc();
     $('addSuggest').hidden = true;
     return;
@@ -968,6 +1003,8 @@ function renderGeneral() {
   $('stStrip').checked = settings.strip !== false;
   $('stEnergy').checked = !!settings.showEnergy;
   $('stGuess').checked = !!settings.showGuess;
+  $('stPomo').checked = !!settings.pomodoro;
+  document.querySelector('[aria-label="Focus length in minutes"]').classList.toggle('off', !!settings.pomodoro);
   for (const b of document.querySelectorAll('[data-st-len]')) b.setAttribute('aria-pressed', String(Number(b.dataset.stLen) === focusMinutes));
 }
 document.querySelector('[aria-label="Focus length in minutes"]').addEventListener('click', async (e) => {
@@ -984,6 +1021,7 @@ async function saveGeneral(key, value) {
 $('stStrip').onchange = (e) => saveGeneral('strip', e.target.checked);
 $('stEnergy').onchange = (e) => saveGeneral('showEnergy', e.target.checked);
 $('stGuess').onchange = (e) => saveGeneral('showGuess', e.target.checked);
+$('stPomo').onchange = (e) => saveGeneral('pomodoro', e.target.checked);
 $('stCapture').onclick = () => { closeSettings(); api.openCapture(); };
 $('stImport').onclick = async () => {
   try {
