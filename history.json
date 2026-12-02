@@ -1,0 +1,56 @@
+[
+ {
+  "date": "2026-12-02T21:26:41.761Z",
+  "sha": "7b5bb18",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/46972802803",
+  "unit": {
+   "tests": 130,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 97.6,
+   "branches": 82.8
+  },
+  "e2e": {
+   "tests": 122,
+   "passed": 122,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 3.8,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "drag and drop › reorders rows inside a section, and the order sticks",
+     "file": "drag-drop.spec.ts",
+     "seconds": 7.9,
+     "flaky": false
+    },
+    {
+     "name": "themes › a 7-day streak unlocks Sunset; Ocean stays locked; the pick survives a restart",
+     "file": "momentum.spec.ts",
+     "seconds": 6.5,
+     "flaky": false
+    },
+    {
+     "name": "life goals › a project goal follows its steps",
+     "file": "horizon.spec.ts",
+     "seconds": 6.2,
+     "flaky": false
+    },
+    {
+     "name": "rewards › the reward menu can be edited and keeps after a restart",
+     "file": "rhythm.spec.ts",
+     "seconds": 6.1,
+     "flaky": false
+    },
+    {
+     "name": "quick capture › the box trims what you type and closes itself after saving",
+     "file": "capture.spec.ts",
+     "seconds": 6,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null
+ }
+]
