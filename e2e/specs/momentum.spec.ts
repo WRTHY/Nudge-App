@@ -53,9 +53,9 @@ test.describe('milestones', () => {
     await expect(steps.milestone('Mix it')).toHaveAttribute('aria-pressed', 'true');
     await expect(nudge.sections.row('Finish the song').getByTestId('item-progress')).toContainText('2/5');
 
-    await nudge.goTo('This week');
+    await nudge.goTo('Review');
     await expect(nudge.thisWeek.root.getByTestId('journal').getByLabel('Milestone')).toHaveValue('Demo done (Finish the song)');
-    await nudge.goTo('Trends');
+    await nudge.goTo('Progress');
     await expect(nudge.trends.milestones().first()).toContainText('Demo done (Finish the song)');
   });
 });
@@ -195,7 +195,7 @@ test.describe('learned suggestions', () => {
 test.describe('insights', () => {
   test.use(withData(habits));
   test('Trends shows plain findings from your history', async ({ nudge }) => {
-    await nudge.goTo('Trends');
+    await nudge.goTo('Progress');
     await expect(nudge.insights.getByTestId('insight').first()).toHaveText(`Music mostly moves ${partOfDay()}.`);
   });
 });

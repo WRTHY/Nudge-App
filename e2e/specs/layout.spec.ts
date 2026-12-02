@@ -43,11 +43,11 @@ test.describe('responsive layout', () => {
     });
   }
 
-  test('This week and Trends fill the width on a big screen', async ({ nudge }) => {
+  test('Review and Progress fill the width on a big screen', async ({ nudge }) => {
     await nudge.page.setViewportSize({ width: 1920, height: 1080 });
-    for (const tab of ['This week', 'Trends'] as const) {
+    for (const tab of ['Review', 'Progress'] as const) {
       await nudge.goTo(tab);
-      const view = nudge.page.locator(tab === 'This week' ? '#view-week' : '#view-trends');
+      const view = nudge.page.locator(tab === 'Review' ? '#view-week' : '#view-trends');
       await expect.poll(async () => {
         const box = await view.boundingBox();
         return box ? (box.x + box.width) / 1920 : 0;

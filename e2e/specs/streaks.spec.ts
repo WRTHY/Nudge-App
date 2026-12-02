@@ -49,13 +49,15 @@ test.describe('the pulse dashboard', () => {
   test('shows how much moved this week and which sections are slipping', async ({ nudge }) => {
     await expect(nudge.pulse.weekCoverage).toContainText('1 of 2 moved');
     await expect(nudge.pulse.weekCoverage.getByRole('img')).toHaveAttribute('aria-label', '50% of your projects moved this week');
-    const health = nudge.pulse.sectionHealth;
-    await expect(health.locator('.health-row', { hasText: 'Work' })).toHaveAttribute('data-s', 'ok');
-    await expect(health.locator('.health-row', { hasText: 'Personal' })).toHaveAttribute('data-s', 'stale');
-    await expect(health.locator('.health-row', { hasText: 'Music' })).toContainText('Empty');
+    // Each section's card says how it's doing (the dashboard's Sections list is gone).
+    const health = (name: string) => nudge.sections.section(name).getByTestId('section-health');
+    await expect(health('Work')).toHaveAttribute('data-s', 'ok');
+    await expect(health('Personal')).toHaveAttribute('data-s', 'stale');
+    await expect(health('Music')).toHaveText('Empty');
+    await expect(nudge.page.getByTestId('pulse').getByTestId('momentum')).toHaveCount(0);
 
     await nudge.sections.tick('Website');
     await expect(nudge.pulse.weekCoverage).toContainText('2 of 2 moved');
-    await expect(health.locator('.health-row', { hasText: 'Personal' })).toContainText('Active today');
+    await expect(health('Personal')).toHaveText(/active today/i);
   });
 });

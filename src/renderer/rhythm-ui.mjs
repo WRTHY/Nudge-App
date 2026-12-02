@@ -264,6 +264,7 @@ export function createRhythm(deps) {
       }
       await api.markMoment('review', week);
     });
+    deps.goToday?.();
     toast(picks.size ? `Fresh week. ${picks.size} focus project${picks.size === 1 ? '' : 's'} set.` : 'Fresh week. Done.');
   };
 
