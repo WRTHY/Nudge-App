@@ -70,4 +70,5 @@ Current testids:
 1. Give each new panel or card a `data-testid`, and each repeated row one plus `data-id`.
 2. Add a page object in `pages/` (or a getter on an existing one) and expose it from `NudgePage`.
 3. Add `specs/<feature>.spec.ts`. Seed with `withData`; mock any network.
-4. If the feature depends on time of day (like the evening launch), drive it from seeded data or a setting, not by waiting.
+4. If the feature's logic lives in its own module, add it (with its specs) to [`mutation/targets.mjs`](mutation/targets.mjs) and run `npm run test:mutation -- <target>` to check the specs would catch a bug in it. See [`mutation/README.md`](mutation/README.md).
+5. If the feature depends on time of day (like the evening launch), drive it from seeded data or a setting, not by waiting.

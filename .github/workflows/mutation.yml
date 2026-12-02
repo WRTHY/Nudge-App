@@ -1,0 +1,90 @@
+name: Mutation
+
+# Mutation testing for the Playwright e2e suite: Stryker breaks the app on purpose, one small change
+# at a time, and checks that the specs notice. See e2e/mutation/.
+#
+#  - Pull requests: only the targets whose source or specs changed, reusing main's results so only
+#    mutants in changed code run (usually a few minutes).
+#  - Weekly on Sunday and on demand: every target, one job each, in parallel.
+#
+# Runs on Linux under Xvfb: cheaper and faster than Windows, and the mutants are in app logic,
+# not platform code. The main CI job still runs the suite on Windows.
+
+on:
+  pull_request:
+    paths: ['src/**', 'e2e/**', 'package-lock.json', '.github/workflows/mutation.yml']
+  schedule:
+    - cron: '0 9 * * 0'
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: Targets to run, space separated (blank = all). See e2e/mutation/targets.mjs.
+        required: false
+      full:
+        description: Ignore earlier results and test every mutant again
+        type: boolean
+        default: false
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.plan.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            targets=$(node e2e/mutation/run.mjs --matrix --changed "origin/${{ github.base_ref }}")
+          else
+            targets=$(node e2e/mutation/run.mjs --matrix ${{ github.event.inputs.targets }})
+          fi
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          echo "Mutation targets: $targets"
+
+  mutate:
+    needs: plan
+    if: needs.plan.outputs.targets != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Earlier results: a branch's own, else main's. Stryker reruns only mutants whose code or
+      # covering tests changed since.
+      - uses: actions/cache/restore@v4
+        if: ${{ github.event.inputs.full != 'true' }}
+        with:
+          path: reports/mutation/${{ matrix.target }}/incremental.json
+          key: mutation-${{ matrix.target }}-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            mutation-${{ matrix.target }}-${{ github.ref_name }}-
+            mutation-${{ matrix.target }}-main-
+      - name: Run mutants
+        run: xvfb-run -a node e2e/mutation/run.mjs ${{ matrix.target }} ${{ github.event.inputs.full == 'true' && '--full' || '' }}
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() }}
+        with:
+          path: reports/mutation/${{ matrix.target }}/incremental.json
+          key: mutation-${{ matrix.target }}-${{ github.ref_name }}-${{ github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: mutation-report-${{ matrix.target }}
+          path: reports/mutation/${{ matrix.target }}/
+          retention-days: 14

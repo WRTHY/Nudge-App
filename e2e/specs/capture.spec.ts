@@ -28,6 +28,36 @@ test.describe('quick capture', () => {
     await expect(nudge.inbox).toBeHidden();
   });
 
+  test('the box trims what you type and closes itself after saving', async ({ app, nudge }) => {
+    await nudge.openQuickCapture();
+    const capture = await QuickCapture.find(app);
+    await capture.keepOpenOnFocusLoss();
+    await expect.poll(() => capture.isShown()).toBe(true);
+    await capture.capture('   Call the plumber   ');
+    await expect.poll(() => capture.isShown()).toBe(false);
+    await expect(nudge.inbox.getByTestId('inbox-row').locator('.title')).toHaveText(['Call the plumber']);
+  });
+
+  test('Esc, or Enter on an empty box, closes it without saving', async ({ app, nudge }) => {
+    await nudge.openQuickCapture();
+    const capture = await QuickCapture.find(app);
+    await capture.keepOpenOnFocusLoss();
+    // Typed key by key: the box must not close on ordinary keys.
+    await capture.input.pressSequentially('Half a thought');
+    await expect.poll(() => capture.isShown()).toBe(true);
+    await capture.input.press('Escape');
+    await expect.poll(() => capture.isShown()).toBe(false);
+
+    await nudge.openQuickCapture();
+    await expect.poll(() => capture.isShown()).toBe(true);
+    // Opening again starts from a clean box.
+    await expect(capture.input).toHaveValue('');
+    await capture.input.fill('   ');
+    await capture.input.press('Enter');
+    await expect.poll(() => capture.isShown()).toBe(false);
+    await expect(nudge.inbox).toBeHidden();
+  });
+
   test('Inbox items can be deleted with undo', async ({ app, nudge }) => {
     await nudge.openQuickCapture();
     await (await QuickCapture.find(app)).capture('Buy dog food');
@@ -70,6 +100,8 @@ test.describe('brain dump', () => {
   test('pasting one line just fills the box', async ({ nudge }) => {
     await nudge.addInput.fill('');
     await nudge.pasteIntoAdd('Call the venue');
+    // It lands in the box for you to finish, and nothing is saved yet.
+    await expect(nudge.addInput).toHaveValue('Call the venue');
     await expect(nudge.inbox).toBeHidden();
   });
 });

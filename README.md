@@ -1,5 +1,7 @@
 # Nudge
 
+[![CI](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/ci.yml) [![E2E tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWRTHY%2Fdesktop-task-tracker%2Fhealth%2Fbadges%2Fe2e.json)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md) [![E2E mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWRTHY%2Fdesktop-task-tracker%2Fhealth%2Fbadges%2Fmutation.json)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md) [![Test health](https://img.shields.io/badge/test%20health-dashboard-8b5cf6)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md)
+
 A small Windows desktop app that helps you *start*. It's built around how ADHD brains work: time is hard to feel, starting is the hardest step, and rewards that are weeks away barely register. Nudge keeps one next thing in view, makes the first step tiny, and makes progress feel good the same minute.
 
 It's also a plain task and project tracker. Add things as they come up, grouped into sections you name (Work, Personal, Music…). It tracks how long since you last touched each one and suggests what to pick up next, so the projects you care about don't quietly slip out of mind.
@@ -152,8 +154,13 @@ Bump `version` in `package.json` before releasing, since that number is what the
 ## Tests
 
 [![CI](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/ci.yml)
+[![Unit tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWRTHY%2Fdesktop-task-tracker%2Fhealth%2Fbadges%2Funit.json)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md)
+[![Unit coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWRTHY%2Fdesktop-task-tracker%2Fhealth%2Fbadges%2Fcoverage.json)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md)
+[![E2E tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWRTHY%2Fdesktop-task-tracker%2Fhealth%2Fbadges%2Fe2e.json)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md)
+[![Flaky](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWRTHY%2Fdesktop-task-tracker%2Fhealth%2Fbadges%2Fflaky.json)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md)
+[![E2E mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWRTHY%2Fdesktop-task-tracker%2Fhealth%2Fbadges%2Fmutation.json)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md)
 
-There are two layers: fast unit tests for the logic, and end-to-end tests that drive the real app.
+There are three layers: fast unit tests for the logic, end-to-end tests that drive the real app, and mutation testing that checks the end-to-end tests would actually catch a bug. Trends for all three (pass counts, coverage, suite time, flaky tests and mutation score) are on the **[test health dashboard](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md)**.
 
 ### Unit tests
 
@@ -192,6 +199,21 @@ No browser download is needed: Playwright launches Electron itself (`_electron.l
 - **CI.** The `e2e` job in [`ci.yml`](.github/workflows/ci.yml) runs the suite on `windows-latest` on every push and pull request, with one retry, and uploads the HTML report and (on failure) the traces as build artifacts. The Windows build only runs once both test jobs pass.
 
 Locator and `data-testid` conventions for new features are in [`e2e/README.md`](e2e/README.md).
+
+### Mutation testing (are the e2e tests really checking?)
+
+```powershell
+npm run test:mutation              # Stryker breaks the app on purpose and checks the specs notice
+npm run test:mutation -- windows   # one area: the strip, quick capture and the focus timer
+```
+
+[Stryker](https://stryker-mutator.io/) plants hundreds of small bugs in the app, one at a time, and runs only the specs that reach each one. A bug the specs miss points at a test that passes without really checking. Stryker has no Playwright + Electron runner, so [`e2e/mutation/`](e2e/mutation) has a small one: it switches mutants on in the main process and in every window, and records per-test coverage from each app the fixture launches. The first run found a paste test that could never fail and several strip and capture paths no test took. Details: [`e2e/mutation/README.md`](e2e/mutation/README.md).
+
+In CI ([`mutation.yml`](.github/workflows/mutation.yml)), pull requests run only the areas they touch, from main's last results; every area runs weekly.
+
+### Test health
+
+After each CI or Mutation run on `main`, the [Health workflow](.github/workflows/health.yml) adds the results to `history.json` on the `health` branch and redraws the [dashboard](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md): current numbers, trend charts, mutation score by area, the slowest tests and anything flaky. The badges above read from the same branch. [`scripts/health/record.mjs`](scripts/health/record.mjs) does the work and has no dependencies.
 
 ## Restyling
 
