@@ -34,3 +34,15 @@ test('focus timer fires on its own', async () => {
   assert.equal(ft.get().finished, true);
   ft.stop();
 });
+
+test('a pomodoro break carries its kind and round', () => {
+  let t = 0;
+  const timer = new FocusTimer({ now: () => t });
+  assert.equal(timer.start(1, 'Song', 25).kind, 'focus');
+  assert.equal(timer.get().round, 1);
+  const b = timer.start(1, 'Song', 5, { kind: 'break', round: 3 });
+  assert.equal(b.kind, 'break');
+  assert.equal(b.round, 3);
+  assert.equal(b.endsAt, 5 * 60000);
+  timer.stop();
+});

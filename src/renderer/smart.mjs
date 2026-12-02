@@ -152,7 +152,10 @@ export function suggestedTasks(items, sections, now = Date.now(), limit = 4) {
 /* ---------- quick logging: "ran 3 mi", "squat 315", "weight 182.4" ----------
    Only when the words name a measurement you track, so ordinary tasks never get logged. */
 
-const PAST = { ran: 'run', jogged: 'jog', walked: 'walk', swam: 'swim', rode: 'ride', biked: 'bike', cycled: 'cycle', rowed: 'row', lifted: 'lift', weighed: 'weight', weigh: 'weight', benched: 'bench', squatted: 'squat', deadlifted: 'deadlift' };
+const PAST = { ran: 'run', jogged: 'jog', walked: 'walk', swam: 'swim', rode: 'ride', biked: 'bike', cycled: 'cycle', rowed: 'row', lifted: 'lift', weighed: 'weight', weigh: 'weight', benched: 'bench', squatted: 'squat', deadlifted: 'deadlift', dl: 'deadlift', dead: 'deadlift', deads: 'deadlift' };
+
+// The three big lifts. Logging one you haven't set up yet creates it (best weight, lb) in a Lifts group.
+const LIFTS = { bench: 'Bench', deadlift: 'Deadlift', squat: 'Squat' };
 const logWord = (w) => { const x = w.toLowerCase(); return PAST[x] || x.replace(/(?<=..)s$/, ''); };
 const unitOk = (typed, unit) => {
   if (!typed) return true;
@@ -167,6 +170,7 @@ const unitOk = (typed, unit) => {
 /**
  * "ran 3 mi" -> { metric, value: 3 } when a live measurement is called Run (or "Run miles", …).
  * Matches the first word against the measurement's words; the unit, if typed, must agree.
+ * Bench, deadlift and squat work before they exist: the result then carries `create`.
  */
 export function parseLog(text, metrics) {
   const m = /^\s*([a-z][a-z'-]*(?:\s+[a-z][a-z'-]*)?)\s+(\d+(?:\.\d+)?)\s*([a-z]+\.?)?\s*$/i.exec(String(text ?? ''));
@@ -176,6 +180,11 @@ export function parseLog(text, metrics) {
   const live = (metrics || []).filter((x) => !x.archived && !x.social);
   const metric = live.find((x) => { const n = x.name.toLowerCase().split(/\s+/).map(logWord); return said.every((w) => n.includes(w)); })
     || live.find((x) => logWord(x.name.split(/\s+/)[0]) === said[0]);
-  if (!metric || !unitOk(m[3], metric.unit)) return null;
+  if (!metric) {
+    const lift = LIFTS[said[0]];
+    if (!lift || (said[1] && said[1] !== logWord('press')) || !unitOk(m[3], 'lb')) return null;
+    return { create: { name: lift, unit: 'lb', kind: 'best', grp: 'Lifts' }, metric: { name: lift, unit: 'lb' }, value };
+  }
+  if (!unitOk(m[3], metric.unit)) return null;
   return { metric, value };
 }

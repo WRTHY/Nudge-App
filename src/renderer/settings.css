@@ -37,3 +37,4 @@
 .tabs button { white-space: nowrap; }
 .rs-row .muted { color: var(--mute); font-size: 12.5px; }
 .toast .toast-actions { display: flex; gap: 14px; flex: none; overflow: visible; }
+[aria-label="Focus length in minutes"].off { opacity: .45; pointer-events: none; }

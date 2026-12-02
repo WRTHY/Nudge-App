@@ -32,7 +32,7 @@ function render() {
   strip.classList.toggle('focus', !!focus);
 
   if (focus) {
-    $('label').textContent = focus.finished ? 'Done, that counts' : 'Focusing';
+    $('label').textContent = focus.kind === 'break' ? (focus.finished ? "Break's over" : 'Break') : focus.finished ? 'Done, that counts' : 'Focusing';
     $('title').textContent = focus.title;
     $('what').title = 'Open Nudge';
     $('clock').hidden = false;

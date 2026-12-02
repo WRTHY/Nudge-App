@@ -101,3 +101,19 @@ test('parseLog: logs only against a measurement you track', () => {
   assert.equal(id('Run the numbers for Q3'), null);
   assert.equal(id('Record a MM'), null);
 });
+
+test('parseLog: the three big lifts log even before they are set up', () => {
+  const none = [{ id: 1, name: 'Run', unit: 'mi' }];
+  for (const [t, name, v] of [['bench 225', 'Bench', 225], ['benched 230 lbs', 'Bench', 230], ['bench press 225', 'Bench', 225], ['deadlift 405', 'Deadlift', 405], ['DL 405', 'Deadlift', 405], ['deads 395', 'Deadlift', 395], ['squat 315', 'Squat', 315], ['squats 300 lb', 'Squat', 300]]) {
+    const r = parseLog(t, none);
+    assert.equal(r?.create?.name, name, t);
+    assert.deepEqual(r.create, { name, unit: 'lb', kind: 'best', grp: 'Lifts' });
+    assert.equal(r.value, v);
+  }
+  assert.equal(parseLog('squat 140 kg', none), null);
+  assert.equal(parseLog('bench sweep 3', none), null);
+  // Already tracked (say from the Year Calendar import): it logs there, nothing new.
+  const have = [{ id: 7, name: 'Deadlift', unit: 'lbs', grp: '1000 lb club' }];
+  assert.equal(parseLog('dl 405', have).metric.id, 7);
+  assert.equal(parseLog('dl 405', have).create, undefined);
+});

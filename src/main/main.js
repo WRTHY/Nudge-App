@@ -47,17 +47,24 @@ function broadcast(channel, payload) {
 const timer = new FocusTimer({
   onChange: (t) => {
     broadcast('timer', t);
-    if (tray) tray.setToolTip(t && !t.finished ? `Nudge · ${t.title} · ${Math.ceil(t.remainingMs / 60000)} min left` : baseTip());
+    if (tray) tray.setToolTip(t && !t.finished ? `Nudge · ${t.kind === 'break' ? 'Break' : t.title} · ${Math.ceil(t.remainingMs / 60000)} min left` : baseTip());
   },
   onFinish: (t) => {
     if (Notification.isSupported()) {
-      const n = new Notification({ title: `${t.minutes} minutes done. That counts.`, body: `${t.title}: keep going or stop here, either way it's a win.`, icon: ICON, silent: true });
+      const brk = t.kind === 'break';
+      const n = new Notification({
+        title: brk ? "Break's over" : `${t.minutes} minutes done. That counts.`,
+        body: brk ? `Round ${t.round + 1} of ${t.title} is ready when you are.` : `${t.title}: ${readSettings().pomodoro ? 'take your break, or keep going.' : "keep going or stop here, either way it's a win."}`,
+        icon: ICON, silent: true,
+      });
       n.on('click', () => { if (win) { win.show(); win.focus(); } });
       n.show();
     }
     if (win && !win.isFocused()) win.flashFrame(true);
   },
 });
+// The e2e tests end a session or a break without waiting for it (see e2e/specs/pomodoro.spec.ts).
+if (process.env.NODE_ENV === 'test') globalThis.nudgeTimer = timer;
 
 const ICON = path.join(__dirname, '..', '..', 'build', 'icon.png');
 const TRAY_ICON = path.join(__dirname, '..', '..', 'build', 'tray.png');
@@ -82,6 +89,7 @@ const WINDOW_SETTINGS = {
   strip: (v) => typeof v === 'boolean',
   showEnergy: (v) => typeof v === 'boolean',
   showGuess: (v) => typeof v === 'boolean',
+  pomodoro: (v) => typeof v === 'boolean',
 };
 
 function readSettings() {
@@ -513,16 +521,25 @@ function registerIpc() {
     return { ...db.importData(parsed), years: parsed.years };
   });
   // Starting a timer counts as working on the project today: the win is starting.
-  handle('timer:start', (itemId, title, minutes, guessMin) => {
+  handle('timer:start', (itemId, title, minutes, guessMin, round) => {
     const touchedToday = db.touchesFor(itemId).some((t) => t.day === localDay(Date.now()));
     if (!touchedToday) db.touch(itemId);
     if (sessionId) db.endSession(sessionId);
     // No length given (the strip): 5 minutes on a low-energy day, else your usual length.
-    const fallback = db.snapshot().energy === 'low' ? 5 : readSettings().focusMinutes || 10;
+    const fallback = readSettings().pomodoro ? 25 : db.snapshot().energy === 'low' ? 5 : readSettings().focusMinutes || 10;
     const mins = Math.max(1, Math.min(120, Math.round(Number(minutes) || fallback)));
     sessionId = db.startSession(itemId, mins, guessMin);
     openPlaylist(itemId);
-    const t = timer.start(itemId, title, mins);
+    const t = timer.start(itemId, title, mins, { round: Math.max(1, Math.round(Number(round) || 1)) });
+    broadcast('refresh');
+    return t;
+  });
+  // Pomodoro: the round's session ends (it counts) and a break runs: 5 minutes, 15 after every fourth round.
+  handle('timer:break', () => {
+    const cur = timer.get();
+    if (!cur || cur.kind === 'break') return cur;
+    if (sessionId) { db.endSession(sessionId); sessionId = null; }
+    const t = timer.start(cur.itemId, cur.title, cur.round % 4 === 0 ? 15 : 5, { kind: 'break', round: cur.round });
     broadcast('refresh');
     return t;
   });

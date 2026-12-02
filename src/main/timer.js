@@ -1,4 +1,4 @@
-// A single short focus timer ("Start 10 min"). Lives in the main process so it keeps running
+// A single short focus timer ("Start 10 min"), or a pomodoro break between rounds. Lives in the main process so it keeps running
 // when the window is hidden, and so any window (main or the strip) can show it.
 
 class FocusTimer {
@@ -6,7 +6,7 @@ class FocusTimer {
     this.now = now;
     this.onChange = onChange;
     this.onFinish = onFinish;
-    this.state = null; // { itemId, title, startedAt, endsAt, minutes }
+    this.state = null; // { itemId, title, startedAt, endsAt, minutes, kind: 'focus' | 'break', round }
     this.handle = null;
   }
 
@@ -15,9 +15,9 @@ class FocusTimer {
     return { ...this.state, remainingMs: Math.max(0, this.state.endsAt - this.now()) };
   }
 
-  start(itemId, title, minutes = 10) {
+  start(itemId, title, minutes = 10, { kind = 'focus', round = 1 } = {}) {
     const t = this.now();
-    this.state = { itemId, title: String(title || ''), startedAt: t, endsAt: t + minutes * 60000, minutes };
+    this.state = { itemId, title: String(title || ''), startedAt: t, endsAt: t + minutes * 60000, minutes, kind, round };
     this.schedule();
     this.onChange(this.get());
     return this.get();
