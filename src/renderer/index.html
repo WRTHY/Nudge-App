@@ -124,6 +124,11 @@
               <button type="button" data-theme-pick="dark" aria-pressed="false">Dark</button>
             </div>
           </div>
+          <div class="rs-row" role="radiogroup" aria-label="Focus length in minutes">
+            <span class="rs-label">Focus length</span>
+            <div class="seg seg-sm"><button type="button" data-st-len="5">5 min</button><button type="button" data-st-len="10">10 min</button><button type="button" data-st-len="25">25 min</button></div>
+            <span class="muted">What Start runs. Add 10 minutes from the timer any time.</span>
+          </div>
           <h3 class="rs-h">Reminders</h3>
           <div class="rs-grid">
             <label for="stStrip">Next-up strip</label><span class="rs-inline"><input id="stStrip" type="checkbox"><span class="muted">A slim bar that stays on top of other windows with your next pick and a Start button</span></span>
@@ -170,7 +175,7 @@
 
   <div class="confetti" id="confetti" aria-hidden="true"></div>
   <button type="button" class="unlock" id="unlock" data-testid="unlock" role="status" hidden></button>
-  <div class="toast" id="toast" data-testid="toast" hidden><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
+  <div class="toast" id="toast" data-testid="toast" hidden><span id="toastMsg"></span><span class="toast-actions"><button id="toastAlt" hidden></button><button id="toastUndo">Undo</button></span></div>
   <script type="module" src="app.mjs"></script>
 </body>
 </html>

@@ -15,7 +15,7 @@ const evening = (s: Seeder) => {
 };
 
 test.describe('evening launch', () => {
-  test.use({ ...withData(evening), settings: { ...BASE, launch: true, projectTime: ALWAYS } });
+  test.use({ ...withData(evening), settings: { ...BASE, launch: true, projectTime: ALWAYS, showEnergy: true } });
 
   test('offers one personal project in place of Up next, and Start begins the session', async ({ nudge }) => {
     await expect(nudge.launch.root).toBeVisible();

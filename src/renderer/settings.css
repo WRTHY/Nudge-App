@@ -35,3 +35,5 @@
 
 .capture-tip .link { font-size: 12px; }
 .tabs button { white-space: nowrap; }
+.rs-row .muted { color: var(--mute); font-size: 12.5px; }
+.toast .toast-actions { display: flex; gap: 14px; flex: none; overflow: visible; }
