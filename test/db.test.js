@@ -77,6 +77,20 @@ test('updateItem only touches allowed fields', async () => {
   assert.equal(it.sectionId, b.id);
 });
 
+test('a project keeps the work Start opens, cleaned, and Undo after delete brings it back', async () => {
+  const db = await openDatabase(tmpFile());
+  const [a] = db.snapshot().sections;
+  const id = db.addItem({ sectionId: a.id, title: 'Finish the song' });
+  db.updateItem(id, { work: '  "C:\\Music\\song.als"  ' });
+  assert.equal(find(db, id).work, 'C:\\Music\\song.als');
+  const item = find(db, id);
+  db.deleteItem(id);
+  db.restoreItem(item, [], []);
+  assert.equal(find(db, id).work, 'C:\\Music\\song.als');
+  db.updateItem(id, { work: '   ' });
+  assert.equal(find(db, id).work, null);
+});
+
 test('logging a measurement linked to a project counts as working on it', async () => {
   let t = new Date('2026-12-01T09:00:00').getTime();
   const db = await openDatabase(tmpFile(), { now: () => t });

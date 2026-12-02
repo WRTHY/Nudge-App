@@ -171,6 +171,8 @@ const MIGRATIONS = [
      created_at INTEGER NOT NULL
    );
    ALTER TABLE metrics ADD COLUMN social TEXT;`,
+  // 10: the work a project opens when you start it: a file, a folder or a web link.
+  `ALTER TABLE items ADD COLUMN work TEXT;`,
 ];
 
 /** Starter reward menu, so the idea is visible from day one. Rename or delete them in Evenings & rewards. */
@@ -214,6 +216,8 @@ const cleanDays = (v) => {
 };
 const numOrNull = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 const strOrNull = (v) => { const t = String(v ?? '').trim(); return t ? t.slice(0, 200) : null; };
+/** A project's work: a web link or a path. Quotes from "Copy as path" are dropped. */
+const cleanWork = (v) => { const t = String(v ?? '').trim().replace(/^"(.*)"$/, '$1').trim(); return t ? t.slice(0, 500) : null; };
 
 /** Validate a goal's fields. Throws a readable error. */
 function cleanGoal(g, full) {
@@ -334,7 +338,7 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         SELECT i.id, i.section_id AS sectionId, i.title, i.kind, i.priority,
                i.created_at AS createdAt, i.done_at AS doneAt, i.snoozed_until AS snoozedUntil,
                i.repeat_days AS repeatDays, i.next_step AS nextStep, i.position,
-               i.cue, i.cue_time AS cueTime, i.focus_week AS focusWeek, i.parked, i.music,
+               i.cue, i.cue_time AS cueTime, i.focus_week AS focusWeek, i.parked, i.music, i.work,
                (SELECT MAX(at) FROM skips k WHERE k.item_id = i.id) AS lastSkipped,
                (SELECT MAX(at) FROM stuck k WHERE k.item_id = i.id) AS lastStuck,
                (SELECT COUNT(*) FROM skips k WHERE k.item_id = i.id AND k.at > ?) AS skips14,
@@ -574,11 +578,12 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       });
     },
     updateItem(id, fields) {
-      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at', repeatDays: 'repeat_days', nextStep: 'next_step', cue: 'cue', cueTime: 'cue_time', focusWeek: 'focus_week', parked: 'parked', music: 'music' };
+      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at', repeatDays: 'repeat_days', nextStep: 'next_step', cue: 'cue', cueTime: 'cue_time', focusWeek: 'focus_week', parked: 'parked', music: 'music', work: 'work' };
       if ('parked' in fields) fields = { ...fields, parked: fields.parked ? 1 : 0 };
       if ('music' in fields) fields = { ...fields, music: fields.music ? 1 : 0 };
       if ('focusWeek' in fields) fields = { ...fields, focusWeek: /^\d{4}-\d{2}-\d{2}$/.test(String(fields.focusWeek)) ? fields.focusWeek : null };
       if ('cue' in fields) fields = { ...fields, cue: strOrNull(String(fields.cue ?? '').slice(0, 80)) };
+      if ('work' in fields) fields = { ...fields, work: cleanWork(fields.work) };
       if ('cueTime' in fields) fields = { ...fields, cueTime: cleanTime(fields.cueTime) };
       if ('nextStep' in fields) {
         const t = String(fields.nextStep ?? '').trim().slice(0, 140);
@@ -620,9 +625,9 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
     restoreItem(item, touches, steps) {
       // used by Undo after a delete
       tx(() => {
-        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days, next_step, cue, cue_time, focus_week, parked, music)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null, item.nextStep ?? null, item.cue ?? null, item.cueTime ?? null, item.focusWeek ?? null, item.parked ? 1 : 0, item.music ? 1 : 0]);
+        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days, next_step, cue, cue_time, focus_week, parked, music, work)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null, item.nextStep ?? null, item.cue ?? null, item.cueTime ?? null, item.focusWeek ?? null, item.parked ? 1 : 0, item.music ? 1 : 0, cleanWork(item.work)]);
         for (const t of touches || []) run('INSERT INTO touches (item_id, day, at) VALUES (?, ?, ?)', [item.id, t.day, t.at]);
         for (const st of steps || []) {
           run('INSERT INTO steps (id, item_id, title, milestone, position, done_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',

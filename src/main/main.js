@@ -424,6 +424,17 @@ function openPlaylist(itemId, force = false) {
   return true;
 }
 
+/** Start opens the project's work: a web link in the browser, a file or folder in its app. */
+function openWork(itemId) {
+  const item = db.snapshot().items.find((i) => i.id === itemId);
+  const work = item && item.work;
+  if (!work) return false;
+  if (/^https?:\/\//i.test(work)) { shell.openExternal(work).catch(() => {}); return true; }
+  if (!fs.existsSync(work)) return false;
+  shell.openPath(work).catch(() => {});
+  return true;
+}
+
 function registerIpc() {
   // After any change, tell the other windows (the strip, the main window) to refresh.
   const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown', 'ai:checkIn', 'ai:review', 'app:openPlaylist']);
@@ -510,6 +521,10 @@ function registerIpc() {
   handle('db:logEntry', (id, value, day, note) => db.logEntry(id, value, day, note));
   handle('db:deleteEntry', (id) => db.deleteEntry(id));
   handle('db:setJournal', (week, f) => db.setJournal(week, f));
+  handle('app:pickWork', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'What should Start open?', properties: ['openFile'] });
+    return canceled || !filePaths[0] ? null : filePaths[0];
+  });
   handle('app:importCalendar', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Import Year Calendar',
@@ -532,6 +547,7 @@ function registerIpc() {
     const mins = Math.max(1, Math.min(120, Math.round(Number(minutes) || fallback)));
     sessionId = db.startSession(itemId, mins, guessMin);
     openPlaylist(itemId);
+    openWork(itemId);
     const t = timer.start(itemId, title, mins, { round: Math.max(1, Math.round(Number(round) || 1)) });
     broadcast('refresh');
     return t;

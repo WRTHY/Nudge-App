@@ -376,7 +376,7 @@ function renderNext(sections, items) {
   const cueLine = item.cue || item.cueTime ? '<p class="cue-line">When: <span class="cue-text"></span></p>' : '';
   el.className = `next ${welcome ? 'welcome' : freshness(item)}`;
   const cur = momentum.currentStep(item);
-  el.innerHTML = `<div class="next-label"><span>${welcome ? 'Welcome back' : momentum.look().label}</span>${item.music && momentumSettings(settings).playlist ? '<span class="music-on" title="Your playlist opens when you start" data-testid="music-on">♪ Playlist</span>' : ''}<span class="chip"></span></div>
+  el.innerHTML = `<div class="next-label"><span>${welcome ? 'Welcome back' : momentum.look().label}</span>${item.music && momentumSettings(settings).playlist ? '<span class="music-on" title="Your playlist opens when you start" data-testid="music-on">♪ Playlist</span>' : ''}${item.work ? `<span class="work-on" data-testid="work-on" title="Start opens ${esc(item.work)}">↗ ${esc(workName(item.work))}</span>` : ''}<span class="chip"></span></div>
     <p class="next-title"></p>
     <p class="next-why"></p>
     ${cueLine}
@@ -575,6 +575,12 @@ function renderSections(sections, items) {
   markDropped();
 }
 
+/** A short name for a project's work: the file or folder name, or the site for a link. */
+function workName(w) {
+  if (/^https?:\/\//i.test(w)) { try { return new URL(w).hostname.replace(/^www\./, ''); } catch { return w; } }
+  return String(w).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || w;
+}
+
 /* To do / In progress / Done. Labels only show once a section holds more than one kind,
    so a section of only open projects looks as it always did. */
 const GROUP = { doing: 'In progress', todo: 'To do' };
@@ -641,6 +647,7 @@ function rowHtml(i, sections) {
       <input data-f="title" value="${esc(i.title)}" aria-label="Title">
       <input data-f="nextStep" value="${esc(i.nextStep || '')}" aria-label="Next tiny step" placeholder="Next tiny step (optional)">
       <select data-f="sectionId" aria-label="Section">${sections.map((s) => `<option value="${s.id}"${s.id === i.sectionId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+      ${i.kind !== 'task' ? `<div class="work-edit"><input data-f="work" value="${esc(i.work || '')}" aria-label="Open when I start" placeholder="Start opens… a file, folder or link (optional)"><button class="small" data-a="pickWork">Choose file…</button></div>` : ''}
       ${hasSteps ? momentum.stepsEditHtml(i) : ''}
       <details class="edit-more" data-testid="edit-more"${openMore.has(i.id) ? ' open' : ''}>
         <summary>More</summary>
@@ -985,6 +992,7 @@ $('sections').addEventListener('click', (e) => {
     case 'open': openItem = openItem === item.id ? null : item.id; render(); break;
     case 'priority': act(() => api.updateItem(item.id, { priority: item.priority ? 0 : 1 })); break;
     case 'finish': finish(item); break;
+    case 'pickWork': api.pickWork().then((w) => { if (w) act(() => api.updateItem(item.id, { work: w })); }); break;
     case 'park': act(() => api.updateItem(item.id, { parked: !item.parked })); toast(item.parked ? `Unparked ${item.title}` : `Parked ${item.title}. It won't be suggested.`); break;
     case 'delete': deleteItem(item); break;
   }
@@ -1018,7 +1026,7 @@ $('sections').addEventListener('change', (e) => {
   if (!f || !row) return;
   if (f === 'music') { act(() => api.updateItem(Number(row.dataset.id), { music: e.target.checked })); return; }
   let v = e.target.value.trim();
-  if (f === 'nextStep' || f === 'cue' || f === 'cueTime') { act(() => api.updateItem(Number(row.dataset.id), { [f]: v })); return; }
+  if (f === 'nextStep' || f === 'cue' || f === 'cueTime' || f === 'work') { act(() => api.updateItem(Number(row.dataset.id), { [f]: v })); return; }
   if (!v) return;
   if (f === 'sectionId') v = Number(v);
   const id = Number(row.dataset.id);

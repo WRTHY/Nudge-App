@@ -80,6 +80,7 @@ contextBridge.exposeInMainWorld('tracker', {
   deleteEntry: call('db:deleteEntry'),
   setJournal: call('db:setJournal'),
   importCalendar: call('app:importCalendar'),
+  pickWork: call('app:pickWork'),
   settings: call('app:settings'),
   setAlwaysOnTop: call('app:setAlwaysOnTop'),
   exportJson: call('app:exportJson'),
