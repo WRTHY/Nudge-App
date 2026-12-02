@@ -15,9 +15,9 @@ Each item gets a score:
 - **Plus 4** if you marked it as a priority (add `!` to the end when you type it).
 - **Plus 50** while it's inside its **if-then cue** window (from the cue time to three hours after), so "After dinner, open the session" really does come first after dinner.
 - **Plus 15** for this week's **focus projects** (up to three, picked in the weekly review). A Sunday review's picks apply from that evening.
-- **Energy** changes the mix. On a **Low** day, items with a ready first step get +6 and small one-offs +3, and big projects with no first step count half. On a **High** day, priority projects get another +4.
+- **Energy** (only while the Energy check is on in Settings) changes the mix. On a **Low** day, items with a ready first step get +6 and small one-offs +3, and big projects with no first step count half. On a **High** day, priority projects get another +4.
 
-Anything you've already touched today, or skipped with **Not today**, is left out until tomorrow. **Not this** hides a suggestion for three hours and shows the next one. **Parked** projects are never suggested. Finished one-off tasks drop off the list.
+Anything you've already touched today, or hidden with **Not today**, is left out until tomorrow. **Not now** hides a suggestion for three hours and shows the next one; its toast offers **Not today** for the rest of the day. **Parked** projects are never suggested. Finished one-off tasks drop off the list.
 
 The weights live in [`src/renderer/scoring.mjs`](src/renderer/scoring.mjs) if you want to tune them.
 
@@ -32,11 +32,14 @@ The weights live in [`src/renderer/scoring.mjs`](src/renderer/scoring.mjs) if yo
 - **Drag and drop:** drag a row to reorder it, or onto another section to move it. Inbox items can be dragged straight into a section. Drag a section's header to reorder sections. Sections stay stalest first until you drag inside them; the ⇣ button next to a section's name puts it back. Every drop can be undone from the toast.
 - Closing the window hides it to the system tray. Right-click the tray icon for **Keep on top**, **Start with Windows**, **Open data folder** and **Quit**.
 - `Ctrl+N` jumps to the add box.
+- **Log from the add box:** right after the gym, type `ran 3 mi`, `squat 315` or `weight 182.4` and the button becomes **Log**: it logs to that measurement for today, with undo. Only words that name a measurement you track count, so ordinary tasks stay tasks. **Bench**, **deadlift** (`dl`) and **squat** work before they exist: the first log creates them (best weight, lb) in a **Lifts** group.
+- **Paste a list** into the add box and every line is saved, the same as a brain dump.
 - **Quick capture from anywhere:** press `Ctrl+Shift+Space` in any app to get a one-line box. Enter saves it to an **Inbox** at the top of the Projects tab, where one click files each item into a section. Start with `#music` (or the start of any section name) to file it straight away, and end with `!` for priority. If that shortcut is taken, the app falls back to `Ctrl+Alt+Space`, then `Ctrl+Alt+N`. The tray menu shows which one is active, and you can set your own with `captureShortcut` in `settings.json` in the data folder.
-- **Start** on the suggestion starts a short focus timer and counts as working on the project today. Pick **5**, **10** or **25** minutes (it remembers your choice; on a Low energy day it starts at 5). When time's up, a quiet notification tells you it counts, and you can keep going or stop.
-- **Next-up strip:** a slim bar that stays on top of every window (top-right of your main screen by default, drag it anywhere). It shows only the one thing to pick up next, or its first tiny step, with ▶ to start a focus session and ✓ for done. While a timer runs it shows the countdown. Click the text to open the app. × hides it; turn it back on from the tray (**Show next-up strip**).
+- **Start** on the suggestion starts a short focus timer and counts as working on the project today. The length (**5**, **10** or **25** minutes) is **Focus length** in Settings → General; on a Low energy day it starts at 5. When time's up, a quiet notification tells you it counts, and you can keep going (+10 min) or stop.
+- **Pomodoro** (Settings → General): 25 minute rounds. A finished round offers a 5 minute break (15 after every fourth); when the break ends, the next round is one click.
+- **Next-up strip:** a slim bar that stays on top of every window (top-right of your main screen by default, drag it anywhere). It shows only the one thing to pick up next, or its first tiny step, with ▶ to start a focus session and ✓ for done. While a timer runs it shows the countdown. Click the text to open the app. × hides it; turn it back on from Settings → General or the tray (**Show next-up strip**).
 - Each project can have a **next tiny step**, shown as "Start with …" on the suggestion.
-- **⋯ → Export backup** saves everything as JSON.
+- **Settings → Data → Export backup** saves everything as JSON.
 
 Your data lives in `%APPDATA%\desktop-task-tracker\tracker.sqlite`. The folder keeps its original name from when the app was called Task Tracker, so renaming never moved anyone's data.
 
@@ -44,32 +47,32 @@ Your data lives in `%APPDATA%\desktop-task-tracker\tracker.sqlite`. The folder k
 
 Starting is the hardest part, so the Up next card is built around the first two minutes.
 
-- **Energy:** a Low / OK / High switch above Up next. It changes what gets suggested (see above) and how long a session starts at. It resets each day.
+- **Energy** (off by default; Settings → General → Energy check): a Low / OK / High switch above Up next. It changes what gets suggested (see above) and how long a session starts at. It resets each day.
 - **A first step is required:** if a project has no next tiny step, Up next asks for one before showing Start ("What's the first two-minute move?"). Music projects get a ready answer: *Open the session. That's it.*
-- **Guess, then see:** before you start, tap how long you think it'll take (15m, 30m, 1h, 2h+). When you stop, the card shows "You worked X min. You guessed Y." Over time that makes time a little easier to feel.
+- **Guess, then see** (off by default; Settings → General → Time guesses): before you start, tap how long you think it'll take (15m, 30m, 1h, 2h+). When you stop, the card shows "You worked X min. You guessed Y." Over time that makes time a little easier to feel.
 - **Next step on stop:** when a session ends, the card asks what the next tiny step is, so tomorrow's start is already written.
 - **If-then cue:** in a project's edit panel, add a cue ("After dinner") and a time. At that time you get one quiet notification (never during a focus session), and the project goes to the top for three hours.
-- **Not this:** shows the next suggestion instead, with undo. Skips are counted, so a project you keep passing on can be spotted later.
+- **Not now:** shows the next suggestion instead, with undo. Skips are counted, so a project you keep passing on can be spotted later.
 - **Streak freezes:** every 7 days in a row earns a freeze, up to 2. A missed day spends one instead of breaking the streak. Frozen days show as striped segments in the streak bar.
 - **Done today:** a row of chips under Routines for everything you moved today.
 - **Warmth:** projects you haven't touched in a while get a warm glow on their row that grows with time, up to three weeks.
-- **Brain dump** (`Ctrl+D`, or **⋯ → Brain dump**): type or paste everything on your mind, one thing per line, and `Ctrl+Enter` sends it all to the Inbox. Bullets and numbering are stripped.
+- **Brain dump** (`Ctrl+D`, or paste a list into the add box): type or paste everything on your mind, one thing per line, and `Ctrl+Enter` sends it all to the Inbox. Bullets and numbering are stripped.
 
 ### AI helper (optional)
 
 **Break it down for me** on the Up next card asks Claude for one first move you could do in under two minutes, plus up to four small next steps. **Use as first step** saves it as the project's next tiny step.
 
-It's off until you add your own Anthropic API key under **⋯ → AI helper**. The key is encrypted with Windows' data protection (Electron `safeStorage`) and stored as `ai-key.bin` in the data folder, never in `settings.json` or the backup. Only the project's title, its section name and its current first step are sent; nothing else leaves your machine. The evening check-in (below) sends a little more, listed there. The code is in [`src/main/ai.js`](src/main/ai.js).
+It's off until you add your own Anthropic API key under **Settings → AI helper**. The key is encrypted with Windows' data protection (Electron `safeStorage`) and stored as `ai-key.bin` in the data folder, never in `settings.json` or the backup. Only the project's title, its section name and its current first step are sent; nothing else leaves your machine. The evening check-in (below) sends a little more, listed there. The code is in [`src/main/ai.js`](src/main/ai.js).
 
 ## Evenings, rewards and the week
 
-The daily and weekly loop around the work. Times, nudges and the reward menu are under **⋯ → Evenings & rewards**. Evenings run late, so everything here treats 1 am as still the same evening; a new day starts at 4 am.
+The daily and weekly loop around the work. Times, nudges and the reward menu are under **Settings → Evenings & rewards**. Evenings run late, so everything here treats 1 am as still the same evening; a new day starts at 4 am.
 
 - **Evening launch:** at project time (9 pm unless you change it) a card takes Up next's place: "How's the tank?" (Low, OK, Charged), one personal project with its two-minute first step, and **Start**. Sections whose name starts with "Work" are left out. If you wrote how a session on that project (or its section) felt, the card shows it back to you. **Something else** offers the next one, **Not tonight** puts Up next back.
 - **Reward menu:** a list you fill in, sized to the effort. A **small** reward for 10 minutes of focus, a **medium** one for a 25-minute session, and a **big** one the first time a day's focus passes an hour. What a session earned shows when it ends, and under Done today until you tick it off as enjoyed. It starts with a few placeholders; rename them to your own.
 - **How did it feel?** When a session ends you can leave one line about it. That line comes back at the next evening launch, as a reminder that starting is worth it.
 - **Wind-down** (11:30 pm, optional): what moved today, one line for the week's journal (it lands in **This week**), and tomorrow's first step for the last project you worked on. It never shows during a focus session.
-- **Weekly review** (Sunday evening, or Monday): a prompt on Up next, or **⋯ → Weekly review** any time. **Look back** at the last 7 days, **clear** the Inbox and park projects that have been quiet three weeks or more, then **look ahead**: pick up to three focus projects and give each a first step and a time. Monday is framed as a fresh start, whatever last week looked like.
+- **Weekly review** (Sunday evening, or Monday): a prompt on Up next, or **Weekly review** in the sidebar any time. **Look back** at the last 7 days, **clear** the Inbox and park projects that have been quiet three weeks or more, then **look ahead**: pick up to three focus projects and give each a first step and a time. Monday is framed as a fresh start, whatever last week looked like.
 - **Stuck:** after you pass on something three times in two weeks, Up next asks once what's in the way. **Too big** or **Not sure what's next** asks the AI helper for a smaller first move (or opens the first step to shrink it), **Boring** turns it into a 5-minute race, and **Not now** rests it for three days with no penalty. It won't ask about the same thing again for two weeks.
 - **Welcome back:** a project you dropped two weeks or more ago comes back as a **fresh start**, with no day count, and asks for the smallest way back in.
 - **Warming tray dot:** the tray icon gets a dot that turns amber, orange, then red as your quietest personal project goes 3, 7 and 14 days untouched. Hover the icon to see which one.
@@ -77,7 +80,7 @@ The daily and weekly loop around the work. Times, nudges and the reward menu are
 
 ## Momentum: steps, badges and patterns
 
-The things that keep a project moving once it has started. Themes, badges, the playlist and the switches for this section are under **⋯ → Badges & themes**.
+The things that keep a project moving once it has started. Themes, badges, the playlist and the switches for this section are under **Settings → Look & badges**.
 
 - **Steps and milestones:** open a project to split it into small steps, and star the big moments as milestones. The row and Up next show a progress bar, and Up next names the next milestone. The first open step becomes the project's "Start with" step, and ticking it (from the edit panel, or **Done** next to it on Up next) moves on to the next one. Ticking a step counts as working on the project that day. A milestone goes into the week's journal, so it shows up in **This week** and on the Trends timeline.
 - **Celebrations:** a short burst of colour when you tick something, finish a session or reach a milestone. No sounds. It follows Windows' reduce-motion setting.
@@ -97,7 +100,7 @@ Projects stay on the first tab. The other two cover the things you measure:
 
 ### Importing a Year Calendar spreadsheet
 
-**⋯ → Import Year Calendar (.xlsx)** reads a workbook with one sheet per year (named `2025`, `2026`…) and one row per week:
+**Settings → Data → Import Year Calendar (.xlsx)** reads a workbook with one sheet per year (named `2025`, `2026`…) and one row per week:
 
 | Column header contains | Becomes |
 | --- | --- |
@@ -143,7 +146,7 @@ Bump `version` in `package.json` before releasing, since that number is what the
 
 ## Updates
 
-- The version you're running is at the bottom of the **⋯** menu and in the tray menu and tooltip.
+- The version you're running is at the bottom of Settings → General and in the tray menu and tooltip.
 - **Installed app:** checks GitHub Releases 15 seconds after starting and every 4 hours, and downloads a new version in the background. When it's ready, a banner and a notification offer **Restart to update**. If you ignore them, the update installs the next time you quit. Your data folder is never touched.
 - **Portable app:** it can't replace itself. It checks the same way, and shows a **Download** banner that opens the Releases page.
 - **Only one copy runs at a time.** Opening the app again brings back the running window. If the copy you open is a newer version than the one hiding in the tray, the old one quits and the new one takes over, so you never end up looking at a stale build.
@@ -161,7 +164,7 @@ There are two layers: fast unit tests for the logic, and end-to-end tests that d
 npm test
 ```
 
-Covers the suggestion logic (energy, cues, Not this, streak freezes, focus projects, parking), the evening and weekly rhythm (time windows past midnight, the weekly review, stuck and welcome back, the nudge experiment, the tray dot), the AI request and response handling (with a stand-in client, no network), the measurement maths, the spreadsheet import (on a small made-up workbook) and the database layer (migrations and upgrades, touches, undo, delete and restore, linked measurements, rewards, nudges).
+Covers the suggestion logic (energy, cues, Not now, streak freezes, focus projects, parking), the evening and weekly rhythm (time windows past midnight, the weekly review, stuck and welcome back, the nudge experiment, the tray dot), the AI request and response handling (with a stand-in client, no network), the measurement maths, the spreadsheet import (on a small made-up workbook) and the database layer (migrations and upgrades, touches, undo, delete and restore, linked measurements, rewards, nudges).
 
 ### End-to-end tests (Playwright + Electron)
 
@@ -169,14 +172,14 @@ Covers the suggestion logic (energy, cues, Not this, streak freezes, focus proje
 npm install
 npm run test:e2e            # run the whole suite (each test opens its own Nudge window)
 npx playwright test up-next # run one spec file
-npx playwright test -g "Not this"   # run tests whose name matches
+npx playwright test -g "Not now"   # run tests whose name matches
 npm run test:e2e:report     # open the HTML report from the last run
 npx playwright show-trace test-results/<test>/trace-run1.zip   # step through a failure
 ```
 
 No browser download is needed: Playwright launches Electron itself (`_electron.launch`). On Linux, run it under a virtual display: `xvfb-run -a npm run test:e2e`.
 
-**What it covers:** projects and the smart adder, Up next (Start and the focus timer, Not this, Not today, the energy switch, the tiny-step prompt, the remembered session length), quick capture and the Inbox, brain dump, drag and drop (rows, sections, Inbox items, with undo), the theme switch, streaks and freezes, the pulse dashboard, This week and Trends, the next-up strip, the AI breakdown, and each roadmap phase's features (rhythm, momentum, and horizon: goals, the year view, social stats and the AI weekly review).
+**What it covers:** projects and the smart adder, Up next (Start and the focus timer, Not now and Not today, the energy switch, the tiny-step prompt, the focus length, Pomodoro rounds and breaks), Settings, quick logging from the add box, quick capture and the Inbox, brain dump, drag and drop (rows, sections, Inbox items, with undo), the theme, streaks and freezes, the pulse dashboard, This week and Trends, the next-up strip, the AI breakdown, and each roadmap phase's features (rhythm, momentum, and horizon: goals, the year view, social stats and the AI weekly review).
 
 **How it's built** (all in [`e2e/`](e2e)):
 
@@ -195,7 +198,7 @@ Locator and `data-testid` conventions for new features are in [`e2e/README.md`](
 
 ## Restyling
 
-All colours, fonts and corner radii are tokens in [`src/renderer/theme.css`](src/renderer/theme.css). It follows the Windows light or dark setting unless you flip the sun/moon switch in the header, or pick **Light**, **Dark** or **Auto** under **Theme** in the **⋯** menu (or the tray menu). The palette is the "Cream & Violet" theme from the [portfolio](https://github.com/WRTHY/portfolio-usher): cream and violet in light mode, slate and soft violet in dark. Text uses General Sans when it's installed (it isn't bundled), otherwise Segoe UI.
+All colours, fonts and corner radii are tokens in [`src/renderer/theme.css`](src/renderer/theme.css). It follows the Windows light or dark setting unless you pick **Light** or **Dark** under **Theme** in Settings → General (or the tray menu). The palette is the "Cream & Violet" theme from the [portfolio](https://github.com/WRTHY/portfolio-usher): cream and violet in light mode, slate and soft violet in dark. Text uses General Sans when it's installed (it isn't bundled), otherwise Segoe UI.
 
 The layout layer is [`src/renderer/zones.css`](src/renderer/zones.css). It puts a soft gradient wash behind everything and a big greeting headline at the top. **Up next** is a violet gradient hero card with a dot texture and a cream pill button, and while a focus session runs it shows a ring timer. Under it is a small dashboard ([`pulse.mjs`](src/renderer/pulse.mjs)): your **streak** as a 7-day segmented bar, a **This week** ring for the share of projects you moved, **Sections** health dots, and a **Momentum** area chart of moves over the last 14 days. Routines, the adder and each section are frosted cards. The layout fills the whole window at every size, from a narrow side panel to an ultrawide monitor ([`layout.css`](src/renderer/layout.css)). From 640px the dashboard tiles pair up and sections flow into columns. From 900px the tabs turn into a left sidebar, Up next and the dashboard sit in a left column, and sections fill the rest of the width in as many columns as fit (five on a 2560px screen). This week and Trends lay their cards out in columns too. The e2e suite checks this at five window widths.
 
@@ -217,12 +220,13 @@ src/renderer/rhythm.mjs Pure logic for evenings, rewards, the weekly review, stu
 src/renderer/rhythm-ui.mjs  The evening cards, weekly review and Evenings & rewards panels
 src/renderer/rhythm.css Styles for the Phase 2 "rhythm" features
 src/renderer/momentum.mjs  Pure logic for steps, badges and themes, learning, insights and daily variety
-src/renderer/momentum-ui.mjs  Steps editor, celebrations, Badges & themes panel, evening check-in, insights card
+src/renderer/momentum-ui.mjs  Steps editor, celebrations, Look & badges settings, evening check-in, insights card
 src/renderer/momentum.css  Styles for the Phase 3 "momentum" features and the colour themes
 src/renderer/horizon.mjs   Pure logic for goals and pace, the year grid, social stats and the AI review's context
 src/renderer/horizon-ui.mjs  The Year tab (goals, year grid, day editor), Social on This week, the AI review chat
 src/renderer/horizon.css   Styles for the Phase 4 "horizon" features
-src/renderer/layout.css Responsive page layout, loaded last
+src/renderer/layout.css Responsive page layout
+src/renderer/settings.css  The Settings page, the nav's Weekly review and + New section, loaded last
 src/main/traydot.js     Paints the warmth dot on the tray icon
 src/renderer/stats.mjs  Pure maths for measurements and trends
 test/                   node:test unit suites

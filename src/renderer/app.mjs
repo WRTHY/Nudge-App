@@ -26,7 +26,7 @@ const GUESSES = [[15, '15m'], [30, '30m'], [60, '1h'], [120, '2h+']];
 const ENERGY = [['low', 'Low'], ['ok', 'OK'], ['high', 'Charged']];
 const opts = () => suggestOptions(state, settings);
 /** Low energy defaults to the shortest session; otherwise the last length you used. */
-const sessionLength = () => (settings.pomodoro ? 25 : state.energy === 'low' ? 5 : focusMinutes);
+const sessionLength = () => (settings.pomodoro ? 25 : settings.showEnergy && state.energy === 'low' ? 5 : focusMinutes);
 const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
 const cleanErr = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 let openItem = null;

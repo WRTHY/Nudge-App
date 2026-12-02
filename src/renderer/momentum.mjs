@@ -322,7 +322,8 @@ export function wantsCheckIn({ settings, hasKey, evening }) {
 
 /** Options for scoring.suggest from a snapshot and settings: today's energy, plus learning if it's on. */
 export function suggestOptions(snap, settings = {}, now = Date.now()) {
-  const energy = snap.energy ?? null;
+  // Energy only counts while the Energy check is switched on: a hidden "Low" must not keep steering.
+  const energy = settings.showEnergy ? snap.energy ?? null : null;
   if (!momentumSettings(settings).learning || !snap.momentum) return { energy };
   const names = Object.fromEntries((snap.sections || []).map((s) => [s.id, s.name]));
   return { energy, learned: learner(learn(snap.momentum, now), names, now, energy) };
