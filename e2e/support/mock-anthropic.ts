@@ -52,6 +52,20 @@ export class MockAnthropic {
     });
   }
 
+  /** Reply to the next turn of the AI weekly review: a message and up to three picks (project ids). */
+  replyWithReview(message: string, picks: Array<{ id: number; step: string }> = [], opts: { delayMs?: number } = {}) {
+    this.queue.push({
+      status: 200,
+      delayMs: opts.delayMs,
+      body: {
+        id: 'msg_mock', type: 'message', role: 'assistant', model: 'mock',
+        content: [{ type: 'text', text: JSON.stringify({ message, picks }) }],
+        stop_reason: 'end_turn', stop_sequence: null,
+        usage: { input_tokens: 10, output_tokens: 10 },
+      },
+    });
+  }
+
   /** Reply to the next call with an API error (e.g. 401 bad key, 429 rate limit). */
   replyWithError(status: number, message = 'mock error') {
     this.queue.push({ status, body: { type: 'error', error: { type: 'api_error', message } } });

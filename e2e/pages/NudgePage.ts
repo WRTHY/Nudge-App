@@ -5,10 +5,11 @@ import { AiHelper, BrainDump, Pulse, Toast } from './Panels';
 import { EveningLaunch, WindDown, WeeklyReview, RhythmSettings } from './Rhythm';
 import { ThisWeek, Trends } from './LifeViews';
 import { MomentumSettings, StepsEditor } from './Momentum';
+import { YearView, Social, AiReview } from './Horizon';
 import { dragAndDrop } from '../support/drag';
 
 type MenuItem = 'Quick capture…' | 'Brain dump…' | 'New section' | 'Export backup…' | 'AI helper…' | 'Weekly review…' | 'Evenings & rewards…' | 'Badges & themes…';
-type Tab = 'Projects' | 'This week' | 'Trends';
+type Tab = 'Projects' | 'This week' | 'Trends' | 'Year';
 type Kind = 'Ongoing' | 'One-off' | 'Repeats';
 
 /**
@@ -29,6 +30,9 @@ export class NudgePage {
   readonly review: WeeklyReview;
   readonly rhythmSettings: RhythmSettings;
   readonly momentum: MomentumSettings;
+  readonly year: YearView;
+  readonly social: Social;
+  readonly aiReview: AiReview;
   readonly unlock: Locator;
   readonly insights: Locator;
 
@@ -54,6 +58,9 @@ export class NudgePage {
     this.review = new WeeklyReview(page);
     this.rhythmSettings = new RhythmSettings(page);
     this.momentum = new MomentumSettings(page);
+    this.year = new YearView(page);
+    this.social = new Social(page);
+    this.aiReview = new AiReview(page);
     this.unlock = page.getByTestId('unlock');
     this.insights = page.getByTestId('insights');
     this.energy = page.getByTestId('energy');

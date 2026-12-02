@@ -26,6 +26,14 @@
   #view-week > .week-nav, #view-trends > .trend-head { grid-column: 1 / -1; }
 }
 
+/* The Year tab: goals and the open day on the left, the full-year grid on the right. */
+@media (min-width: 900px) {
+  #view-year { display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); column-gap: 18px; align-items: start; }
+  #view-year > .trend-head { grid-column: 1 / -1; }
+  #view-year > .goals, #view-year > .year-day { grid-column: 1; }
+  #view-year > .year-grid { grid-column: 2; grid-row: 2 / span 3; }
+}
+
 /* ---------- 900px and up: sidebar + left column + sections ---------- */
 @media (min-width: 900px) {
   body { max-width: none; margin: 0; }
@@ -37,7 +45,7 @@
   #view-today > .pulse > .tile-ring .ring { width: 62px; }
   #view-today > .pulse > .tile-ring .ring b { font-size: 17px; }
   #view-today > #sections > .section:nth-child(-n + 6) { margin-top: 18px; }
-  #view-week, #view-trends { max-width: none; }
+  #view-week, #view-trends, #view-year { max-width: none; }
 }
 
 /* ---------- 1600px and up ---------- */

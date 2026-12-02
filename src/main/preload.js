@@ -56,6 +56,14 @@ contextBridge.exposeInMainWorld('tracker', {
   },
   unlock: call('db:unlock'),
   setIntent: call('db:setIntent'),
+  goals: {
+    add: call('db:addGoal'),
+    update: call('db:updateGoal'),
+    achieve: call('db:achieveGoal'),
+    remove: call('db:deleteGoal'),
+  },
+  addSocial: call('db:addSocial'),
+  importSocial: call('db:importSocial'),
   openPlaylist: call('app:openPlaylist'),
   ai: {
     status: call('ai:status'),
@@ -63,6 +71,7 @@ contextBridge.exposeInMainWorld('tracker', {
     clearKey: call('ai:clearKey'),
     breakDown: call('ai:breakDown'),
     checkIn: call('ai:checkIn'),
+    review: call('ai:review'),
   },
   addMetric: call('db:addMetric'),
   updateMetric: call('db:updateMetric'),

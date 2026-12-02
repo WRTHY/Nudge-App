@@ -40,7 +40,8 @@ test.describe('Not this', () => {
 - **Other windows:** `QuickCapture.find(app)` and `Strip.find(app)`.
 - **Window size:** `await nudge.page.setViewportSize({ width, height })`. [`specs/layout.spec.ts`](specs/layout.spec.ts) checks the page at 380, 720, 1280, 1920 and 2560px wide: no sideways scroll, the content reaches the right edge, and sections use enough columns.
 - **Steps and history:** `s.steps(id, ['x Done one', '*A milestone', 'Next'])` adds steps (`x ` = done, `*` = milestone). `s.touchAtHour(id, [2, 3, 4], 23)` logs work at a given hour, for learning and insights.
-- **AI:** queue replies with `anthropic.replyWithSteps(...)`, `anthropic.replyWithCheckIn(message, step)` or `anthropic.replyWithError(401)`; assert on `anthropic.requests`. An unexpected call gets an error reply, so it can't pass silently. Call `useKeyStorage(app)` before saving a key, so it also works on machines without an OS keyring.
+- **Measurements, goals and socials:** `s.metric('Run', { unit: 'mi' })`, `s.log(id, 5, 3)` (5 three days ago), `s.goal('Run 100 miles', { metricId: id, target: 100 })` (runs from 50 days ago to 50 days ahead, so half the target is on pace), and `s.social('youtube', 'YouTube subscribers', [[40, 900], [1, 1000]])`.
+- **AI:** queue replies with `anthropic.replyWithSteps(...)`, `anthropic.replyWithCheckIn(message, step)`, `anthropic.replyWithReview(message, [{ id, step }])` or `anthropic.replyWithError(401)`; assert on `anthropic.requests`. An unexpected call gets an error reply, so it can't pass silently. Call `useKeyStorage(app)` before saving a key, so it also works on machines without an OS keyring.
 - **Assertions:** use web-first `expect(locator)` assertions (they wait). Use `expect.poll` for values read with `evaluate` or `allInnerTexts`. No fixed sleeps.
 
 ## Locators and `data-testid` conventions
@@ -60,8 +61,8 @@ Current testids:
 | Dashboard | `pulse`, `streak`, `streak-freezes`, `streak-days`, `week-coverage`, `section-health`, `momentum` |
 | Lists | `routines`, `routine`, `done-today`, `done-chip`, `inbox`, `inbox-row`, `add-form`, `sections`, `section`, `item-row`, `item-progress`, `steps`, `step-row` |
 | Evenings | `evening-launch`, `wind-down`, `review-prompt`, `session-reward`, `earned-reward` (with `data-id`) |
-| Overlays | `brain-dump`, `ai-helper`, `weekly-review` (`review-look-back`, `review-clear`, `park-row`, `review-look-ahead`, `focus-pick`, `focus-row`), `rhythm-settings` (`reward-row`), `momentum-settings` (`theme-pick`, `badge`), `unlock`, `celebration`, `toast` |
-| Tabs | `view-week`, `metric`, `metric-form`, `journal`, `view-trends`, `trend-card`, `insights`, `insight` |
+| Overlays | `brain-dump`, `ai-helper`, `weekly-review` (`review-look-back`, `review-clear`, `park-row`, `review-look-ahead`, `focus-pick`, `focus-row`, `ai-review`), `rhythm-settings` (`reward-row`), `momentum-settings` (`theme-pick`, `badge`), `unlock`, `celebration`, `toast` |
+| Tabs | `view-week`, `metric`, `metric-form`, `journal`, `social`, `social-row`, `view-trends`, `trend-card`, `insights`, `insight`, `view-year`, `goals`, `goal` (`goal-state`, `goal-text`), `goal-form`, `year-day`, `year-grid` |
 | Other windows | `quick-capture`, `next-up-strip` |
 
 ## Adding coverage for a new feature

@@ -154,6 +154,23 @@ const MIGRATIONS = [
    );
    ALTER TABLE sessions ADD COLUMN intent TEXT;
    ALTER TABLE items ADD COLUMN music INTEGER NOT NULL DEFAULT 0;`,
+  // 9: Phase 4 "Horizon". Dated life goals tied to a measurement, a group of them, or a project; and
+  // social stats, which are measurements marked with the platform they come from.
+  `CREATE TABLE goals (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     title TEXT NOT NULL,
+     kind TEXT NOT NULL CHECK (kind IN ('metric','group','project')),
+     metric_id INTEGER REFERENCES metrics(id) ON DELETE CASCADE,
+     grp TEXT,
+     item_id INTEGER REFERENCES items(id) ON DELETE CASCADE,
+     target REAL,
+     dir TEXT NOT NULL DEFAULT 'up' CHECK (dir IN ('up','down')),
+     starts TEXT NOT NULL,
+     due TEXT NOT NULL,
+     done_at INTEGER,
+     created_at INTEGER NOT NULL
+   );
+   ALTER TABLE metrics ADD COLUMN social TEXT;`,
 ];
 
 /** Starter reward menu, so the idea is visible from day one. Rename or delete them in Evenings & rewards. */
@@ -173,6 +190,9 @@ const cleanTime = (v) => {
 };
 
 const DEFAULT_SECTIONS = ['Work', 'Personal', 'Music'];
+const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? ''));
+/** Social platforms a measurement can come from. "other" covers anything else. */
+const SOCIAL = ['instagram', 'tiktok', 'youtube', 'x', 'spotify', 'soundcloud', 'other'];
 
 /** Monday of the week containing YYYY-MM-DD, as YYYY-MM-DD. */
 function weekOf(day) {
@@ -194,6 +214,25 @@ const cleanDays = (v) => {
 };
 const numOrNull = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 const strOrNull = (v) => { const t = String(v ?? '').trim(); return t ? t.slice(0, 200) : null; };
+
+/** Validate a goal's fields. Throws a readable error. */
+function cleanGoal(g, full) {
+  const title = String(g.title || '').trim().slice(0, 80);
+  if (!title) throw new Error('Name the goal');
+  const kind = ['metric', 'group', 'project'].includes(g.kind) ? g.kind : null;
+  if (!kind) throw new Error('Pick what the goal tracks');
+  if (!isDay(g.due)) throw new Error('Pick a date for the goal');
+  const starts = isDay(g.starts) ? g.starts : localDay(Date.now());
+  if (g.due < starts) throw new Error('The date has to be after the start');
+  const target = g.target === '' || g.target == null ? null : Number(g.target);
+  if (kind !== 'project' && !Number.isFinite(target)) throw new Error('Give the goal a number to reach');
+  const out = { title, kind, starts, due: g.due, target: kind === 'project' ? null : target, dir: g.dir === 'down' ? 'down' : 'up', metricId: null, grp: null, itemId: null };
+  if (kind === 'metric') { out.metricId = Number(g.metricId) || null; if (!out.metricId) throw new Error('Pick a measurement'); }
+  if (kind === 'group') { out.grp = String(g.grp || '').trim().slice(0, 40) || null; if (!out.grp) throw new Error('Pick a group'); }
+  if (kind === 'project') { out.itemId = Number(g.itemId) || null; if (!out.itemId) throw new Error('Pick a project'); }
+  void full;
+  return out;
+}
 
 async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
   const SQL = await initSqlJs(wasmPath ? { locateFile: () => wasmPath } : undefined);
@@ -721,12 +760,84 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
 
     lifeSnapshot() {
       const metrics = all(`SELECT id, name, unit, kind, goal, goal_dir AS goalDir, grp, grp_goal AS grpGoal,
-                                  item_id AS itemId, position, archived
+                                  item_id AS itemId, position, archived, social
                            FROM metrics ORDER BY position, id`);
       const entries = all('SELECT id, metric_id AS metricId, day, value, note, source FROM entries ORDER BY day, id');
       const journal = all('SELECT week, events, milestone FROM journal ORDER BY week');
       const touchDays = all('SELECT i.section_id AS sectionId, t.day FROM touches t JOIN items i ON i.id = t.item_id');
-      return { metrics, entries, journal, touchDays };
+      const goals = all(`SELECT id, title, kind, metric_id AS metricId, grp, item_id AS itemId, target, dir, starts, due,
+                                done_at AS doneAt, created_at AS createdAt FROM goals ORDER BY due, id`);
+      // What moved on each day, by project, for the year view.
+      const touched = all(`SELECT t.day, i.id AS itemId, i.title, i.section_id AS sectionId FROM touches t JOIN items i ON i.id = t.item_id
+                           GROUP BY t.day, i.id ORDER BY t.day`);
+      return { metrics, entries, journal, touchDays, goals, touched };
+    },
+
+    /* ---------- Phase 4: horizon ---------- */
+
+    /**
+     * A dated goal. kind 'metric' (a measurement reaching a target), 'group' (a group's bests adding
+     * up to a target, like the 1000 lb club) or 'project' (a project finished, or all its steps done).
+     */
+    addGoal(g) {
+      const f = cleanGoal(g, true);
+      return tx(() => {
+        run(`INSERT INTO goals (title, kind, metric_id, grp, item_id, target, dir, starts, due, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [f.title, f.kind, f.metricId, f.grp, f.itemId, f.target, f.dir, f.starts, f.due, now()]);
+        return lastId();
+      });
+    },
+    updateGoal(id, fields) {
+      const cur = one('SELECT title, kind, metric_id AS metricId, grp, item_id AS itemId, target, dir, starts, due FROM goals WHERE id = ?', [id]);
+      if (!cur) throw new Error('No such goal');
+      const f = cleanGoal({ ...cur, ...fields }, true);
+      tx(() => run('UPDATE goals SET title = ?, kind = ?, metric_id = ?, grp = ?, item_id = ?, target = ?, dir = ?, starts = ?, due = ? WHERE id = ?',
+        [f.title, f.kind, f.metricId, f.grp, f.itemId, f.target, f.dir, f.starts, f.due, id]));
+    },
+    /** Mark a goal achieved (or not). */
+    achieveGoal(id, done = true) {
+      tx(() => run('UPDATE goals SET done_at = ? WHERE id = ?', [done ? now() : null, id]));
+    },
+    deleteGoal(id) {
+      tx(() => run('DELETE FROM goals WHERE id = ?', [id]));
+    },
+
+    /** A social account to follow: a "latest value" measurement in the Social group, marked with its platform. */
+    addSocial(platform, name) {
+      const p = SOCIAL.includes(platform) ? platform : 'other';
+      const label = String(name || '').trim().slice(0, 40);
+      if (!label) throw new Error('Name the account, e.g. Instagram followers');
+      if (one('SELECT id FROM metrics WHERE name = ?', [label])) throw new Error(`There is already a measurement called ${label}`);
+      return tx(() => {
+        const pos = one('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM metrics').p;
+        run(`INSERT INTO metrics (name, unit, kind, goal_dir, grp, position, created_at, social) VALUES (?, '', 'latest', 'up', 'Social', ?, ?, ?)`, [label, pos, now(), p]);
+        return lastId();
+      });
+    },
+    /**
+     * Bring in a history of numbers for a social measurement (from a CSV export): [{ day, value }].
+     * One value per day; re-importing replaces what the last import brought in, never what you typed.
+     */
+    importSocial(metricId, rows) {
+      const m = one('SELECT social FROM metrics WHERE id = ?', [metricId]);
+      if (!m || !m.social) throw new Error('That is not a social measurement');
+      const src = `social:${m.social}`;
+      const clean = new Map();
+      for (const r of Array.isArray(rows) ? rows.slice(0, 5000) : []) {
+        const v = Number(r && r.value);
+        if (isDay(r && r.day) && Number.isFinite(v)) clean.set(r.day, v);
+      }
+      return tx(() => {
+        run('DELETE FROM entries WHERE metric_id = ? AND source = ?', [metricId, src]);
+        const typed = new Set(all('SELECT day FROM entries WHERE metric_id = ?', [metricId]).map((e) => e.day));
+        let n = 0;
+        for (const [day, value] of [...clean].sort()) {
+          if (typed.has(day)) continue;
+          run('INSERT INTO entries (metric_id, day, value, source, at) VALUES (?, ?, ?, ?, ?)', [metricId, day, value, src, now()]);
+          n++;
+        }
+        return n;
+      });
     },
 
     addMetric(m) {
@@ -855,6 +966,7 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         stuck: all('SELECT * FROM stuck'),
         steps: all('SELECT * FROM steps'),
         unlocks: all('SELECT * FROM unlocks'),
+        goals: all('SELECT * FROM goals'),
       };
     },
 

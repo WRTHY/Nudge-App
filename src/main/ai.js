@@ -5,7 +5,9 @@
 //
 // Privacy: only the project's title, its section name and its current first step (if any) are sent.
 // A check-in also sends today's energy, the session length, what you said you'd do, and the line
-// you wrote about how the last session felt.
+// you wrote about how the last session felt. The AI weekly review sends the week's counts, the
+// names of quiet sections, your goals and how they're going, the week's journal line, and the list of
+// projects you could pick (title, section, days since touched, first step).
 // The key is encrypted with Windows' own data protection (Electron safeStorage) and never written
 // to settings.json.
 
@@ -111,6 +113,66 @@ function parseCheckIn(res) {
   return { message, step: clean(data.step, 140) };
 }
 
+const REVIEW_SCHEMA = {
+  type: 'object',
+  properties: {
+    message: { type: 'string', description: 'What you say to them: two to four short sentences.' },
+    picks: {
+      type: 'array',
+      description: 'Up to three focus projects for next week, by id from the list, each with a first step under two minutes. Empty if you are still talking it through.',
+      items: {
+        type: 'object',
+        properties: { id: { type: 'integer' }, step: { type: 'string' } },
+        required: ['id', 'step'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['message', 'picks'],
+  additionalProperties: false,
+};
+
+const REVIEW_SYSTEM = [
+  'You run a five-minute weekly review with someone with ADHD, in a desktop app that tracks their projects.',
+  'Read their week, say one honest, kind thing about it (no grading, no guilt about quiet areas), then suggest up to three focus projects for next week from their list,',
+  'favouring goals that are behind and personal projects that went quiet, and keeping it realistic. Fewer is fine.',
+  'Each pick gets a first step they could start in two minutes. Use only ids from the list.',
+  'If they reply, adjust to what they say. Keep every message under 400 characters, plain words, no emoji, no lists in the message.',
+].join(' ');
+
+/** The request for one turn of the weekly review chat. history: [{ role: 'user' | 'assistant', content }]. */
+function buildReview({ context, history = [] }) {
+  const turns = (Array.isArray(history) ? history : []).slice(-10)
+    .filter((t) => (t.role === 'user' || t.role === 'assistant') && String(t.content || '').trim())
+    .map((t) => ({ role: t.role, content: String(t.content).slice(0, 1000) }));
+  return {
+    model: MODEL,
+    max_tokens: 2000,
+    system: REVIEW_SYSTEM,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: REVIEW_SCHEMA } },
+    messages: [{ role: 'user', content: String(context || '').slice(0, 6000) }, ...turns],
+  };
+}
+
+/** { message, picks }, keeping only picks whose id was offered. */
+function parseReview(res, allowedIds = []) {
+  if (!res) throw new Error('No answer from the AI.');
+  if (res.stop_reason === 'refusal') throw new Error('The AI declined this one.');
+  if (res.stop_reason === 'max_tokens') throw new Error('The AI ran out of room. Try again.');
+  const text = (res.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error('The AI sent something unexpected. Try again.'); }
+  const message = String(data.message || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+  if (!message) throw new Error('The AI sent an empty reply. Try again.');
+  const ok = new Set(allowedIds.map(Number));
+  const seen = new Set();
+  const picks = (Array.isArray(data.picks) ? data.picks : [])
+    .map((p) => ({ id: Number(p && p.id), step: String((p && p.step) || '').replace(/\s+/g, ' ').trim().slice(0, 140) }))
+    .filter((p) => ok.has(p.id) && !seen.has(p.id) && seen.add(p.id))
+    .slice(0, 3);
+  return { message, picks };
+}
+
 /** Key storage on disk, encrypted. `safeStorage` is Electron's; tests pass a stand-in. */
 function createKeyStore(dir, safeStorage) {
   const file = path.join(dir, 'ai-key.bin');
@@ -142,6 +204,11 @@ async function checkIn(ctx, deps) {
   return parseCheckIn(await send(buildCheckIn(ctx), deps));
 }
 
+/** One turn of the AI weekly review. */
+async function review({ context, history, ids }, deps) {
+  return parseReview(await send(buildReview({ context, history }), deps), ids);
+}
+
 async function send(body, { keys, makeClient }) {
   const key = keys.get();
   if (!key) throw new Error('Add your Anthropic API key first (⋯ → AI helper).');
@@ -160,4 +227,4 @@ async function send(body, { keys, makeClient }) {
   return res;
 }
 
-module.exports = { MODEL, buildRequest, parseResponse, buildCheckIn, parseCheckIn, createKeyStore, breakDown, checkIn };
+module.exports = { MODEL, buildRequest, parseResponse, buildCheckIn, parseCheckIn, buildReview, parseReview, createKeyStore, breakDown, checkIn, review };
