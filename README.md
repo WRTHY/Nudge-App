@@ -39,6 +39,7 @@ The weights live in [`src/renderer/scoring.mjs`](src/renderer/scoring.mjs) if yo
 - **Log from the add box:** right after the gym, type `ran 3 mi`, `squat 315` or `weight 182.4` and the button becomes **Log**: it logs to that measurement for today, with undo. Only words that name a measurement you track count, so ordinary tasks stay tasks. **Bench**, **deadlift** (`dl`) and **squat** work before they exist: the first log creates them (best weight, lb) in a **Lifts** group.
 - **Paste a list** into the add box and every line is saved, the same as a brain dump.
 - **Quick capture from anywhere:** press `Ctrl+Shift+Space` in any app to get a one-line box. Enter saves it to an **Inbox** at the top of Today, where one click files each item into a section. Start with `#music` (or the start of any section name) to file it straight away, and end with `!` for priority. If that shortcut is taken, the app falls back to `Ctrl+Alt+Space`, then `Ctrl+Alt+N`. The tray menu shows which one is active, and you can set your own with `captureShortcut` in `settings.json` in the data folder.
+- **Templates:** type a template's word in the add box to make something you make often. `review QA-1423` makes the one-off "Review QA-1423" in Work, and a bare ticket number like `QA-1423` does the same. `mix` makes "Mix Monday · Dec 7" in Music with its steps (Record, Mix down, Master, Release), Record first. The box shows what it will make before you press Add. Give a template repeat days and it makes its project by itself on those days, once. Make one with **Save as template** (under More on any project, steps included) or in **Settings → General → Templates**, where `{}` in a title is what you type after the word and `{date}` is the day.
 - **Start opens the work:** give a project a file, folder or web link in its edit panel (**Open when I start**: paste a path, a link, or **Choose…**) and Start opens it for you, like your DAW session or the doc you're writing. Up next shows what it will open. A file that has moved is skipped quietly.
 - **Start** on the suggestion starts a short focus timer and counts as working on the project today. The length (**5**, **10** or **25** minutes) is **Focus length** in Settings → General; on a Low energy day it starts at 5. When time's up, a quiet notification tells you it counts, and you can keep going (+10 min) or stop.
 - **Pomodoro** (Settings → General): 25 minute rounds. A finished round offers a 5 minute break (15 after every fourth); when the break ends, the next round is one click.
@@ -237,6 +238,8 @@ src/main/preload.js     The bridge exposed to the window as window.tracker
 src/main/db.js          SQLite (sql.js) database, schema and migrations
 src/renderer/           The UI: index.html, theme.css, styles.css, app.mjs
 src/main/importer.js    Year Calendar .xlsx import (exceljs)
+src/renderer/templates.mjs  Templates in the add box: matching "review QA-1423", filling titles
+src/renderer/templates-ui.mjs  Settings → Templates, Save as template
 src/renderer/life.mjs   Review (the week's logging) and Progress (trends) views
 src/renderer/scoring.mjs  Pure "what's next" logic
 src/renderer/pulse.mjs  Streaks, freezes, done today and the dashboard tiles

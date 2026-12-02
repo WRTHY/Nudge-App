@@ -61,3 +61,20 @@
 .ob-body > .btn-sm { justify-self: start; }
 .setup-panel .panel-actions { display: flex; align-items: center; gap: 8px; }
 .ob-gap { flex: 1; }
+
+/* ---------- templates ---------- */
+.tp-body { display: grid; gap: 10px; }
+.tp { display: grid; gap: 6px; padding: 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.tp-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.tp-row input, .tp-row select, .tp textarea { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 8px; color: var(--ink); font: 13.5px var(--font); }
+.tp-row input:not(.tp-word) { flex: 1 1 220px; min-width: 0; }
+.tp-word { width: 110px; font-weight: 600; }
+.tp textarea { resize: vertical; font: 13px/1.4 var(--font); }
+.tp-opts .days { margin-top: 0; }
+.tp-opts .days button { width: 38px; }
+.tp-tickets { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--mute); }
+.overlay .panel .tp-tickets input { width: auto; }
+.tp .danger { margin-left: auto; color: var(--stale); }
+.overlay .panel .tp-row input { width: auto; padding: 6px 8px; font-size: 13.5px; }
+.overlay .panel .tp-row .tp-word { width: 110px; flex: none; }
+.overlay .panel .tp textarea { padding: 6px 8px; font-size: 13px; }

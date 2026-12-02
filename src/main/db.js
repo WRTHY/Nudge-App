@@ -173,6 +173,20 @@ const MIGRATIONS = [
    ALTER TABLE metrics ADD COLUMN social TEXT;`,
   // 10: the work a project opens when you start it: a file, a folder or a web link.
   `ALTER TABLE items ADD COLUMN work TEXT;`,
+  // 11: templates. Type a trigger word in the add box ("review QA-1423", "mix") to make a task or a
+  // project with its steps; a template with repeat days makes its project on those days by itself.
+  `CREATE TABLE templates (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     trigger TEXT NOT NULL UNIQUE,
+     title TEXT NOT NULL,
+     section_id INTEGER REFERENCES sections(id) ON DELETE SET NULL,
+     kind TEXT NOT NULL DEFAULT 'task' CHECK (kind IN ('task','project')),
+     steps TEXT,
+     repeat_days TEXT,
+     tickets INTEGER NOT NULL DEFAULT 0,
+     last_made TEXT,
+     created_at INTEGER NOT NULL
+   );`,
 ];
 
 /** Starter reward menu, so the idea is visible from day one. Rename or delete them in Evenings & rewards. */
@@ -218,6 +232,26 @@ const numOrNull = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ?
 const strOrNull = (v) => { const t = String(v ?? '').trim(); return t ? t.slice(0, 200) : null; };
 /** A project's work: a web link or a path. Quotes from "Copy as path" are dropped. */
 const cleanWork = (v) => { const t = String(v ?? '').trim().replace(/^"(.*)"$/, '$1').trim(); return t ? t.slice(0, 500) : null; };
+
+/** A template's trigger: one lowercase word, letters, digits and dashes. */
+const cleanTrigger = (v) => {
+  const t = String(v ?? '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24);
+  if (!t) throw new Error('Give the template a short word to type, like "review"');
+  return t;
+};
+/** Steps, one per line: trimmed, blanks dropped. */
+const cleanSteps = (v) => {
+  const list = (Array.isArray(v) ? v : String(v ?? '').split(/\r?\n/)).map((x) => String(x).trim().slice(0, 140)).filter(Boolean).slice(0, 20);
+  return list.length ? list.join('\n') : null;
+};
+/** Fill a template title: {} is what you typed after the trigger, {date} is the day it's for ("Dec 7"). */
+function fillTemplate(title, arg, ts) {
+  const date = new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  let out = String(title).replace(/\{date\}/g, date);
+  const a = String(arg ?? '').trim();
+  out = out.includes('{}') ? out.replace(/\{\}/g, a) : a ? `${out} ${a}` : out;
+  return out.replace(/\s+/g, ' ').trim().slice(0, 140);
+}
 
 /** Validate a goal's fields. Throws a readable error. */
 function cleanGoal(g, full) {
@@ -283,6 +317,15 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         DEFAULT_REWARDS.forEach(([label, size], i) =>
           run('INSERT INTO rewards (label, size, position, created_at) VALUES (?, ?, ?, ?)', [label, size, i, now()]));
       }
+      if (version < 11) {
+        // Two starter templates: a ticket review (one-off, in Work) and the weekly mix with its steps.
+        const sec = (name) => one('SELECT id FROM sections WHERE name = ?', [name])?.id
+          ?? one("SELECT id FROM sections WHERE name <> 'Inbox' ORDER BY position, id")?.id ?? null;
+        run(`INSERT OR IGNORE INTO templates (trigger, title, section_id, kind, steps, repeat_days, tickets, created_at)
+             VALUES ('review', 'Review {}', ?, 'task', NULL, NULL, 1, ?)`, [sec('Work'), now()]);
+        run(`INSERT OR IGNORE INTO templates (trigger, title, section_id, kind, steps, repeat_days, tickets, created_at)
+             VALUES ('mix', 'Mix Monday · {date}', ?, 'project', ?, NULL, 0, ?)`, [sec('Music'), 'Record\nMix down\nMaster\nRelease', now()]);
+      }
       if (version < 3) {
         // The first recurring item: record a Mix Monday every Monday.
         let music = one("SELECT id FROM sections WHERE name = 'Music'");
@@ -331,6 +374,24 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
     return out;
   };
 
+  // Inside a transaction: the item, its steps (the first becomes "Start with"), and the day it was made.
+  function makeFromTemplate(id, arg, at) {
+    const t = one('SELECT * FROM templates WHERE id = ?', [id]);
+    if (!t) throw new Error('That template is gone');
+    if (t.title.includes('{}') && !String(arg ?? '').trim()) throw new Error(`"${t.trigger}" needs something after it, like a ticket number`);
+    const title = fillTemplate(t.title, arg, at);
+    const sectionId = (t.section_id && one('SELECT id FROM sections WHERE id = ?', [t.section_id])?.id)
+      ?? one("SELECT id FROM sections WHERE name <> 'Inbox' ORDER BY position, id")?.id;
+    if (!sectionId) throw new Error('Add a section first');
+    run('INSERT INTO items (section_id, title, kind, priority, created_at) VALUES (?, ?, ?, 0, ?)', [sectionId, title, t.kind, at]);
+    const itemId = lastId();
+    const steps = t.steps ? t.steps.split('\n').filter(Boolean) : [];
+    steps.forEach((st, i) => run('INSERT INTO steps (item_id, title, milestone, position, created_at) VALUES (?, ?, 0, ?, ?)', [itemId, st, i, at]));
+    if (steps.length) run('UPDATE items SET next_step = ? WHERE id = ?', [steps[0], itemId]);
+    if (t.repeat_days) run('UPDATE templates SET last_made = ? WHERE id = ?', [localDay(at), id]);
+    return itemId;
+  }
+
   const api = {
     snapshot() {
       const sections = all('SELECT id, name, position FROM sections ORDER BY position, id');
@@ -354,7 +415,7 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
                             FROM sessions WHERE ended_at IS NOT NULL AND started_at > ? ORDER BY started_at DESC LIMIT 300`, [now() - 60 * 86400000]);
       const steps = all(`SELECT id, item_id AS itemId, title, milestone, position, done_at AS doneAt
                          FROM steps ORDER BY item_id, position, id`);
-      return { sections, items, energy, sessions, steps, rhythm: api.rhythm(), momentum: api.momentum() };
+      return { sections, items, energy, sessions, steps, templates: api.templates(), rhythm: api.rhythm(), momentum: api.momentum() };
     },
 
     /* ---------- Phase 3: momentum ---------- */
@@ -382,6 +443,64 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
     },
 
     /** Add a step to a project. The first open step becomes its "start with" step if it has none. */
+    /* ---------- templates ---------- */
+    templates() {
+      return all(`SELECT id, trigger, title, section_id AS sectionId, kind, steps, repeat_days AS repeatDays,
+                         tickets, last_made AS lastMade FROM templates ORDER BY trigger`)
+        .map((t) => ({ ...t, tickets: !!t.tickets, steps: t.steps ? t.steps.split('\n') : [] }));
+    },
+    addTemplate(t = {}) {
+      const trigger = cleanTrigger(t.trigger);
+      const title = String(t.title ?? '').trim().slice(0, 140);
+      if (!title) throw new Error('Give the template a title');
+      return tx(() => {
+        if (one('SELECT id FROM templates WHERE trigger = ?', [trigger])) throw new Error(`"${trigger}" is already a template`);
+        if (t.tickets) run('UPDATE templates SET tickets = 0');
+        run(`INSERT INTO templates (trigger, title, section_id, kind, steps, repeat_days, tickets, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [trigger, title, numOrNull(t.sectionId), t.kind === 'project' ? 'project' : 'task', cleanSteps(t.steps), cleanDays(t.repeatDays), t.tickets ? 1 : 0, now()]);
+        return lastId();
+      });
+    },
+    updateTemplate(id, f = {}) {
+      const sets = [], vals = [];
+      if ('trigger' in f) {
+        const trigger = cleanTrigger(f.trigger);
+        if (one('SELECT id FROM templates WHERE trigger = ? AND id <> ?', [trigger, id])) throw new Error(`"${trigger}" is already a template`);
+        sets.push('trigger = ?'); vals.push(trigger);
+      }
+      if ('title' in f) {
+        const title = String(f.title ?? '').trim().slice(0, 140);
+        if (!title) throw new Error('Give the template a title');
+        sets.push('title = ?'); vals.push(title);
+      }
+      if ('sectionId' in f) { sets.push('section_id = ?'); vals.push(numOrNull(f.sectionId)); }
+      if ('kind' in f) { sets.push('kind = ?'); vals.push(f.kind === 'project' ? 'project' : 'task'); }
+      if ('steps' in f) { sets.push('steps = ?'); vals.push(cleanSteps(f.steps)); }
+      if ('repeatDays' in f) { sets.push('repeat_days = ?'); vals.push(cleanDays(f.repeatDays)); }
+      if ('tickets' in f) { sets.push('tickets = ?'); vals.push(f.tickets ? 1 : 0); }
+      if (!sets.length) return;
+      tx(() => {
+        if (f.tickets) run('UPDATE templates SET tickets = 0 WHERE id <> ?', [id]); // one template takes bare ticket numbers
+        run(`UPDATE templates SET ${sets.join(', ')} WHERE id = ?`, [...vals, id]);
+      });
+    },
+    deleteTemplate(id) {
+      tx(() => run('DELETE FROM templates WHERE id = ?', [id]));
+    },
+    /** Make a task or project from a template. `arg` fills {} in the title. Returns the new item's id. */
+    useTemplate(id, arg = '', at = now()) {
+      return tx(() => makeFromTemplate(id, arg, at));
+    },
+    /** Templates with repeat days make their project once on each of those days. Returns the new ids. */
+    makeDueTemplates(at = now()) {
+      const day = localDay(at);
+      const wd = new Date(at).getDay();
+      const due = all('SELECT id, repeat_days AS repeatDays, last_made AS lastMade FROM templates WHERE repeat_days IS NOT NULL')
+        .filter((t) => t.lastMade !== day && t.repeatDays.split(',').map(Number).includes(wd));
+      if (!due.length) return [];
+      return tx(() => due.map((t) => makeFromTemplate(t.id, '', at)));
+    },
+
     addStep(itemId, title, milestone = false) {
       title = String(title || '').trim().slice(0, 140);
       if (!title) throw new Error('Name the step');
@@ -970,6 +1089,7 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         nudges: all('SELECT * FROM nudges'),
         stuck: all('SELECT * FROM stuck'),
         steps: all('SELECT * FROM steps'),
+        templates: all('SELECT * FROM templates'),
         unlocks: all('SELECT * FROM unlocks'),
         goals: all('SELECT * FROM goals'),
       };

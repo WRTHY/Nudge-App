@@ -32,6 +32,8 @@ export interface NudgeDb {
   addGoal(g: Record<string, unknown>): number;
   addSocial(platform: string, name: string): number;
   importSocial(metricId: number, rows: Array<{ day: string; value: number }>): number;
+  templates(): Array<{ id: number; trigger: string }>;
+  updateTemplate(id: number, fields: Record<string, unknown>): void;
   close(): void;
 }
 
