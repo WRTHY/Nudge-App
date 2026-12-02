@@ -49,6 +49,7 @@ const rhythm = createRhythm({
   setSetting: async (key, value) => { settings = { ...settings, [key]: await api.setSetting(key, value) }; },
   sessionLength: () => chosenLength ?? sessionLength(),
   startFocus: (item, mins) => startFocus(item, mins),
+  goToday: () => document.querySelector('.tabs [data-tab=today]').click(),
   aiReady: () => aiReady,
   aiHtml: (item) => (aiResult[item.id] ? aiHtml(aiResult[item.id]) : ''),
   clearAi: (item) => { delete aiResult[item.id]; },
@@ -86,9 +87,8 @@ async function load() {
 }
 
 function renderTab() {
-  if (tab === 'week') life.renderWeek($('view-week'));
-  if (tab === 'trends') life.renderTrends($('view-trends'));
-  if (tab === 'year') horizon.renderYear();
+  if (tab === 'review') life.renderWeek($('view-week'));
+  if (tab === 'progress') { renderMomentum(); horizon.renderYear(); life.renderTrends($('view-trends')); }
 }
 
 document.querySelectorAll('.tabs [data-tab]').forEach((b) => {
@@ -96,9 +96,8 @@ document.querySelectorAll('.tabs [data-tab]').forEach((b) => {
     tab = b.dataset.tab;
     document.querySelectorAll('.tabs [data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
     $('view-today').hidden = tab !== 'today';
-    $('view-week').hidden = tab !== 'week';
-    $('view-trends').hidden = tab !== 'trends';
-    $('view-year').hidden = tab !== 'year';
+    $('view-review').hidden = tab !== 'review';
+    $('view-progress').hidden = tab !== 'progress';
     await load();
   };
 });
@@ -161,9 +160,6 @@ function renderPulse(sections, items) {
   const last7 = Array.from({ length: 7 }, (_, k) => dayKey(Date.now() - (6 - k) * 86400000));
   const week = days.slice(-7);
   const cov = weekCoverage(listed);
-  const health = sectionHealth(listed, sections);
-  const { line, area, last } = areaPaths(days, 280, 64);
-  const total14 = days.reduce((a, b) => a + b, 0);
   const el = $('pulse');
   el.innerHTML = `
     <div class="tile tile-streak" data-testid="streak">
@@ -175,10 +171,16 @@ function renderPulse(sections, items) {
       <span class="ring" role="img" aria-label="${cov.pct}% of your projects moved this week"><b>${cov.pct}<small>%</small></b></span>
       <span class="ring-text"><span class="tile-label">This week</span><span class="tile-sub">${cov.moved} of ${cov.total} moved</span></span>
     </div>
-    <div class="tile tile-health" data-testid="section-health">
-      <span class="tile-head"><span class="tile-label">Sections</span></span>
-      ${health.map((h) => `<span class="health-row" data-s="${h.status}"><i></i><span class="hn">${esc(h.name)}</span><span class="ht">${h.text}</span></span>`).join('') || '<span class="tile-sub">No sections yet</span>'}
-    </div>
+    </div>`;
+  el.querySelector('.ring').style.setProperty('--p', String(cov.pct));
+}
+
+/** Progress: the 14-day momentum chart (it used to sit on Today). */
+function renderMomentum() {
+  const days = dailyMoves(notInbox(state.items), 14);
+  const { line, area, last } = areaPaths(days, 280, 64);
+  const total14 = days.reduce((a, b) => a + b, 0);
+  $('progressPulse').innerHTML = `
     <div class="tile tile-chart" data-testid="momentum">
       <span class="tile-head"><span class="tile-label">Momentum</span><span class="tile-sub">${total14} moves · 14 days</span></span>
       <svg class="area" viewBox="0 0 280 64" preserveAspectRatio="none" aria-hidden="true">
@@ -187,7 +189,6 @@ function renderPulse(sections, items) {
         <circle class="now" cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3.5"/>
       </svg>
     </div>`;
-  el.querySelector('.ring').style.setProperty('--p', String(cov.pct));
 }
 
 const FREEZE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M4.9 7l14.2 10M4.9 17L19.1 7M9 4l3 2 3-2M9 20l3-2 3 2"/></svg>';
@@ -541,6 +542,8 @@ $('inbox').addEventListener('click', (e) => {
 
 function renderSections(sections, items) {
   const quiet = sectionQuiet(items, sections);
+  // What the dashboard's Sections list used to say, now on each section's own card.
+  const health = Object.fromEntries(sectionHealth(notInbox(items), sections).map((h) => [h.id, h]));
   $('sections').innerHTML = sections.filter((s) => s.name !== 'Inbox').map((s) => {
     const rows = sectionRows(items, s.id);
     const manual = isManual(items, s.id);
@@ -550,7 +553,7 @@ function renderSections(sections, items) {
       ? `<h2><input data-rename="${s.id}" value="${esc(s.name)}" aria-label="Section name"></h2>`
       : `<h2>${esc(s.name)}</h2>`;
     return `<section class="section" data-testid="section" data-section="${s.id}">
-      <div class="section-head" draggable="${renaming === s.id ? 'false' : 'true'}" title="Drag to reorder sections">${head}<span class="meta">${meta}</span>
+      <div class="section-head" draggable="${renaming === s.id ? 'false' : 'true'}" title="Drag to reorder sections">${head}<span class="meta" data-testid="section-health" data-s="${health[s.id]?.status || ''}" title="${esc(health[s.id]?.text || '')}">${meta || esc(health[s.id]?.text || '')}</span>
         ${manual ? '<button class="icon-btn" data-sa="autoOrder" title="Back to stalest first" aria-label="Sort stalest first"><svg viewBox="0 0 24 24"><path d="M7 4v13.2l-2.6-2.6L3 16l5 5 5-5-1.4-1.4L9 17.2V4zm7 2h7v2h-7zm0 5h5v2h-5zm0 5h3v2h-3z"/></svg></button>' : ''}
         <button class="icon-btn" data-sa="rename" title="Rename" aria-label="Rename section"><svg viewBox="0 0 24 24"><path d="M4 17.5V20h2.5L17 9.5 14.5 7zM19.7 6.8a1 1 0 0 0 0-1.4l-1.1-1.1a1 1 0 0 0-1.4 0l-1 1 2.5 2.5z"/></svg></button>
       </div>

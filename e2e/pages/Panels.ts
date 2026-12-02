@@ -39,7 +39,6 @@ export class Pulse {
   readonly freezes: Locator;
   readonly streakDays: Locator;
   readonly weekCoverage: Locator;
-  readonly sectionHealth: Locator;
   constructor(page: Page) {
     const root = page.getByTestId('pulse');
     this.streak = root.getByTestId('streak');
@@ -47,7 +46,6 @@ export class Pulse {
     this.freezes = this.streak.getByTestId('streak-freezes');
     this.streakDays = this.streak.getByTestId('streak-days').locator('i');
     this.weekCoverage = root.getByTestId('week-coverage');
-    this.sectionHealth = root.getByTestId('section-health');
   }
 }
 

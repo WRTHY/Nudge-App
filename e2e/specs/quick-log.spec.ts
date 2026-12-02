@@ -18,7 +18,7 @@ test.describe('quick logging from the add box', () => {
     await expect(nudge.addInput).toHaveValue('');
     await expect(nudge.sections.root).not.toContainText('ran 3 mi');
 
-    await nudge.goTo('This week');
+    await nudge.goTo('Review');
     await expect(nudge.page.getByTestId('metric').filter({ hasText: 'Run' })).toContainText('3 mi');
   });
 
@@ -54,7 +54,7 @@ test.describe('the three big lifts', () => {
     await nudge.addInput.fill('bench 235');
     await expect(nudge.addHint).toHaveText('Logs 235 lb to Bench for today');
 
-    await nudge.goTo('This week');
+    await nudge.goTo('Review');
     await expect(nudge.page.getByTestId('metric')).toHaveCount(3);
   });
 });

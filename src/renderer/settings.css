@@ -19,14 +19,6 @@
   .st-nav button { padding: 6px 9px; font-size: 12.5px; }
 }
 
-/* The nav's Weekly review: a button, not a tab (it opens the review over the page). */
-.tabs .nav-review { flex: none; }
-.tabs .nav-review span { display: none; }
-@media (min-width: 900px) {
-  .tabs .nav-review { margin-top: 10px; position: relative; }
-  .tabs .nav-review::before { content: ''; position: absolute; left: 12px; right: 12px; top: -6px; border-top: 1px solid var(--line); }
-  .tabs .nav-review span { display: inline; }
-}
 
 /* + New section, after the last section. */
 .add-section { display: block; width: 100%; margin-top: 14px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--radius-zone, 16px); background: none; color: var(--mute); font: 500 13.5px var(--font); }
@@ -38,3 +30,13 @@
 .rs-row .muted { color: var(--mute); font-size: 12.5px; }
 .toast .toast-actions { display: flex; gap: 14px; flex: none; overflow: visible; }
 [aria-label="Focus length in minutes"].off { opacity: .45; pointer-events: none; }
+
+/* Three places: Today, Review (the week's logging + the weekly review), Progress (momentum, year, trends). */
+.review-launch { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 14px; padding: 16px 18px; border-radius: var(--radius-zone, 16px); background: var(--surface); box-shadow: var(--shadow-card); }
+.review-launch h2 { margin: 0 0 2px; font: 650 17px/1.2 var(--font-display); }
+.progress-pulse { margin-top: 14px; grid-template-columns: 1fr; }
+#view-progress > #view-trends { margin-top: 8px; }
+
+/* Section health, on the section's own card (was the dashboard's Sections list). */
+.section-head .meta[data-s="slipping"] { color: var(--s-slipping); }
+.section-head .meta[data-s="stale"] { color: var(--s-stale); }

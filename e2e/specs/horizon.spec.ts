@@ -23,7 +23,7 @@ test.describe('life goals', () => {
   }));
 
   test('each goal shows where it stands against an even pace, behind first', async ({ nudge }) => {
-    await nudge.goTo('Year');
+    await nudge.goTo('Progress');
     await expect(nudge.year.goals.getByTestId('goal')).toHaveCount(3);
     await expect(nudge.year.goals.getByTestId('goal').first()).toContainText('Swim 100 laps');
     await expect(nudge.year.goalState('Swim 100 laps')).toHaveText('Behind');
@@ -36,7 +36,7 @@ test.describe('life goals', () => {
   });
 
   test('a new goal counts from today, and logging on the year view moves it', async ({ nudge }) => {
-    await nudge.goTo('Year');
+    await nudge.goTo('Progress');
     await nudge.year.addGoal({ title: 'Run 200 miles', kind: 'A measurement', tracks: 'Run', target: 200, by: inDays(90) });
     await nudge.toast.expectMessage('Goal set: Run 200 miles');
     await expect(nudge.year.goalText('Run 200 miles')).toHaveText('0 of 200 mi');
@@ -48,7 +48,7 @@ test.describe('life goals', () => {
   });
 
   test('the form explains what is missing instead of saving a broken goal', async ({ nudge }) => {
-    await nudge.goTo('Year');
+    await nudge.goTo('Progress');
     await nudge.year.goals.getByRole('button', { name: '+ Goal' }).click();
     await nudge.year.goalForm.getByLabel('Goal', { exact: true }).fill('Finish later');
     await nudge.year.goalForm.getByLabel('Target').fill('10');
@@ -60,7 +60,7 @@ test.describe('life goals', () => {
   });
 
   test('a goal can be marked achieved, and deleted with undo', async ({ nudge }) => {
-    await nudge.goTo('Year');
+    await nudge.goTo('Progress');
     const swim = nudge.year.goal('Swim 100 laps');
     await swim.getByRole('button', { name: 'Mark achieved' }).click();
     await expect(nudge.year.goalState('Swim 100 laps')).toHaveText('Achieved');
@@ -78,13 +78,13 @@ test.describe('life goals', () => {
     const steps = await nudge.steps('Finish the EP');
     await steps.add('Write');
     await steps.add('Record');
-    await nudge.goTo('Year');
+    await nudge.goTo('Progress');
     await nudge.year.addGoal({ title: 'EP out', kind: 'A project', tracks: 'Finish the EP', by: inDays(60) });
     await expect(nudge.year.goalText('EP out')).toHaveText('0 of 2 steps');
 
-    await nudge.goTo('Projects');
+    await nudge.goTo('Today');
     await (await nudge.steps('Finish the EP')).tick('Write');
-    await nudge.goTo('Year');
+    await nudge.goTo('Progress');
     await expect(nudge.year.goalText('EP out')).toHaveText('1 of 2 steps');
   });
 });
@@ -98,7 +98,7 @@ test.describe('year view', () => {
   }));
 
   test('shows the whole year, with what was logged and what moved on each day', async ({ nudge }) => {
-    await nudge.goTo('Year');
+    await nudge.goTo('Progress');
     await expect(nudge.year.yearPick).toHaveValue(TODAY.slice(0, 4));
     expect(await nudge.year.grid.locator('.yg-row').count()).toBeGreaterThanOrEqual(52);
     await expect(nudge.year.cell(TODAY)).toHaveClass(/today/);
@@ -113,7 +113,7 @@ test.describe('year view', () => {
   });
 
   test('a day takes a log and the week\'s journal, which show on the grid', async ({ nudge }) => {
-    await nudge.goTo('Year');
+    await nudge.goTo('Progress');
     await nudge.year.openDay(TODAY);
     await expect(nudge.year.day).toContainText('Nothing logged.');
     await nudge.year.log('Weight', 180);
@@ -125,11 +125,11 @@ test.describe('year view', () => {
     await expect(nudge.year.grid.locator('.yg-row.now .yg-note')).toHaveText('First 5k');
 
     // The same journal shows on This week.
-    await nudge.goTo('This week');
+    await nudge.goTo('Review');
     await expect(nudge.thisWeek.root.getByTestId('journal').getByLabel('Milestone')).toHaveValue('First 5k');
 
     // Remove the entry again from the day.
-    await nudge.goTo('Year');
+    await nudge.goTo('Progress');
     await nudge.year.openDay(TODAY);
     await nudge.year.day.getByRole('button', { name: 'Remove Weight 180' }).click();
     await expect(nudge.year.day).toContainText('Nothing logged.');
@@ -143,7 +143,7 @@ test.describe('social stats', () => {
   }));
 
   test('an account shows its number and 30-day growth, and takes today\'s number', async ({ nudge }) => {
-    await nudge.goTo('This week');
+    await nudge.goTo('Review');
     await expect(nudge.social.value('YouTube subscribers')).toContainText('1,000');
     await expect(nudge.social.value('YouTube subscribers')).toContainText('+100 in 30 days');
     await expect(nudge.social.row('YouTube subscribers')).toContainText('YouTube');
@@ -155,7 +155,7 @@ test.describe('social stats', () => {
   });
 
   test('add an account and import its history from a CSV', async ({ nudge }) => {
-    await nudge.goTo('This week');
+    await nudge.goTo('Review');
     await nudge.social.addAccount('Instagram', 'Instagram followers');
     const d = (n: number) => dayKey(noonDaysAgo(n));
     await nudge.social.importCsv('Instagram followers', `Date,Followers\n${d(35)},"1,200"\n${d(10)},1300\n${d(2)},1350\nTotal,\n`);
@@ -164,13 +164,13 @@ test.describe('social stats', () => {
     await expect(nudge.social.value('Instagram followers')).toContainText('+150 in 30 days');
 
     // Social numbers can be goals too.
-    await nudge.goTo('Year');
+    await nudge.goTo('Progress');
     await nudge.year.addGoal({ title: '2k followers', kind: 'A measurement', tracks: 'Instagram followers', target: 2000, from: d(35), by: inDays(30) });
     await expect(nudge.year.goalText('2k followers')).toHaveText('1,350 of 2,000');
   });
 
   test('a duplicate name is refused', async ({ nudge }) => {
-    await nudge.goTo('This week');
+    await nudge.goTo('Review');
     await nudge.social.root.getByRole('button', { name: '+ Account' }).click();
     await nudge.social.root.getByLabel('What to track').fill('YouTube subscribers');
     await nudge.social.root.getByRole('button', { name: 'Add', exact: true }).click();

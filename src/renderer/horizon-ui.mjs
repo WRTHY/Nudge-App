@@ -66,7 +66,7 @@ export function createHorizon(deps) {
     return `<form class="goal-form" data-testid="goal-form" autocomplete="off">
       <label class="wide">Goal<input class="field" name="title" maxlength="80" required value="${esc(g.title || '')}" placeholder="e.g. Run 500 miles this year"></label>
       <label>Tracks<select class="field" name="kind" aria-label="Tracks">${GOAL_KINDS.map(([v, l]) => `<option value="${v}"${g.kind === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-      ${g.kind === 'metric' ? `<label>Measurement<select class="field" name="metricId" aria-label="Measurement">${ms.map((x) => `<option value="${x.id}"${x.id === Number(g.metricId) ? ' selected' : ''}>${esc(x.name)}</option>`).join('') || '<option value="">Add one on This week first</option>'}</select></label>` : ''}
+      ${g.kind === 'metric' ? `<label>Measurement<select class="field" name="metricId" aria-label="Measurement">${ms.map((x) => `<option value="${x.id}"${x.id === Number(g.metricId) ? ' selected' : ''}>${esc(x.name)}</option>`).join('') || '<option value="">Add one on Review first</option>'}</select></label>` : ''}
       ${g.kind === 'group' ? `<label>Group<select class="field" name="grp" aria-label="Group">${groups.map((x) => `<option${x === g.grp ? ' selected' : ''}>${esc(x)}</option>`).join('') || '<option value="">Give measurements a group first</option>'}</select></label>` : ''}
       ${g.kind === 'project' ? `<label>Project<select class="field" name="itemId" aria-label="Project">${items.map((x) => `<option value="${x.id}"${x.id === Number(g.itemId) ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>` : ''}
       ${g.kind !== 'project' ? `<label>Target<input class="field" name="target" inputmode="decimal" required value="${esc(g.target ?? '')}" placeholder="${m && m.unit ? esc(m.unit) : 'number'}"></label>` : ''}
@@ -200,7 +200,7 @@ export function createHorizon(deps) {
           <form class="sr-log" data-hz-social="${m.id}"><input class="field" name="value" inputmode="numeric" aria-label="Today's number for ${esc(m.name)}" placeholder="today"><button class="btn-sm primary">Log</button></form>
           <label class="btn-sm sr-import">Import CSV<input type="file" accept=".csv,text/csv,text/plain" data-hz-csv="${m.id}" aria-label="Import a CSV for ${esc(m.name)}"></label>
         </div>`;
-      }).join('') || (socialOpen.add ? '' : '<p class="empty-state">Follow your numbers here: followers, subscribers, monthly listeners. Log them now and then, or import a CSV export (a date column and a number column). They show on Trends and can be goals.</p>')}
+      }).join('') || (socialOpen.add ? '' : '<p class="empty-state">Follow your numbers here: followers, subscribers, monthly listeners. Log them now and then, or import a CSV export (a date column and a number column). They show on Progress and can be goals.</p>')}
     </section>`;
   }
   const weekEl = $('view-week');
