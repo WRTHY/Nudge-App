@@ -242,8 +242,8 @@ test.describe('AI weekly review (Anthropic API mocked)', () => {
 
     await nudge.review.finish();
     await nudge.toast.expectMessage('Fresh week. 2 focus projects set.');
-    await expect(nudge.sections.row('Website').locator('.tag.focus')).toBeVisible();
-    await expect(nudge.sections.row('Finish the song').locator('.tag.focus')).toBeVisible();
+    await expect(nudge.sections.row('Website')).toHaveAttribute('data-marks', /\bfocus\b/);
+    await expect(nudge.sections.row('Finish the song')).toHaveAttribute('data-marks', /\bfocus\b/);
   });
 
   test('an API error shows in the chat and the review still works', async ({ app, nudge, anthropic }) => {

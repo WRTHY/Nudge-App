@@ -79,7 +79,8 @@ export class NudgePage {
     // Up next, or an evening card in its place.
     await expect(this.page.getByTestId('up-next').locator('.next-label')
       .or(this.page.getByTestId('evening-launch')).or(this.page.getByTestId('wind-down')).filter({ visible: true }).first()).toBeVisible();
-    await expect(this.page.getByTestId('pulse').getByTestId('streak')).toBeVisible();
+    // The streak tile is drawn on every render (it lives on Progress, out of sight on Today).
+    await expect(this.page.getByTestId('pulse').getByTestId('streak')).toBeAttached();
   }
 
   /** The gear opens Settings; each job has its own section. */

@@ -40,7 +40,7 @@ test.describe('first-run setup', () => {
     expect(await nudge.sections.names()).toEqual(['Day job', 'Personal', 'Music', 'Fitness']);
     await nudge.sections.expectRowIn('Team offsite', 'Day job');
     await nudge.sections.expectRowIn('1000 lb club', 'Fitness');
-    await expect(nudge.sections.row('Finish the song').locator('.tag.focus')).toBeVisible();
+    await expect(nudge.sections.row('Finish the song')).toHaveAttribute('data-marks', /\bfocus\b/);
     await nudge.upNext.expectSuggesting('Finish the song');
 
     // Done once: it doesn't come back.

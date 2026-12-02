@@ -13,6 +13,8 @@ export class Drag {
   /** Press the grip and move far enough to lift. Retries if a re-render swapped the grip out. */
   static async start(page: Page, grip: Locator) {
     for (let attempt = 1; ; attempt++) {
+      // Centre it first: a grip at the window's edge would start the drag's auto-scroll.
+      await grip.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await grip.hover();
       const g = (await grip.boundingBox())!;
       await page.mouse.down();

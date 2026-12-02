@@ -8,6 +8,7 @@ test.describe('streaks and freezes', () => {
     test('earns a streak freeze', async ({ nudge }) => {
       await expect(nudge.pulse.streakCount).toHaveText('7 days');
       await expect(nudge.pulse.freezes).toHaveAttribute('aria-label', '1 streak freezes');
+      await expect(nudge.page.locator('#todayLine')).toContainText('7-day streak');
     });
 
     test('moving something today extends the streak', async ({ nudge }) => {
@@ -47,8 +48,11 @@ test.describe('the pulse dashboard', () => {
   }));
 
   test('shows how much moved this week and which sections are slipping', async ({ nudge }) => {
+    // The streak and this week's ring are on Progress; Today keeps the streak in its date line.
+    await nudge.goTo('Progress');
     await expect(nudge.pulse.weekCoverage).toContainText('1 of 2 moved');
     await expect(nudge.pulse.weekCoverage.getByRole('img')).toHaveAttribute('aria-label', '50% of your projects moved this week');
+    await nudge.goTo('Today');
     // Each section's card says how it's doing (the dashboard's Sections list is gone).
     const health = (name: string) => nudge.sections.section(name).getByTestId('section-health');
     await expect(health('Work')).toHaveAttribute('data-s', 'ok');

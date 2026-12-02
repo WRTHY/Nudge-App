@@ -136,7 +136,13 @@ function render() {
   const today = dayKey();
   const moved = items.filter((i) => daysSince(i.lastTouched) === 0).length;
   document.querySelector('.top h1').textContent = greeting();
-  $('todayLine').textContent = `${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })} · ${moved ? `${moved} moved today` : 'nothing moved yet'}`;
+  // The streak lives here on Today; its full tile (with freezes and the last 7 days) is on Progress.
+  const run = streakInfo(notInbox(items)).days;
+  $('todayLine').textContent = [
+    new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }),
+    run ? `${run}-day streak` : null,
+    moved ? `${moved} moved today` : 'nothing moved yet',
+  ].filter(Boolean).join(' · ');
 
   const sel = $('addSection');
   const cur = sel.value;
@@ -364,7 +370,6 @@ function renderNext(sections, items) {
     return;
   }
   const { item, reason } = top;
-  const d = daysSince(item.lastTouched);
   const sec = sections.find((s) => s.id === item.sectionId);
   if (isStuck(item)) { renderStuck(el, item, sec); return; }
   const welcome = isWelcomeBack(item);
@@ -390,8 +395,7 @@ function renderNext(sections, items) {
       ${aiReady && item.kind !== 'task' ? '<button type="button" class="link ai-link" data-a="ai">Break it down for me</button>' : ''}</div>
     ${ai ? aiHtml(ai) : ''}
     ${momentum.upNextProgressHtml(item)}
-    <div class="next-meter">${welcome ? '<span class="fresh-start">Fresh start</span>' : `<b>${d ?? daysSince(item.createdAt)}</b><span>${d == null ? 'days since you added it' : d === 1 ? 'day since you touched it' : 'days since you touched it'}</span>`}
-      ${settings.showGuess ? `<span class="guess" role="group" aria-label="Optional: guess how long this takes"><span>Guess</span>${GUESSES.map(([m, l]) => `<button type="button" class="chip-btn" data-guess="${m}" aria-pressed="${guess === m}">${l}</button>`).join('')}</span>` : ''}</div>
+    ${settings.showGuess ? `<div class="next-meter"><span class="guess" role="group" aria-label="Optional: guess how long this takes"><span>Guess</span>${GUESSES.map(([m, l]) => `<button type="button" class="chip-btn" data-guess="${m}" aria-pressed="${guess === m}">${l}</button>`).join('')}</span></div>` : ''}
     <div class="next-actions">
       <button class="primary" data-a="start">Start ${mins} min</button>
       <button class="secondary" data-a="touch">${item.kind === 'task' ? 'Done' : 'Did it today'}</button>
@@ -633,10 +637,14 @@ function rowHtml(i, sections) {
   const age = d == null ? 'new' : d === 0 ? 'today' : `${d}d`;
   const rs = isRecurring(i) ? routineStatus(i) : null;
   const on = rs ? rs.done : d === 0;
-  const cue = i.cue || i.cueTime ? `<span class="row-cue">When: ${esc([i.cue, timeLabel(i.cueTime)].filter(Boolean).join(' · '))}</span>` : '';
-  let h = `<div class="row" data-testid="item-row" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}">
+  // A row is the title, its first step, how long it's been, and the tick. Everything else
+  // (kind, repeat days, cue, steps) lives in the edit panel; priority, focus and parked are
+  // quiet marks on the row rather than words.
+  const marks = [i.priority && 'priority', isFocus(i) && 'focus', i.parked && 'parked'].filter(Boolean).join(' ');
+  const markTitle = [i.priority && 'Priority', isFocus(i) && 'Focus this week', i.parked && 'Parked: never suggested'].filter(Boolean).join(' · ');
+  let h = `<div class="row" data-testid="item-row" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}"${marks ? ` data-marks="${marks}" title="${markTitle}"` : ''}>
     ${grip(`Drag to reorder ${esc(i.title)}`)}<span class="dot"></span>
-    <span class="title" data-a="open">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}${i.kind === 'task' ? '<span class="tag">one-off</span>' : ''}${rs ? `<span class="tag rep">${esc(repeatLabel(i))}</span>` : ''}${i.parked ? '<span class="tag parked">parked</span>' : ''}${isFocus(i) ? '<span class="tag focus">focus</span>' : ''}${i.nextStep ? `<span class="row-step">${esc(i.nextStep)}</span>` : ''}${cue}${momentum.rowProgressHtml(i)}</span>
+    <span class="title" data-a="open">${esc(i.title)}${i.nextStep ? `<span class="row-step">${esc(i.nextStep)}</span>` : ''}</span>
     <span class="age" title="${i.touches30} days worked in the last 30">${age}</span>
     <button class="check${on ? ' on' : ''}" data-a="touch" aria-label="${i.kind === 'task' ? 'Mark done' : 'Did it today'}" title="${i.kind === 'task' ? 'Done' : d === 0 ? 'Undo today' : 'Did it today'}">${CHECK}</button>`;
   if (openItem === i.id) {
@@ -1067,6 +1075,7 @@ function showSettings(pane = 'general') {
 }
 const closeSettings = () => { $('settings').hidden = true; };
 $('settingsBtn').onclick = () => showSettings('general');
+$('navSettings').onclick = () => showSettings('general');
 $('settingsClose').onclick = closeSettings;
 $('settings').addEventListener('click', (e) => {
   if (e.target === $('settings')) { closeSettings(); return; }
@@ -1123,13 +1132,19 @@ async function newSection() {
 
 /* theme: Auto / Light / Dark (the preload already applied it before first paint) */
 function renderThemePick(t) {
-  for (const b of document.querySelectorAll('[data-theme-pick]')) b.setAttribute('aria-pressed', String(b.dataset.themePick === t));
+  for (const b of document.querySelectorAll('[aria-label=Theme] [data-theme-pick]')) b.setAttribute('aria-pressed', String(b.dataset.themePick === t));
+  // The sidebar's toggle has no Auto: it shows whichever look is on now.
+  const look = t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
+  for (const b of document.querySelectorAll('.nav-theme [data-theme-pick]')) b.setAttribute('aria-pressed', String(b.dataset.themePick === look));
 }
 renderThemePick(api.theme ? api.theme() : 'system');
-document.querySelector('[aria-label=Theme]').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-theme-pick]');
-  if (b) renderThemePick(await api.setTheme(b.dataset.themePick));
-});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => renderThemePick(api.theme ? api.theme() : 'system'));
+for (const group of document.querySelectorAll('[aria-label=Theme], .nav-theme')) {
+  group.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-theme-pick]');
+    if (b) renderThemePick(await api.setTheme(b.dataset.themePick));
+  });
+}
 
 /* version + updates */
 let updateState = null;
@@ -1205,6 +1220,7 @@ async function saveDump(lines) {
     toast(`Saved ${saved.length} thought${saved.length === 1 ? '' : 's'}${inbox ? `, ${inbox} in the Inbox to sort` : ''}.`);
   } catch (err) { toast(`Couldn't save: ${cleanErr(err)}`); }
 }
+api.captureKey?.().then((k) => { if (k) $('stCaptureKey').textContent = k; });
 $('dumpText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('dumpForm').requestSubmit(); } });
 
 /* ---------- AI helper setup ---------- */
@@ -1231,7 +1247,6 @@ $('aiForm').onsubmit = async (e) => {
 
 api.onRefresh(load);
 const startup = [api.ai.status().then((st) => { aiReady = st.hasKey; render(); }).catch(() => {})];
-api.captureKey?.().then((k) => { if (k) $('captureTip').textContent = `Tip: press ${k} anywhere in Windows to capture a thought without opening this window.`; });
 api.onTimer((t) => { if (focus && !t) askStep = focus.itemId; focus = t; if (t) render(); else load(); }); // stopped anywhere: ask for the next step
 startup.push(api.timer.get().then((t) => { focus = t; render(); }));
 setInterval(load, 30 * 60 * 1000);

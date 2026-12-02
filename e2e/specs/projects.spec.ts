@@ -20,8 +20,11 @@ test.describe('projects and the smart adder', () => {
 
     const row = nudge.sections.row('Practice scales', 'Music');
     await expect(row).toBeVisible();
-    await expect(row.locator('.tag.pri')).toHaveText('priority');
-    await expect(row.locator('.tag.rep')).toContainText('Mon');
+    // The row shows priority as a quiet mark; the repeat days are in its edit panel.
+    await expect(row).toHaveAttribute('data-marks', 'priority');
+    await nudge.sections.open('Practice scales');
+    await nudge.sections.more('Practice scales');
+    await expect(row.getByRole('group', { name: 'Repeat on' }).getByRole('button', { name: 'Mon' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('a one-off is done once and leaves the list; undo brings it back', async ({ nudge }) => {
@@ -64,7 +67,7 @@ test.describe('projects and the smart adder', () => {
       await edited.getByRole('button', { name: 'Mark priority' }).click();
       // More stays open while you work in the panel.
       await expect(edited.getByTestId('edit-more')).toHaveAttribute('open', '');
-      await expect(edited.locator('.tag.pri')).toBeVisible();
+      await expect(edited).toHaveAttribute('data-marks', 'priority');
       await edited.getByRole('combobox', { name: 'Section' }).selectOption({ label: 'Personal' });
       await nudge.sections.expectRowIn('Write the December newsletter', 'Personal');
     });

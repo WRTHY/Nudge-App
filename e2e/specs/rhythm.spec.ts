@@ -104,8 +104,8 @@ test.describe('weekly review', () => {
     await nudge.upNext.expectSuggesting('Website');
     await expect(nudge.upNext.reason).toContainText("this week's focus projects");
     await expect(nudge.upNext.firstStep).toHaveText('Sketch the home page');
-    await expect(nudge.sections.row('Website').locator('.tag.focus')).toBeVisible();
-    await expect(nudge.sections.row('Old podcast idea').locator('.tag.parked')).toBeVisible();
+    await expect(nudge.sections.row('Website')).toHaveAttribute('data-marks', 'focus');
+    await expect(nudge.sections.row('Old podcast idea')).toHaveAttribute('data-marks', 'parked');
   });
 });
 
@@ -169,7 +169,7 @@ test.describe('welcome back', () => {
 
   test('a dropped project comes back as a fresh start, not a guilt count', async ({ nudge }) => {
     await expect(nudge.upNext.root.locator('.next-label')).toContainText('Welcome back');
-    await expect(nudge.upNext.root.locator('.fresh-start')).toHaveText('Fresh start');
+    await expect(nudge.upNext.reason).toHaveText('No catching up needed. Just one small way back in.');
     await expect(nudge.upNext.root.getByLabel("What's the smallest way back in?")).toBeVisible();
   });
 });

@@ -31,13 +31,13 @@ test.describe('milestones', () => {
     await nudge.upNext.expectSuggesting('Finish the song');
     await expect(nudge.upNext.firstStep).toHaveText('Record vocals');
     await expect(nudge.upNext.root.getByTestId('up-next-progress')).toContainText('1 of 4 steps · next milestone: Demo done');
-    await expect(nudge.sections.row('Finish the song').getByTestId('item-progress')).toContainText('1/4');
+    // The bar lives on Up next only; the row stays one line of title and first step.
+    await expect(nudge.sections.row('Finish the song').getByTestId('item-progress')).toHaveCount(0);
   });
 
   test('ticking the step on Up next counts as moving the project', async ({ nudge }) => {
     await nudge.upNext.root.getByRole('button', { name: 'Tick off this step' }).click();
     await nudge.toast.expectMessage('Step done. 2 to go on Finish the song.');
-    await expect(nudge.sections.row('Finish the song').getByTestId('item-progress')).toContainText('2/4');
     await expect(nudge.sections.row('Finish the song').locator('.row-step')).toHaveText('Mix it');
     await nudge.upNext.expectSuggesting('Quarterly report');
   });
@@ -51,7 +51,7 @@ test.describe('milestones', () => {
     await expect(steps.milestone('Master it')).toHaveAttribute('aria-pressed', 'true');
     await steps.milestone('Mix it').click();
     await expect(steps.milestone('Mix it')).toHaveAttribute('aria-pressed', 'true');
-    await expect(nudge.sections.row('Finish the song').getByTestId('item-progress')).toContainText('2/5');
+    await expect(steps.root.getByTestId('step-row')).toHaveCount(5);
 
     await nudge.goTo('Review');
     await expect(nudge.thisWeek.root.getByTestId('journal').getByLabel('Milestone')).toHaveValue('Demo done (Finish the song)');
