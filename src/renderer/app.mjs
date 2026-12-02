@@ -1,5 +1,6 @@
 import { suggest, sectionQuiet, daysSince, dayKey, freshness, checklist, isRecurring, repeatLabel, routineStatus, repeatDays, WEEKDAY_SHORT } from './scoring.mjs';
 import { createLife } from './life.mjs';
+import { dailyMoves, streak, weekCoverage, sectionHealth, areaPaths, greeting } from './pulse.mjs';
 import { sectionRows, isManual, moveId } from './order.mjs';
 import { parseSmart, guessSection, completions, suggestedTasks } from './smart.mjs';
 
@@ -66,6 +67,7 @@ function render() {
   const { sections, items } = state;
   const today = dayKey();
   const moved = items.filter((i) => daysSince(i.lastTouched) === 0).length;
+  document.querySelector('.top h1').textContent = greeting();
   $('todayLine').textContent = `${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })} · ${moved ? `${moved} moved today` : 'nothing moved yet'}`;
 
   const sel = $('addSection');
@@ -74,29 +76,46 @@ function render() {
   if (sections.some((s) => String(s.id) === cur)) sel.value = cur;
 
   renderNext(sections, items, today);
-  renderPulse(sections, items, moved);
+  renderPulse(sections, items);
   renderRoutines(items);
   renderInbox(sections, items);
   renderSections(sections, items);
 }
 
-/** Three glanceable tiles under the hero: this week's rhythm, what's slipping, the quietest section. */
-function renderPulse(sections, items, moved) {
-  const live = notInbox(items).filter((i) => !i.doneAt && !isRecurring(i));
-  const slipping = live.filter((i) => ['slipping', 'stale'].includes(freshness(i))).length;
-  const quiet = sectionQuiet(items, sections);
-  const q = sections.filter((s) => s.name !== 'Inbox' && quiet[s.id] != null).sort((a, b) => quiet[b.id] - quiet[a.id])[0];
-  const week = [];
-  for (let k = 6; k >= 0; k--) {
-    const key = dayKey(Date.now() - k * 86400000);
-    week.push(items.filter((i) => i.recentDays.includes(key)).length);
-  }
-  const top = Math.max(1, ...week);
-  const bars = week.map((n, k) => `<i data-h="${n ? Math.max(1, Math.round((n / top) * 4)) : 0}"${k === 6 ? ' data-today' : ''}></i>`).join('');
-  $('pulse').innerHTML = `
-    <div class="tile"><span class="tile-label">Moved today</span><b>${moved}</b><span class="spark" aria-hidden="true">${bars}</span></div>
-    <div class="tile${slipping ? ' warn' : ''}"><span class="tile-label">Slipping</span><b>${slipping}</b><span class="tile-sub">${slipping ? '4+ days quiet' : 'all moving'}</span></div>
-    <div class="tile"><span class="tile-label">Quietest</span><b>${q ? `${quiet[q.id]}<small>d</small>` : '–'}</b><span class="tile-sub">${q ? esc(q.name) : 'nothing yet'}</span></div>`;
+/** The dashboard under Up next: streak, this week's coverage, section health, momentum chart. */
+function renderPulse(sections, items) {
+  const listed = notInbox(items);
+  const days = dailyMoves(listed, 14);
+  const run = streak(listed);
+  const week = days.slice(-7);
+  const cov = weekCoverage(listed);
+  const health = sectionHealth(listed, sections);
+  const { line, area, last } = areaPaths(days, 280, 64);
+  const total14 = days.reduce((a, b) => a + b, 0);
+  const el = $('pulse');
+  el.innerHTML = `
+    <div class="tile tile-streak">
+      <span class="tile-label">Streak</span>
+      <b>${run}<small>${run === 1 ? ' day' : ' days'}</small></b>
+      <span class="segs" aria-label="Days with something moved, last 7">${week.map((n, i) => `<i class="${n ? 'on' : ''}${i === 6 ? ' today' : ''}"></i>`).join('')}</span>
+    </div>
+    <div class="tile tile-ring">
+      <span class="ring" role="img" aria-label="${cov.pct}% of your projects moved this week"><b>${cov.pct}<small>%</small></b></span>
+      <span class="ring-text"><span class="tile-label">This week</span><span class="tile-sub">${cov.moved} of ${cov.total} moved</span></span>
+    </div>
+    <div class="tile tile-health">
+      <span class="tile-head"><span class="tile-label">Sections</span></span>
+      ${health.map((h) => `<span class="health-row" data-s="${h.status}"><i></i><span class="hn">${esc(h.name)}</span><span class="ht">${h.text}</span></span>`).join('') || '<span class="tile-sub">No sections yet</span>'}
+    </div>
+    <div class="tile tile-chart">
+      <span class="tile-head"><span class="tile-label">Momentum</span><span class="tile-sub">${total14} moves · 14 days</span></span>
+      <svg class="area" viewBox="0 0 280 64" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s0"/><stop offset="1" class="s1"/></linearGradient></defs>
+        <path class="fill" d="${area}"/><path class="stroke" d="${line}"/>
+        <circle class="now" cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3.5"/>
+      </svg>
+    </div>`;
+  el.querySelector('.ring').style.setProperty('--p', String(cov.pct));
 }
 
 const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -107,7 +126,7 @@ function renderFocus(el, item) {
   el.innerHTML = `<div class="next-label"><span>${done ? `${focus.minutes} minutes done. That's a win.` : 'Focusing'}</span><span class="chip">${done ? 'Logged for today' : 'Counts already'}</span></div>
     <p class="next-title"></p>
     ${item && item.nextStep ? '<div class="step"><span class="step-label">Start with</span><span class="step-text"></span></div>' : ''}
-    <div class="clock"><b id="clock">${done ? 'Done' : mmss(focus.remainingMs)}</b><div class="clock-bar"><i id="clockBar"></i></div></div>
+    <div class="clock" id="clockRing"><span class="clock-face"><span class="clock-label">Focus</span><b id="clock">${done ? 'Done' : mmss(focus.remainingMs)}</b></span><div class="clock-bar"><i id="clockBar"></i></div></div>
     <div class="next-actions">
       ${done
         ? '<button class="primary" data-f="extend">Keep going, +10 min</button><button class="secondary" data-f="stop">Stop here</button>'
@@ -126,11 +145,13 @@ function renderFocus(el, item) {
 }
 
 function tickClock() {
-  const c = $('clock'), bar = $('clockBar');
-  if (!focus || !c || focus.finished) { if (bar) bar.style.width = '100%'; return; }
+  const c = $('clock'), bar = $('clockBar'), ring = $('clockRing');
+  if (!focus || !c || focus.finished) { if (bar) bar.style.width = '100%'; if (ring) ring.style.setProperty('--p', '100'); return; }
   const left = Math.max(0, focus.endsAt - Date.now());
+  const pct = Math.round((1 - left / (focus.endsAt - focus.startedAt)) * 100);
   c.textContent = mmss(left);
-  bar.style.width = `${Math.round((1 - left / (focus.endsAt - focus.startedAt)) * 100)}%`;
+  bar.style.width = `${pct}%`;
+  ring.style.setProperty('--p', String(pct));
 }
 setInterval(tickClock, 1000);
 
