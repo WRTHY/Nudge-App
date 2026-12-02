@@ -14,9 +14,10 @@ Each item gets a score:
 - **Plus 0.6 × days since anything in its section was touched**, capped at 30. This is what stops a whole area of your life (say, Music) going quiet while work keeps you busy.
 - **Plus 4** if you marked it as a priority (add `!` to the end when you type it).
 - **Plus 50** while it's inside its **if-then cue** window (from the cue time to three hours after), so "After dinner, open the session" really does come first after dinner.
+- **Plus 15** for this week's **focus projects** (up to three, picked in the weekly review). A Sunday review's picks apply from that evening.
 - **Energy** changes the mix. On a **Low** day, items with a ready first step get +6 and small one-offs +3, and big projects with no first step count half. On a **High** day, priority projects get another +4.
 
-Anything you've already touched today, or skipped with **Not today**, is left out until tomorrow. **Not this** hides a suggestion for three hours and shows the next one. Finished one-off tasks drop off the list.
+Anything you've already touched today, or skipped with **Not today**, is left out until tomorrow. **Not this** hides a suggestion for three hours and shows the next one. **Parked** projects are never suggested. Finished one-off tasks drop off the list.
 
 The weights live in [`src/renderer/scoring.mjs`](src/renderer/scoring.mjs) if you want to tune them.
 
@@ -59,6 +60,20 @@ Starting is the hardest part, so the Up next card is built around the first two 
 **Break it down for me** on the Up next card asks Claude for one first move you could do in under two minutes, plus up to four small next steps. **Use as first step** saves it as the project's next tiny step.
 
 It's off until you add your own Anthropic API key under **⋯ → AI helper**. The key is encrypted with Windows' data protection (Electron `safeStorage`) and stored as `ai-key.bin` in the data folder, never in `settings.json` or the backup. Only the project's title, its section name and its current first step are sent; nothing else leaves your machine. The code is in [`src/main/ai.js`](src/main/ai.js).
+
+## Evenings, rewards and the week
+
+The daily and weekly loop around the work. Times, nudges and the reward menu are under **⋯ → Evenings & rewards**. Evenings run late, so everything here treats 1 am as still the same evening; a new day starts at 4 am.
+
+- **Evening launch:** at project time (9 pm unless you change it) a card takes Up next's place: "How's the tank?" (Low, OK, Charged), one personal project with its two-minute first step, and **Start**. Sections whose name starts with "Work" are left out. If you wrote how a session on that project (or its section) felt, the card shows it back to you. **Something else** offers the next one, **Not tonight** puts Up next back.
+- **Reward menu:** a list you fill in, sized to the effort. A **small** reward for 10 minutes of focus, a **medium** one for a 25-minute session, and a **big** one the first time a day's focus passes an hour. What a session earned shows when it ends, and under Done today until you tick it off as enjoyed. It starts with a few placeholders; rename them to your own.
+- **How did it feel?** When a session ends you can leave one line about it. That line comes back at the next evening launch, as a reminder that starting is worth it.
+- **Wind-down** (11:30 pm, optional): what moved today, one line for the week's journal (it lands in **This week**), and tomorrow's first step for the last project you worked on. It never shows during a focus session.
+- **Weekly review** (Sunday evening, or Monday): a prompt on Up next, or **⋯ → Weekly review** any time. **Look back** at the last 7 days, **clear** the Inbox and park projects that have been quiet three weeks or more, then **look ahead**: pick up to three focus projects and give each a first step and a time. Monday is framed as a fresh start, whatever last week looked like.
+- **Stuck:** after you pass on something three times in two weeks, Up next asks once what's in the way. **Too big** or **Not sure what's next** asks the AI helper for a smaller first move (or opens the first step to shrink it), **Boring** turns it into a 5-minute race, and **Not now** rests it for three days with no penalty. It won't ask about the same thing again for two weeks.
+- **Welcome back:** a project you dropped two weeks or more ago comes back as a **fresh start**, with no day count, and asks for the smallest way back in.
+- **Warming tray dot:** the tray icon gets a dot that turns amber, orange, then red as your quietest personal project goes 3, 7 and 14 days untouched. Hover the icon to see which one.
+- **Nudges:** quiet notifications at project time, wind-down and your if-then cues. The evening ones wait until you're at the PC, and none are sent during a focus session. Choose **Off**, **Gentle**, **Firm** or **Compare both**, which alternates by day and logs whether a session started within the hour. After two weeks the weekly review says which style gets you started more.
 
 ## This week and Trends
 
@@ -128,7 +143,7 @@ There are two layers: fast unit tests for the logic, and end-to-end tests that d
 npm test
 ```
 
-Covers the suggestion logic (energy, cues, Not this, streak freezes), the AI request and response handling (with a stand-in client, no network), the measurement maths, the spreadsheet import (on a small made-up workbook) and the database layer (migrations and upgrades, touches, undo, delete and restore, linked measurements).
+Covers the suggestion logic (energy, cues, Not this, streak freezes, focus projects, parking), the evening and weekly rhythm (time windows past midnight, the weekly review, stuck and welcome back, the nudge experiment, the tray dot), the AI request and response handling (with a stand-in client, no network), the measurement maths, the spreadsheet import (on a small made-up workbook) and the database layer (migrations and upgrades, touches, undo, delete and restore, linked measurements, rewards, nudges).
 
 ### End-to-end tests (Playwright + Electron)
 
@@ -180,6 +195,10 @@ src/renderer/life.mjs   This week and Trends views
 src/renderer/scoring.mjs  Pure "what's next" logic
 src/renderer/pulse.mjs  Streaks, freezes, done today and the dashboard tiles
 src/renderer/start.css  Styles for the Phase 1 "help with starting" features
+src/renderer/rhythm.mjs Pure logic for evenings, rewards, the weekly review, stuck, nudges and the tray dot
+src/renderer/rhythm-ui.mjs  The evening cards, weekly review and Evenings & rewards panels
+src/renderer/rhythm.css Styles for the Phase 2 "rhythm" features
+src/main/traydot.js     Paints the warmth dot on the tray icon
 src/renderer/stats.mjs  Pure maths for measurements and trends
 test/                   node:test unit suites
 e2e/specs/              Playwright end-to-end specs, one file per feature
