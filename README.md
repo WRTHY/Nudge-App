@@ -66,7 +66,7 @@ Starting is the hardest part, so the Up next card is built around the first two 
 
 **Break it down for me** on the Up next card asks Claude for one first move you could do in under two minutes, plus up to four small next steps. **Use as first step** saves it as the project's next tiny step.
 
-It's off until you add your own Anthropic API key under **Settings → AI helper**. The key is encrypted with Windows' data protection (Electron `safeStorage`) and stored as `ai-key.bin` in the data folder, never in `settings.json` or the backup. Only the project's title, its section name and its current first step are sent; nothing else leaves your machine. The evening check-in (below) sends a little more, listed there. The code is in [`src/main/ai.js`](src/main/ai.js).
+It's off until you add your own Anthropic API key under **Settings → General → AI helper**. The key is encrypted with Windows' data protection (Electron `safeStorage`) and stored as `ai-key.bin` in the data folder, never in `settings.json` or the backup. Only the project's title, its section name and its current first step are sent; nothing else leaves your machine. The evening check-in (below) sends a little more, listed there. The code is in [`src/main/ai.js`](src/main/ai.js).
 
 ## Evenings, rewards and the week
 
@@ -84,7 +84,7 @@ The daily and weekly loop around the work. Times, nudges and the reward menu are
 
 ## Momentum: steps, badges and patterns
 
-The things that keep a project moving once it has started. Themes, badges, the playlist and the switches for this section are under **Settings → Look & badges**.
+The things that keep a project moving once it has started. Themes, badges, the playlist and the switches for this section are under **Settings → General → Look & badges**.
 
 - **Steps and milestones:** open a project to split it into small steps, and star the big moments as milestones. The row and Up next show a progress bar, and Up next names the next milestone. The first open step becomes the project's "Start with" step, and ticking it (from the edit panel, or **Done** next to it on Up next) moves on to the next one. Ticking a step counts as working on the project that day. A milestone goes into the week's journal, so it shows up on **Review** and on the Progress timeline.
 - **Celebrations:** a short burst of colour when you tick something, finish a session or reach a milestone. No sounds. It follows Windows' reduce-motion setting.

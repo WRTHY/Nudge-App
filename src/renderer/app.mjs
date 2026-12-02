@@ -649,7 +649,7 @@ function rowHtml(i, sections) {
           ${rs ? `<div class="days" role="group" aria-label="Repeat on">${daysHtml(repeatDays(i))}</div>` : ''}
           ${i.kind !== 'task' ? `<div class="cue-edit"><input data-f="cue" value="${esc(i.cue || '')}" aria-label="When (optional)" placeholder="When? e.g. after the dog walk"><input type="time" data-f="cueTime" value="${esc(i.cueTime || '')}" aria-label="Reminder time (optional)" title="Optional: a gentle reminder at this time, and it moves to the top for a few hours"></div>` : ''}
           ${project && !hasSteps ? momentum.stepsEditHtml(i) : ''}
-          ${i.kind !== 'task' ? `<label class="music-pick"><input type="checkbox" data-f="music"${i.music ? ' checked' : ''}> Play my playlist when I start this${momentumSettings(settings).playlist ? '' : ' (add one in Settings → Look &amp; badges)'}</label>` : ''}
+          ${i.kind !== 'task' ? `<label class="music-pick"><input type="checkbox" data-f="music"${i.music ? ' checked' : ''}> Play my playlist when I start this${momentumSettings(settings).playlist ? '' : ' (add one in Settings → General → Look &amp; badges)'}</label>` : ''}
           <button class="small" data-a="priority">${i.priority ? 'Remove priority' : 'Mark priority'}</button>
           ${project ? `<button class="small" data-a="park" title="Parked projects stay on the list but are never suggested">${i.parked ? 'Unpark' : 'Park'}</button>` : ''}
         </div>
@@ -1043,16 +1043,19 @@ $('sections').addEventListener('focusout', (e) => {
 
 /* ---------- settings: one page, grouped by job (replaces the ⋯ menu) ---------- */
 
-const PANES = ['general', 'evenings', 'look', 'ai', 'data'];
+const PANES = ['general', 'evenings', 'data'];
+// Look & badges and the AI helper live on General now; the old names jump to their part of it.
+const SUB = { look: 'momentumPanel', ai: 'aiPanel' };
 function showSettings(pane = 'general') {
+  const sub = SUB[pane];
   if (!PANES.includes(pane)) pane = 'general';
   $('settings').hidden = false;
   for (const t of document.querySelectorAll('[data-st]')) t.setAttribute('aria-selected', String(t.dataset.st === pane));
   for (const p of document.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== pane;
-  if (pane === 'general') renderGeneral();
+  if (pane === 'general') { renderGeneral(); momentum.renderPanel(); renderAi(sub === 'aiPanel'); }
   if (pane === 'evenings') rhythm.renderSettings();
-  if (pane === 'look') momentum.renderPanel();
-  if (pane === 'ai') renderAi();
+  if (sub) $(sub).scrollIntoView({ block: 'start' });
+  else $('stPanes').scrollTop = 0;
 }
 const closeSettings = () => { $('settings').hidden = true; };
 $('settingsBtn').onclick = () => showSettings('general');
@@ -1198,13 +1201,13 @@ $('dumpText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.c
 
 /* ---------- AI helper setup ---------- */
 
-async function renderAi() {
+async function renderAi(focusKey = true) {
   const st = await api.ai.status();
   aiReady = st.hasKey;
   $('aiState').textContent = st.hasKey ? 'A key is saved. "Break it down for me" shows on projects in Up next.' : 'No key saved yet.';
   $('aiClear').hidden = !st.hasKey;
   $('aiKey').value = '';
-  $('aiKey').focus();
+  if (focusKey) $('aiKey').focus();
 }
 $('aiClear').onclick = async () => { await api.ai.clearKey(); aiReady = false; closeSettings(); toast('AI key removed'); render(); };
 $('aiForm').onsubmit = async (e) => {
