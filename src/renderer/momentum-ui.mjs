@@ -185,7 +185,7 @@ export function createMomentum(deps) {
     const th = themes(unlockedKeys());
     const earned = list.filter((b) => b.earned).length;
     $('momentumBody').innerHTML = `
-      <h3 class="rs-h">Theme</h3>
+      <h3 class="rs-h">Accent colour</h3>
       <div class="theme-picks" role="radiogroup" aria-label="Colour theme">${th.map((t) => `<button type="button" class="theme-pick" data-accent="${t.key}" data-testid="theme-pick" aria-pressed="${s.accent === t.key}"${t.unlocked ? '' : ' disabled'} title="${t.unlocked ? t.label : `Unlock with the ${esc(t.needs)} badge`}"><i></i><span>${t.label}</span>${t.unlocked ? '' : `<small>${esc(t.needs)}</small>`}</button>`).join('')}</div>
       <h3 class="rs-h">Badges <span class="muted">${earned} of ${list.length}</span></h3>
       <div class="badge-grid">${list.map((b) => `<div class="badge${b.earned ? ' earned' : ''}" data-testid="badge" data-key="${b.key}" aria-label="${esc(b.label)}${b.earned ? ', earned' : `, ${b.have} of ${b.need}`}">
@@ -202,7 +202,7 @@ export function createMomentum(deps) {
       <div class="rs-grid">
         <label for="mxCelebrate">Celebrations</label><span class="rs-inline"><input id="mxCelebrate" type="checkbox"${s.celebrations ? ' checked' : ''}><span class="muted">A short burst when something moves</span></span>
         <label for="mxLearn">Learn from my history</label><span class="rs-inline"><input id="mxLearn" type="checkbox"${s.learning ? ' checked' : ''}><span class="muted">Suggest what usually moves at this time of day</span></span>
-        <label for="mxCheckIn">Evening check-in</label><span class="rs-inline"><input id="mxCheckIn" type="checkbox"${s.checkIn ? ' checked' : ''}><span class="muted">${deps.aiReady() ? 'A line from the AI as an evening session starts and ends' : 'Needs the AI helper (Settings → AI helper)'}</span></span>
+        <label for="mxCheckIn">Evening check-in</label><span class="rs-inline"><input id="mxCheckIn" type="checkbox"${s.checkIn ? ' checked' : ''}><span class="muted">${deps.aiReady() ? 'A line from the AI as an evening session starts and ends' : 'Needs the AI helper (further down this page)'}</span></span>
         <label for="mxNovelty">Daily variety</label><span class="rs-inline"><input id="mxNovelty" type="checkbox"${s.novelty ? ' checked' : ''}><span class="muted">New wording and textures from day to day</span></span>
       </div>`;
     for (const i of $('momentumBody').querySelectorAll('[data-pct]')) i.style.setProperty('--pct', `${i.dataset.pct}%`);

@@ -39,9 +39,10 @@ The weights live in [`src/renderer/scoring.mjs`](src/renderer/scoring.mjs) if yo
 - **Log from the add box:** right after the gym, type `ran 3 mi`, `squat 315` or `weight 182.4` and the button becomes **Log**: it logs to that measurement for today, with undo. Only words that name a measurement you track count, so ordinary tasks stay tasks. **Bench**, **deadlift** (`dl`) and **squat** work before they exist: the first log creates them (best weight, lb) in a **Lifts** group.
 - **Paste a list** into the add box and every line is saved, the same as a brain dump.
 - **Quick capture from anywhere:** press `Ctrl+Shift+Space` in any app to get a one-line box. Enter saves it to an **Inbox** at the top of Today, where one click files each item into a section. Start with `#music` (or the start of any section name) to file it straight away, and end with `!` for priority. If that shortcut is taken, the app falls back to `Ctrl+Alt+Space`, then `Ctrl+Alt+N`. The tray menu shows which one is active, and you can set your own with `captureShortcut` in `settings.json` in the data folder.
+- **Start opens the work:** give a project a file, folder or web link in its edit panel (**Open when I start**: paste a path, a link, or **Choose…**) and Start opens it for you, like your DAW session or the doc you're writing. Up next shows what it will open. A file that has moved is skipped quietly.
 - **Start** on the suggestion starts a short focus timer and counts as working on the project today. The length (**5**, **10** or **25** minutes) is **Focus length** in Settings → General; on a Low energy day it starts at 5. When time's up, a quiet notification tells you it counts, and you can keep going (+10 min) or stop.
 - **Pomodoro** (Settings → General): 25 minute rounds. A finished round offers a 5 minute break (15 after every fourth); when the break ends, the next round is one click.
-- **Next-up strip:** a slim bar that stays on top of every window (top-right of your main screen by default, drag it anywhere). It shows only the one thing to pick up next, or its first tiny step, with ▶ to start a focus session and ✓ for done. While a timer runs it shows the countdown. Click the text to open the app. × hides it; turn it back on from Settings → General or the tray (**Show next-up strip**).
+- **Next-up strip:** a slim bar that stays on top of every window (top-right of your main screen by default, drag it anywhere). It shows only the one thing to pick up next, or its first tiny step, with ▶ to start a focus session, ✓ for done, and ⏭ for Not now (it rests for a few hours and the next pick slides in). While a timer runs it shows the countdown. Click the text to open the app. × hides it; turn it back on from Settings → General or the tray (**Show next-up strip**).
 - Each project can have a **next tiny step**, shown as "Start with …" on the suggestion.
 - **Settings → Data → Export backup** saves everything as JSON.
 
@@ -66,7 +67,7 @@ Starting is the hardest part, so the Up next card is built around the first two 
 
 **Break it down for me** on the Up next card asks Claude for one first move you could do in under two minutes, plus up to four small next steps. **Use as first step** saves it as the project's next tiny step.
 
-It's off until you add your own Anthropic API key under **Settings → AI helper**. The key is encrypted with Windows' data protection (Electron `safeStorage`) and stored as `ai-key.bin` in the data folder, never in `settings.json` or the backup. Only the project's title, its section name and its current first step are sent; nothing else leaves your machine. The evening check-in (below) sends a little more, listed there. The code is in [`src/main/ai.js`](src/main/ai.js).
+It's off until you add your own Anthropic API key under **Settings → General → AI helper**. The key is encrypted with Windows' data protection (Electron `safeStorage`) and stored as `ai-key.bin` in the data folder, never in `settings.json` or the backup. Only the project's title, its section name and its current first step are sent; nothing else leaves your machine. The evening check-in (below) sends a little more, listed there. The code is in [`src/main/ai.js`](src/main/ai.js).
 
 ## Evenings, rewards and the week
 
@@ -84,7 +85,7 @@ The daily and weekly loop around the work. Times, nudges and the reward menu are
 
 ## Momentum: steps, badges and patterns
 
-The things that keep a project moving once it has started. Themes, badges, the playlist and the switches for this section are under **Settings → Look & badges**.
+The things that keep a project moving once it has started. Themes, badges, the playlist and the switches for this section are under **Settings → General → Look & badges**.
 
 - **Steps and milestones:** open a project to split it into small steps, and star the big moments as milestones. The row and Up next show a progress bar, and Up next names the next milestone. The first open step becomes the project's "Start with" step, and ticking it (from the edit panel, or **Done** next to it on Up next) moves on to the next one. Ticking a step counts as working on the project that day. A milestone goes into the week's journal, so it shows up on **Review** and on the Progress timeline.
 - **Celebrations:** a short burst of colour when you tick something, finish a session or reach a milestone. No sounds. It follows Windows' reduce-motion setting.

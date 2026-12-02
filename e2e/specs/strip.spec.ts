@@ -61,9 +61,23 @@ test.describe('next-up strip', () => {
     await expect(nudge.doneToday.getByTestId('done-chip')).toHaveText(['Write the newsletter']);
   });
 
+  test('Not now passes on the pick for now, here and in the main window', async ({ app, nudge }) => {
+    const strip = await Strip.find(app);
+    await expect(strip.title).toHaveText('Open the draft · Write the newsletter');
+    await strip.button('Not now').click();
+    await expect(strip.label).toHaveText('Next');
+    await expect(strip.title).toHaveText('Tidy the studio');
+    await nudge.upNext.expectSuggesting('Tidy the studio');
+    // Passing isn't doing: nothing is logged.
+    await expect(nudge.doneToday.getByTestId('done-chip')).toHaveCount(0);
+  });
+
   test('Hide closes the strip and remembers it', async ({ app, dataDir }) => {
     const strip = await Strip.find(app);
-    await Promise.all([strip.page.waitForEvent('close'), strip.button('Hide strip').click()]);
+    // The click closes the very window it lands in, so Playwright can see the page go away mid-click.
+    // That's the expected outcome here; any other error still fails the test.
+    const click = strip.button('Hide strip').click().catch((e) => { if (!/closed/.test(String(e))) throw e; });
+    await Promise.all([strip.page.waitForEvent('close'), click]);
     await expect.poll(() => readSettings(dataDir).strip).toBe(false);
   });
 });

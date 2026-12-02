@@ -58,7 +58,7 @@ test.describe('AI breakdown (Anthropic API mocked)', () => {
     test('shows a readable error when the API rejects the key', async ({ nudge, anthropic }) => {
       anthropic.replyWithError(401, 'invalid x-api-key');
       await nudge.upNext.breakItDown();
-      await expect(nudge.upNext.aiSteps.locator('.ai-err')).toHaveText('The API key was rejected. Check it in Settings → AI helper.');
+      await expect(nudge.upNext.aiSteps.locator('.ai-err')).toHaveText('The API key was rejected. Check it in Settings → General → AI helper.');
       await nudge.upNext.aiSteps.getByRole('button', { name: 'Close' }).click();
       await expect(nudge.upNext.aiSteps).toHaveCount(0);
     });

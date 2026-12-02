@@ -348,3 +348,10 @@ h1 {
 .edit-more-body { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 6px; }
 .edit-more-body .cue-edit, .edit-more-body .steps-edit, .edit-more-body .music-pick { flex-basis: 100%; }
 .edit-actions { flex-basis: 100%; display: flex; gap: 6px; justify-content: flex-end; }
+
+/* Start opens the project's work */
+.work-on { text-transform: none; letter-spacing: 0; font-size: 12px; margin-left: auto; margin-right: 6px; color: rgb(255 255 255 / .85); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.music-on + .work-on { margin-left: 0; }
+.work-edit { display: flex; gap: 6px; flex: 1 1 100%; }
+.work-edit input { flex: 1 1 auto; min-width: 0; }
+.work-edit .small { white-space: nowrap; flex: none; }

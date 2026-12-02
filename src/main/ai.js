@@ -211,7 +211,7 @@ async function review({ context, history, ids }, deps) {
 
 async function send(body, { keys, makeClient }) {
   const key = keys.get();
-  if (!key) throw new Error('Add your Anthropic API key first (Settings → AI helper).');
+  if (!key) throw new Error('Add your Anthropic API key first (Settings → General → AI helper).');
   const client = makeClient(key);
   let res;
   try {
@@ -219,7 +219,7 @@ async function send(body, { keys, makeClient }) {
     res = await client.beta.messages.create({ ...body, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
   } catch (e) {
     const status = e && e.status;
-    if (status === 401) throw new Error('The API key was rejected. Check it in Settings → AI helper.');
+    if (status === 401) throw new Error('The API key was rejected. Check it in Settings → General → AI helper.');
     if (status === 429) throw new Error('Too many requests right now. Try again in a minute.');
     if (status >= 500) throw new Error('The AI service is having trouble. Try again shortly.');
     throw new Error(`Couldn't reach the AI: ${e && e.message ? e.message : e}`);

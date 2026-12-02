@@ -83,10 +83,13 @@ export class NudgePage {
   }
 
   /** The gear opens Settings; each job has its own section. */
+  /** Settings has three tabs; Look & badges and AI helper are parts of General. */
   async openSettings(pane: SettingsPane = 'General') {
+    const tab = pane === 'Look & badges' || pane === 'AI helper' ? 'General' : pane;
     if (!(await this.settings.isVisible())) await this.page.getByTestId('settings-button').click();
-    await this.settings.getByRole('tab', { name: pane, exact: true }).click();
-    await expect(this.settings.getByRole('tab', { name: pane, exact: true })).toHaveAttribute('aria-selected', 'true');
+    await this.settings.getByRole('tab', { name: tab, exact: true }).click();
+    await expect(this.settings.getByRole('tab', { name: tab, exact: true })).toHaveAttribute('aria-selected', 'true');
+    if (tab !== pane) await this.settings.getByRole('heading', { name: pane, exact: true }).scrollIntoViewIfNeeded();
   }
   async closeSettings() {
     await this.settings.getByRole('button', { name: 'Done', exact: true }).click();

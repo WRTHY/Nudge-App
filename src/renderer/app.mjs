@@ -376,7 +376,7 @@ function renderNext(sections, items) {
   const cueLine = item.cue || item.cueTime ? '<p class="cue-line">When: <span class="cue-text"></span></p>' : '';
   el.className = `next ${welcome ? 'welcome' : freshness(item)}`;
   const cur = momentum.currentStep(item);
-  el.innerHTML = `<div class="next-label"><span>${welcome ? 'Welcome back' : momentum.look().label}</span>${item.music && momentumSettings(settings).playlist ? '<span class="music-on" title="Your playlist opens when you start" data-testid="music-on">♪ Playlist</span>' : ''}<span class="chip"></span></div>
+  el.innerHTML = `<div class="next-label"><span>${welcome ? 'Welcome back' : momentum.look().label}</span>${item.music && momentumSettings(settings).playlist ? '<span class="music-on" title="Your playlist opens when you start" data-testid="music-on">♪ Playlist</span>' : ''}${item.work ? `<span class="work-on" data-testid="work-on" title="Start opens ${esc(item.work)}">↗ ${esc(workName(item.work))}</span>` : ''}<span class="chip"></span></div>
     <p class="next-title"></p>
     <p class="next-why"></p>
     ${cueLine}
@@ -575,6 +575,12 @@ function renderSections(sections, items) {
   markDropped();
 }
 
+/** A short name for a project's work: the file or folder name, or the site for a link. */
+function workName(w) {
+  if (/^https?:\/\//i.test(w)) { try { return new URL(w).hostname.replace(/^www\./, ''); } catch { return w; } }
+  return String(w).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || w;
+}
+
 /* To do / In progress / Done. Labels only show once a section holds more than one kind,
    so a section of only open projects looks as it always did. */
 const GROUP = { doing: 'In progress', todo: 'To do' };
@@ -641,6 +647,7 @@ function rowHtml(i, sections) {
       <input data-f="title" value="${esc(i.title)}" aria-label="Title">
       <input data-f="nextStep" value="${esc(i.nextStep || '')}" aria-label="Next tiny step" placeholder="Next tiny step (optional)">
       <select data-f="sectionId" aria-label="Section">${sections.map((s) => `<option value="${s.id}"${s.id === i.sectionId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+      ${i.kind !== 'task' ? `<div class="work-edit"><input data-f="work" value="${esc(i.work || '')}" aria-label="Open when I start" placeholder="Start opens… a file, folder or link (optional)"><button class="small" data-a="pickWork" title="Choose a file">Choose…</button></div>` : ''}
       ${hasSteps ? momentum.stepsEditHtml(i) : ''}
       <details class="edit-more" data-testid="edit-more"${openMore.has(i.id) ? ' open' : ''}>
         <summary>More</summary>
@@ -649,7 +656,7 @@ function rowHtml(i, sections) {
           ${rs ? `<div class="days" role="group" aria-label="Repeat on">${daysHtml(repeatDays(i))}</div>` : ''}
           ${i.kind !== 'task' ? `<div class="cue-edit"><input data-f="cue" value="${esc(i.cue || '')}" aria-label="When (optional)" placeholder="When? e.g. after the dog walk"><input type="time" data-f="cueTime" value="${esc(i.cueTime || '')}" aria-label="Reminder time (optional)" title="Optional: a gentle reminder at this time, and it moves to the top for a few hours"></div>` : ''}
           ${project && !hasSteps ? momentum.stepsEditHtml(i) : ''}
-          ${i.kind !== 'task' ? `<label class="music-pick"><input type="checkbox" data-f="music"${i.music ? ' checked' : ''}> Play my playlist when I start this${momentumSettings(settings).playlist ? '' : ' (add one in Settings → Look &amp; badges)'}</label>` : ''}
+          ${i.kind !== 'task' ? `<label class="music-pick"><input type="checkbox" data-f="music"${i.music ? ' checked' : ''}> Play my playlist when I start this${momentumSettings(settings).playlist ? '' : ' (add one in Settings → General → Look &amp; badges)'}</label>` : ''}
           <button class="small" data-a="priority">${i.priority ? 'Remove priority' : 'Mark priority'}</button>
           ${project ? `<button class="small" data-a="park" title="Parked projects stay on the list but are never suggested">${i.parked ? 'Unpark' : 'Park'}</button>` : ''}
         </div>
@@ -985,6 +992,7 @@ $('sections').addEventListener('click', (e) => {
     case 'open': openItem = openItem === item.id ? null : item.id; render(); break;
     case 'priority': act(() => api.updateItem(item.id, { priority: item.priority ? 0 : 1 })); break;
     case 'finish': finish(item); break;
+    case 'pickWork': api.pickWork().then((w) => { if (w) act(() => api.updateItem(item.id, { work: w })); }); break;
     case 'park': act(() => api.updateItem(item.id, { parked: !item.parked })); toast(item.parked ? `Unparked ${item.title}` : `Parked ${item.title}. It won't be suggested.`); break;
     case 'delete': deleteItem(item); break;
   }
@@ -1018,7 +1026,7 @@ $('sections').addEventListener('change', (e) => {
   if (!f || !row) return;
   if (f === 'music') { act(() => api.updateItem(Number(row.dataset.id), { music: e.target.checked })); return; }
   let v = e.target.value.trim();
-  if (f === 'nextStep' || f === 'cue' || f === 'cueTime') { act(() => api.updateItem(Number(row.dataset.id), { [f]: v })); return; }
+  if (f === 'nextStep' || f === 'cue' || f === 'cueTime' || f === 'work') { act(() => api.updateItem(Number(row.dataset.id), { [f]: v })); return; }
   if (!v) return;
   if (f === 'sectionId') v = Number(v);
   const id = Number(row.dataset.id);
@@ -1043,16 +1051,19 @@ $('sections').addEventListener('focusout', (e) => {
 
 /* ---------- settings: one page, grouped by job (replaces the ⋯ menu) ---------- */
 
-const PANES = ['general', 'evenings', 'look', 'ai', 'data'];
+const PANES = ['general', 'evenings', 'data'];
+// Look & badges and the AI helper live on General now; the old names jump to their part of it.
+const SUB = { look: 'momentumPanel', ai: 'aiPanel' };
 function showSettings(pane = 'general') {
+  const sub = SUB[pane];
   if (!PANES.includes(pane)) pane = 'general';
   $('settings').hidden = false;
   for (const t of document.querySelectorAll('[data-st]')) t.setAttribute('aria-selected', String(t.dataset.st === pane));
   for (const p of document.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== pane;
-  if (pane === 'general') renderGeneral();
+  if (pane === 'general') { renderGeneral(); momentum.renderPanel(); renderAi(sub === 'aiPanel'); }
   if (pane === 'evenings') rhythm.renderSettings();
-  if (pane === 'look') momentum.renderPanel();
-  if (pane === 'ai') renderAi();
+  if (sub) $(sub).scrollIntoView({ block: 'start' });
+  else $('stPanes').scrollTop = 0;
 }
 const closeSettings = () => { $('settings').hidden = true; };
 $('settingsBtn').onclick = () => showSettings('general');
@@ -1198,13 +1209,13 @@ $('dumpText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.c
 
 /* ---------- AI helper setup ---------- */
 
-async function renderAi() {
+async function renderAi(focusKey = true) {
   const st = await api.ai.status();
   aiReady = st.hasKey;
   $('aiState').textContent = st.hasKey ? 'A key is saved. "Break it down for me" shows on projects in Up next.' : 'No key saved yet.';
   $('aiClear').hidden = !st.hasKey;
   $('aiKey').value = '';
-  $('aiKey').focus();
+  if (focusKey) $('aiKey').focus();
 }
 $('aiClear').onclick = async () => { await api.ai.clearKey(); aiReady = false; closeSettings(); toast('AI key removed'); render(); };
 $('aiForm').onsubmit = async (e) => {

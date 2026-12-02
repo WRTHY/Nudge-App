@@ -6,7 +6,9 @@
 .st-nav { display: flex; flex-direction: column; gap: 2px; align-self: start; }
 .st-nav button { text-align: left; border: 0; background: none; padding: 8px 10px; color: var(--mute); font: 500 13.5px var(--font); border-radius: var(--radius-xs); }
 .st-nav button[aria-selected="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgb(0 0 0 / .18); }
-.st-pane { display: grid; gap: 10px; align-content: start; overflow: auto; min-height: 0; padding-right: 4px; }
+.st-panes { overflow: auto; min-height: 0; padding-right: 4px; display: grid; gap: 18px; align-content: start; }
+.st-pane { display: grid; gap: 10px; align-content: start; }
+.st-sub { padding-top: 14px; border-top: 1px solid var(--line); }
 .st-pane .mx-body, .st-pane #rhythmBody { display: grid; gap: 10px; }
 .st-pane p { margin: 0; }
 .st-actions { display: flex; flex-wrap: wrap; gap: 8px; }

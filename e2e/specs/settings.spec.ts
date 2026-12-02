@@ -6,12 +6,17 @@ test.describe('settings', () => {
   test('the gear opens one page with a section per job, and Done closes it', async ({ nudge }) => {
     await expect(nudge.page.getByTestId('menu-button')).toHaveCount(0);
     await nudge.openSettings();
-    await expect(nudge.settings.getByRole('tab')).toHaveText(['General', 'Evenings & rewards', 'Look & badges', 'AI helper', 'Data']);
+    await expect(nudge.settings.getByRole('tab')).toHaveText(['General', 'Evenings & rewards', 'Data']);
     await expect(nudge.page.getByTestId('general-settings')).toBeVisible();
+    // Look & badges and the AI helper are parts of General, not tabs of their own.
+    await expect(nudge.settings.getByRole('heading', { name: 'Look & badges' })).toBeAttached();
+    await expect(nudge.settings.getByRole('heading', { name: 'AI helper' })).toBeAttached();
+    await expect(nudge.page.getByTestId('ai-helper')).toBeAttached();
 
     await nudge.openSettings('Evenings & rewards');
     await expect(nudge.rhythmSettings.root).toBeVisible();
     await expect(nudge.page.getByTestId('general-settings')).toBeHidden();
+    await expect(nudge.page.getByTestId('momentum-settings')).toBeHidden();
     await nudge.openSettings('Data');
     await expect(nudge.settings.getByRole('button', { name: 'Export backup…' })).toBeVisible();
 
