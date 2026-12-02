@@ -325,3 +325,16 @@ h1 {
   .segs i:nth-child(5) { animation-delay: 120ms; } .segs i:nth-child(6) { animation-delay: 150ms; } .segs i:nth-child(7) { animation-delay: 180ms; }
   @keyframes seg-in { from { transform: scaleY(.3); opacity: 0; } to { transform: none; opacity: 1; } }
 }
+
+/* To do / In progress / Done inside a section */
+.section .group-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); padding: 10px 0 2px; }
+.section .section-head + .group-label { padding-top: 2px; }
+.section-done { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
+.section-done summary { cursor: pointer; list-style: none; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); padding: 4px 0; display: flex; align-items: center; gap: 6px; }
+.section-done summary::-webkit-details-marker { display: none; }
+.section-done summary::before { content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .2s var(--spring, ease); }
+.section-done[open] summary::before { transform: rotate(45deg); }
+.section-done .count { font-weight: 500; letter-spacing: 0; }
+.done-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 0; font-size: 13px; color: var(--mute); }
+.done-row .title { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--mute) 60%, transparent); overflow-wrap: anywhere; }
+.done-row .age { font-size: 12px; }
