@@ -1,0 +1,99 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+import { UpNextCard } from './UpNextCard';
+import { Sections } from './Sections';
+import { AiHelper, BrainDump, Pulse, Toast } from './Panels';
+import { ThisWeek, Trends } from './LifeViews';
+import { dragAndDrop } from '../support/drag';
+
+type MenuItem = 'Quick capture…' | 'Brain dump…' | 'New section' | 'Export backup…' | 'AI helper…';
+type Tab = 'Projects' | 'This week' | 'Trends';
+type Kind = 'Ongoing' | 'One-off' | 'Repeats';
+
+/**
+ * The main Nudge window. Composes one object per area of the screen, so specs read as
+ * what a person does: `nudge.upNext.start()`, `nudge.sections.dragRow(...)`.
+ */
+export class NudgePage {
+  readonly upNext: UpNextCard;
+  readonly sections: Sections;
+  readonly pulse: Pulse;
+  readonly toast: Toast;
+  readonly brainDump: BrainDump;
+  readonly aiHelper: AiHelper;
+  readonly thisWeek: ThisWeek;
+  readonly trends: Trends;
+
+  readonly energy: Locator;
+  readonly inbox: Locator;
+  readonly doneToday: Locator;
+  readonly routines: Locator;
+  readonly addInput: Locator;
+  readonly addHint: Locator;
+  readonly themeSwitch: Locator;
+
+  constructor(readonly page: Page) {
+    this.upNext = new UpNextCard(page);
+    this.sections = new Sections(page);
+    this.pulse = new Pulse(page);
+    this.toast = new Toast(page);
+    this.brainDump = new BrainDump(page);
+    this.aiHelper = new AiHelper(page);
+    this.thisWeek = new ThisWeek(page);
+    this.trends = new Trends(page);
+    this.energy = page.getByTestId('energy');
+    this.inbox = page.getByTestId('inbox');
+    this.doneToday = page.getByTestId('done-today');
+    this.routines = page.getByTestId('routines');
+    this.addInput = page.getByRole('combobox', { name: 'New item' });
+    this.addHint = page.locator('#addHint');
+    this.themeSwitch = page.getByTestId('theme-switch');
+  }
+
+  /** The app has loaded its data and drawn the first render. */
+  async ready() {
+    // app.mjs sets <body data-ready> once its startup loads have all settled.
+    await expect(this.page.locator('body')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+    await expect(this.page.getByTestId('up-next').locator('.next-label')).toBeVisible();
+    await expect(this.page.getByTestId('pulse').getByTestId('streak')).toBeVisible();
+  }
+
+  async openMenu(item: MenuItem) {
+    await this.page.getByTestId('menu-button').click();
+    await this.page.getByTestId('menu').getByRole('button', { name: item }).click();
+  }
+
+  async pickTheme(label: 'Auto' | 'Light' | 'Dark') {
+    await this.page.getByTestId('menu-button').click();
+    await this.page.getByRole('radiogroup', { name: 'Theme' }).getByRole('button', { name: label, exact: true }).click();
+  }
+
+  /** The theme actually applied to the page: 'light' | 'dark' | undefined (following Windows). */
+  async appliedTheme() { return this.page.locator('html').getAttribute('data-theme'); }
+
+  async goTo(tab: Tab) {
+    await this.page.getByRole('tab', { name: tab }).click();
+    await expect(this.page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
+  }
+
+  async setEnergy(level: 'Low' | 'OK' | 'Charged') {
+    await this.energy.getByRole('button', { name: level, exact: true }).click();
+  }
+  energyButton(level: 'Low' | 'OK' | 'Charged') { return this.energy.getByRole('button', { name: level, exact: true }); }
+
+  /** Type into the smart adder and submit. Section and kind are optional overrides. */
+  async add(text: string, opts: { section?: string; kind?: Kind } = {}) {
+    await this.addInput.fill(text);
+    if (opts.section) await this.page.getByTestId('add-form').getByRole('combobox', { name: 'Section' }).selectOption({ label: opts.section });
+    if (opts.kind) await this.page.getByTestId('add-form').getByRole('button', { name: opts.kind, exact: true }).click();
+    await this.page.getByTestId('add-form').getByRole('button', { name: 'Add', exact: true }).click();
+  }
+
+  inboxRow(title: string) { return this.inbox.getByTestId('inbox-row').filter({ hasText: title }); }
+  /** Drag an Inbox item by its title (the row's middle is covered by its file-to buttons). */
+  async dragInboxItem(title: string, section: string) {
+    await dragAndDrop(this.page, this.inboxRow(title).locator('.title'), this.sections.section(section), (b) => ({ x: 40, y: b.height - 8 }));
+  }
+  async fileInboxItem(title: string, section: string) {
+    await this.inboxRow(title).getByRole('button', { name: section, exact: true }).click();
+  }
+}

@@ -1,0 +1,105 @@
+// Builds a test's database before the app starts, using the app's own data layer (src/main/db.js),
+// so seeded data always matches the real schema and migrations.
+//
+// The data layer takes a clock, so a seed can travel back in time: `s.on(3).touch(id)` logs work
+// three days ago. That is how streaks, freezes, staleness and Trends are tested without waiting
+// or mocking Date in the app.
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { openDatabase } = require('../../src/main/db') as { openDatabase: (file: string, o?: { now?: () => number }) => Promise<NudgeDb> };
+
+export interface Section { id: number; name: string }
+export interface NudgeDb {
+  snapshot(): { sections: Section[]; items: Array<{ id: number; title: string; sectionId: number }> };
+  addSection(name: string): number;
+  addItem(item: { sectionId: number; title: string; kind?: 'project' | 'task'; priority?: number; repeatDays?: number[] | null }): number;
+  updateItem(id: number, fields: Record<string, unknown>): void;
+  touch(id: number): number;
+  deleteItem(id: number): void;
+  addMetric(m: Record<string, unknown>): number;
+  logEntry(metricId: number, value: number, day: string, note?: string): number;
+  close(): void;
+}
+
+const DAY = 86_400_000;
+/** Local noon, `daysAgo` days back: far from midnight, so the day never flips mid-test. */
+export const noonDaysAgo = (daysAgo: number) => {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  return d.getTime() - daysAgo * DAY;
+};
+export const dayKey = (ts: number) => {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+export class Seeder {
+  private clock = Date.now();
+  constructor(readonly db: NudgeDb) {}
+  get now() { return this.clock; }
+
+  /** Run the next writes as if it were `daysAgo` days ago (0 = right now). Chainable. */
+  on(daysAgo: number) { this.clock = daysAgo === 0 ? Date.now() : noonDaysAgo(daysAgo); return this; }
+
+  section(name: string): number {
+    const found = this.db.snapshot().sections.find((s) => s.name === name);
+    return found ? found.id : this.db.addSection(name);
+  }
+
+  /** Add an item. Defaults to an ongoing project with a ready first step, created 30 days ago. */
+  item(title: string, opts: { section?: string; kind?: 'project' | 'task'; priority?: boolean; nextStep?: string | null; repeatDays?: number[]; createdDaysAgo?: number } = {}) {
+    const keep = this.clock;
+    this.on(opts.createdDaysAgo ?? 30);
+    const id = this.db.addItem({
+      sectionId: this.section(opts.section ?? 'Work'),
+      title,
+      kind: opts.kind ?? 'project',
+      priority: opts.priority ? 1 : 0,
+      repeatDays: opts.repeatDays ?? null,
+    });
+    const step = opts.nextStep === undefined ? (opts.kind === 'task' ? null : 'Open the file') : opts.nextStep;
+    if (step) this.db.updateItem(id, { nextStep: step });
+    this.clock = keep;
+    return id;
+  }
+
+  touch(id: number) { this.db.touch(id); return this; }
+
+  /** Log work on `id` on each of these days (counted back from today). */
+  touchOn(id: number, daysAgo: number[]) {
+    const keep = this.clock;
+    for (const d of daysAgo) { this.on(d); this.db.touch(id); }
+    this.clock = keep;
+    return this;
+  }
+
+  /** Remove the starter "Record a MM" routine so suggestions are predictable. */
+  withoutStarterRoutine() {
+    const mm = this.db.snapshot().items.find((i) => i.title === 'Record a MM');
+    if (mm) this.db.deleteItem(mm.id);
+    return this;
+  }
+}
+
+export type SeedFn = (s: Seeder) => void | Promise<void>;
+
+export async function seedDatabase(dataDir: string, build: SeedFn) {
+  fs.mkdirSync(dataDir, { recursive: true });
+  let seeder: Seeder | null = null;
+  const db = await openDatabase(path.join(dataDir, 'tracker.sqlite'), { now: () => (seeder ? seeder.now : Date.now()) });
+  seeder = new Seeder(db);
+  await build(seeder);
+  db.close();
+}
+
+export function writeSettings(dataDir: string, settings: Record<string, unknown>) {
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify(settings, null, 2));
+}
+
+export function readSettings(dataDir: string): Record<string, unknown> {
+  try { return JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8')); } catch { return {}; }
+}

@@ -14,6 +14,8 @@ const VERSION = app.getVersion();
 // The app was called Task Tracker before it became Nudge. Pin the data folder so a rename never
 // strands anyone's database: use whichever existing folder already holds it, else the original name.
 (function pinDataFolder() {
+  // NUDGE_DATA_DIR points the app at another folder: the end-to-end tests give each test its own.
+  if (process.env.NUDGE_DATA_DIR) { app.setPath('userData', path.resolve(process.env.NUDGE_DATA_DIR)); return; }
   const appData = app.getPath('appData');
   const candidates = ['desktop-task-tracker', 'Task Tracker', 'Nudge'].map((n) => path.join(appData, n));
   const found = candidates.find((d) => fs.existsSync(path.join(d, 'tracker.sqlite')));

@@ -1,0 +1,69 @@
+# Nudge end-to-end tests
+
+Playwright drives the real Electron app. See the main [README](../README.md#end-to-end-tests-playwright--electron) for how to run them.
+
+## Layout
+
+```
+e2e/
+  fixtures.ts            test.extend(): dataDir, seed, settings, anthropic, app, window, nudge, relaunch
+  pages/                 page objects (one per area of the screen, composed in NudgePage)
+  specs/                 one spec file per feature
+  support/seed.ts        build the database before launch, with time travel
+  support/mock-anthropic.ts   local stand-in for the Anthropic Messages API
+  support/drag.ts        HTML5 drag and drop that can scroll mid-drag
+```
+
+## Writing a test
+
+```ts
+import { test, expect, withData } from '../fixtures';
+
+test.describe('Not this', () => {
+  test.use(withData((s) => {
+    s.withoutStarterRoutine();
+    s.touchOn(s.item('Write the newsletter'), [10]);
+    s.touchOn(s.item('Fix the invoice template'), [6]);
+  }));
+
+  test('shows the next suggestion', async ({ nudge }) => {
+    await nudge.upNext.notThis();
+    await nudge.upNext.expectSuggesting('Fix the invoice template');
+  });
+});
+```
+
+- **Arrange with `withData`, not the UI.** Seed what the test needs, then only drive the UI for the behaviour under test.
+- **Dates are relative.** `s.on(3)` or `s.touchOn(id, [3])` means three days ago at local noon, so tests never break at midnight or on a particular weekday.
+- **Settings** go in with `test.use({ settings: { ... } })`. The default turns the next-up strip off and pins the light theme.
+- **Restarts:** call `const again = await relaunch()` to quit and reopen on the same data.
+- **Other windows:** `QuickCapture.find(app)` and `Strip.find(app)`.
+- **AI:** queue replies with `anthropic.replyWithSteps(...)` or `anthropic.replyWithError(401)`; assert on `anthropic.requests`. An unexpected call gets an error reply, so it can't pass silently. Call `useKeyStorage(app)` before saving a key, so it also works on machines without an OS keyring.
+- **Assertions:** use web-first `expect(locator)` assertions (they wait). Use `expect.poll` for values read with `evaluate` or `allInnerTexts`. No fixed sleeps.
+
+## Locators and `data-testid` conventions
+
+1. **Role and accessible name first:** `getByRole('button', { name: 'Not this' })`, `getByLabel('Anthropic API key')`. This also keeps the app accessible. If a control has no text, give it an `aria-label`.
+2. **`data-testid` for containers and repeated rows**, where a role isn't unique or meaningful. Kebab-case, named for what it *is*, never how it looks: `up-next`, not `violet-card`.
+3. **Repeated rows** carry a testid plus their id: `data-testid="item-row" data-id="12"`. Pick a specific one by its text through the page object (`sections.row('Run')`).
+4. **Scope inside the container**, then use roles: `page.getByTestId('up-next').getByRole('button', { name: 'Start 10 min' })`.
+5. **CSS classes are a last resort** and only inside page objects, never in specs.
+
+Current testids:
+
+| Area | testid |
+|---|---|
+| Header | `theme-switch`, `menu-button`, `menu` |
+| Up next | `up-next`, `energy`, `focus-clock`, `next-step-form`, `ai-steps` |
+| Dashboard | `pulse`, `streak`, `streak-freezes`, `streak-days`, `week-coverage`, `section-health`, `momentum` |
+| Lists | `routines`, `routine`, `done-today`, `done-chip`, `inbox`, `inbox-row`, `add-form`, `sections`, `section`, `item-row` |
+| Overlays | `brain-dump`, `ai-helper`, `toast` |
+| Tabs | `view-week`, `metric`, `metric-form`, `journal`, `view-trends`, `trend-card` |
+| Other windows | `quick-capture`, `next-up-strip` |
+
+## Adding coverage for a new feature
+
+1. Give each new panel or card a `data-testid`, and each repeated row one plus `data-id`.
+2. Add a page object in `pages/` (or a getter on an existing one) and expose it from `NudgePage`.
+3. Add `specs/<feature>.spec.ts`. Seed with `withData`; mock any network.
+4. If the feature depends on time of day (like the evening launch), drive it from seeded data or a setting, not by waiting.

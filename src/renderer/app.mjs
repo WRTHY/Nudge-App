@@ -112,20 +112,20 @@ function renderPulse(sections, items) {
   const total14 = days.reduce((a, b) => a + b, 0);
   const el = $('pulse');
   el.innerHTML = `
-    <div class="tile tile-streak">
-      <span class="tile-head"><span class="tile-label">Streak</span><span class="freeze" title="Streak freezes cover a day with nothing moved. You earn one every 7 active days (up to 2). Next one in ${st.earnIn} active day${st.earnIn === 1 ? '' : 's'}." aria-label="${st.freezes} streak freezes">${FREEZE_ICON}${st.freezes}</span></span>
+    <div class="tile tile-streak" data-testid="streak">
+      <span class="tile-head"><span class="tile-label">Streak</span><span class="freeze" data-testid="streak-freezes" title="Streak freezes cover a day with nothing moved. You earn one every 7 active days (up to 2). Next one in ${st.earnIn} active day${st.earnIn === 1 ? '' : 's'}." aria-label="${st.freezes} streak freezes">${FREEZE_ICON}${st.freezes}</span></span>
       <b>${run}<small>${run === 1 ? ' day' : ' days'}</small></b>
-      <span class="segs" aria-label="Days with something moved, last 7">${week.map((n, i) => `<i class="${n ? 'on' : frozen.has(last7[i]) ? 'frz' : ''}${i === 6 ? ' today' : ''}"${frozen.has(last7[i]) ? ' title="Covered by a streak freeze"' : ''}></i>`).join('')}</span>
+      <span class="segs" data-testid="streak-days" aria-label="Days with something moved, last 7">${week.map((n, i) => `<i class="${n ? 'on' : frozen.has(last7[i]) ? 'frz' : ''}${i === 6 ? ' today' : ''}"${frozen.has(last7[i]) ? ' title="Covered by a streak freeze"' : ''}></i>`).join('')}</span>
     </div>
-    <div class="tile tile-ring">
+    <div class="tile tile-ring" data-testid="week-coverage">
       <span class="ring" role="img" aria-label="${cov.pct}% of your projects moved this week"><b>${cov.pct}<small>%</small></b></span>
       <span class="ring-text"><span class="tile-label">This week</span><span class="tile-sub">${cov.moved} of ${cov.total} moved</span></span>
     </div>
-    <div class="tile tile-health">
+    <div class="tile tile-health" data-testid="section-health">
       <span class="tile-head"><span class="tile-label">Sections</span></span>
       ${health.map((h) => `<span class="health-row" data-s="${h.status}"><i></i><span class="hn">${esc(h.name)}</span><span class="ht">${h.text}</span></span>`).join('') || '<span class="tile-sub">No sections yet</span>'}
     </div>
-    <div class="tile tile-chart">
+    <div class="tile tile-chart" data-testid="momentum">
       <span class="tile-head"><span class="tile-label">Momentum</span><span class="tile-sub">${total14} moves · 14 days</span></span>
       <svg class="area" viewBox="0 0 280 64" preserveAspectRatio="none" aria-hidden="true">
         <defs><linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s0"/><stop offset="1" class="s1"/></linearGradient></defs>
@@ -160,7 +160,7 @@ function renderDone(items) {
   el.hidden = !list.length;
   if (!list.length) return;
   el.innerHTML = `<div class="done-head"><h3>Done today</h3><span class="done-count">${list.length}</span></div>
-    <div class="done-list">${list.map((i) => `<span class="done-chip">${CHECK}${esc(i.title)}</span>`).join('')}</div>`;
+    <div class="done-list">${list.map((i) => `<span class="done-chip" data-testid="done-chip">${CHECK}${esc(i.title)}</span>`).join('')}</div>`;
 }
 
 const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -171,7 +171,7 @@ function renderFocus(el, item) {
   el.innerHTML = `<div class="next-label"><span>${done ? `${focus.minutes} minutes done. That's a win.` : 'Focusing'}</span><span class="chip">${done ? 'Logged for today' : 'Counts already'}</span></div>
     <p class="next-title"></p>
     ${item && item.nextStep ? '<div class="step"><span class="step-label">Start with</span><span class="step-text"></span></div>' : ''}
-    <div class="clock" id="clockRing"><span class="clock-face"><span class="clock-label">Focus</span><b id="clock">${done ? 'Done' : mmss(focus.remainingMs)}</b></span><div class="clock-bar"><i id="clockBar"></i></div></div>
+    <div class="clock" id="clockRing" data-testid="focus-clock"><span class="clock-face"><span class="clock-label">Focus</span><b id="clock">${done ? 'Done' : mmss(focus.remainingMs)}</b></span><div class="clock-bar"><i id="clockBar"></i></div></div>
     <div class="next-actions">
       ${done
         ? '<button class="primary" data-f="extend">Keep going, +10 min</button><button class="secondary" data-f="stop">Stop here</button>'
@@ -213,7 +213,7 @@ function renderNext(sections, items) {
     el.innerHTML = `<div class="next-label"><span>Nice, that counts</span></div>
       <p class="next-title"></p>
       ${worked ? `<p class="next-why worked">You worked ${fmtMin(worked)}.${vs}</p>` : ''}
-      <form class="step-form" id="stepForm">
+      <form class="step-form" id="stepForm" data-testid="next-step-form">
         <label for="stepInput">What's the next tiny step? Make it something you could start in two minutes.</label>
         <input id="stepInput" maxlength="140" placeholder="e.g. Open the session and listen to the chorus once">
         <div class="next-actions"><button class="primary">Save step</button><button type="button" class="ghost" id="stepSkip">Skip</button></div>
@@ -317,9 +317,9 @@ function renderNext(sections, items) {
 }
 
 function aiHtml(r) {
-  if (r.loading) return '<div class="ai-box"><span class="ai-wait">Thinking of a first move…</span></div>';
-  if (r.error) return `<div class="ai-box"><span class="ai-err">${esc(r.error)}</span><button type="button" class="link" data-a="aiClose">Close</button></div>`;
-  return `<div class="ai-box"><div class="ai-head"><span>Suggested steps</span><button type="button" class="link" data-a="aiClose">Close</button></div>
+  if (r.loading) return '<div class="ai-box" data-testid="ai-steps"><span class="ai-wait">Thinking of a first move…</span></div>';
+  if (r.error) return `<div class="ai-box" data-testid="ai-steps"><span class="ai-err">${esc(r.error)}</span><button type="button" class="link" data-a="aiClose">Close</button></div>`;
+  return `<div class="ai-box" data-testid="ai-steps"><div class="ai-head"><span>Suggested steps</span><button type="button" class="link" data-a="aiClose">Close</button></div>
     <ol>${[r.first, ...r.next].map((t, i) => `<li><span>${esc(t)}</span><button type="button" class="chip-btn" data-use-step="${esc(t)}">${i === 0 ? 'Use as first step' : 'Use'}</button></li>`).join('')}</ol></div>`;
 }
 
@@ -342,7 +342,7 @@ function renderRoutines(items) {
     const meta = status.late
       ? `<span class="meta late">from ${WEEKDAY_SHORT[new Date(`${status.due}T12:00:00`).getDay()]}</span>`
       : `<span class="meta">${status.streak > 1 ? `${status.streak} in a row` : esc(repeatLabel(item))}</span>`;
-    return `<div class="routine${status.done ? ' done' : ''}" data-id="${item.id}">
+    return `<div class="routine${status.done ? ' done' : ''}" data-testid="routine" data-id="${item.id}">
       <button class="check${status.done ? ' on' : ''}" data-a="touch" aria-label="${status.done ? 'Undo' : 'Done'}: ${esc(item.title)}">${CHECK}</button>
       <span class="title">${esc(item.title)}</span>${meta}</div>`;
   }).join('');
@@ -367,7 +367,7 @@ function renderInbox(sections, items) {
   if (!list.length) return;
   const targets = sections.filter((s) => s.id !== id);
   el.innerHTML = `<div class="inbox-head"><h3>Inbox</h3><span class="meta">${list.length} to sort · file each one into a section</span></div>
-    ${list.map((i) => `<div class="inbox-row" draggable="true" data-id="${i.id}" title="Drag into a section, or pick one">
+    ${list.map((i) => `<div class="inbox-row" data-testid="inbox-row" draggable="true" data-id="${i.id}" title="Drag into a section, or pick one">
       <span class="title">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}</span>
       <div class="file-to">${targets.map((s) => `<button class="chip-btn" data-file="${s.id}">${esc(s.name)}</button>`).join('')}<button class="chip-btn ghosty" data-drop aria-label="Delete ${esc(i.title)}">×</button></div>
     </div>`).join('')}`;
@@ -391,7 +391,7 @@ function renderSections(sections, items) {
     const head = renaming === s.id
       ? `<h2><input data-rename="${s.id}" value="${esc(s.name)}" aria-label="Section name"></h2>`
       : `<h2>${esc(s.name)}</h2>`;
-    return `<section class="section" data-section="${s.id}">
+    return `<section class="section" data-testid="section" data-section="${s.id}">
       <div class="section-head" draggable="${renaming === s.id ? 'false' : 'true'}" title="Drag to reorder sections">${head}<span class="meta">${meta}</span>
         ${manual ? '<button class="icon-btn" data-sa="autoOrder" title="Back to stalest first" aria-label="Sort stalest first"><svg viewBox="0 0 24 24"><path d="M7 4v13.2l-2.6-2.6L3 16l5 5 5-5-1.4-1.4L9 17.2V4zm7 2h7v2h-7zm0 5h5v2h-5zm0 5h3v2h-3z"/></svg></button>' : ''}
         <button class="icon-btn" data-sa="rename" title="Rename" aria-label="Rename section"><svg viewBox="0 0 24 24"><path d="M4 17.5V20h2.5L17 9.5 14.5 7zM19.7 6.8a1 1 0 0 0 0-1.4l-1.1-1.1a1 1 0 0 0-1.4 0l-1 1 2.5 2.5z"/></svg></button>
@@ -414,7 +414,7 @@ function rowHtml(i, sections) {
   const on = rs ? rs.done : d === 0;
   const warm = rs || i.kind === 'task' ? 0 : warmth(i);
   const cue = i.cue || i.cueTime ? `<span class="row-cue">When: ${esc([i.cue, timeLabel(i.cueTime)].filter(Boolean).join(' · '))}</span>` : '';
-  let h = `<div class="row" draggable="${openItem === i.id ? 'false' : 'true'}" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}" data-warm="${warm.toFixed(2)}">
+  let h = `<div class="row" data-testid="item-row" draggable="${openItem === i.id ? 'false' : 'true'}" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}" data-warm="${warm.toFixed(2)}">
     <span class="dot"></span>
     <span class="title" data-a="open">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}${i.kind === 'task' ? '<span class="tag">one-off</span>' : ''}${rs ? `<span class="tag rep">${esc(repeatLabel(i))}</span>` : ''}${i.nextStep ? `<span class="row-step">${esc(i.nextStep)}</span>` : ''}${cue}</span>
     <span class="age" title="${i.touches30} days worked in the last 30">${age}</span>
@@ -923,13 +923,15 @@ $('aiForm').onsubmit = async (e) => {
 };
 
 api.onRefresh(load);
-api.ai.status().then((st) => { aiReady = st.hasKey; render(); }).catch(() => {});
+const startup = [api.ai.status().then((st) => { aiReady = st.hasKey; render(); }).catch(() => {})];
 api.captureKey?.().then((k) => { if (k) $('captureTip').textContent = `Tip: press ${k} anywhere in Windows to capture a thought without opening this window.`; });
 api.onTimer((t) => { if (focus && !t) askStep = focus.itemId; focus = t; if (t) render(); else load(); }); // stopped anywhere: ask for the next step
-api.timer.get().then((t) => { focus = t; render(); });
+startup.push(api.timer.get().then((t) => { focus = t; render(); }));
 setInterval(load, 30 * 60 * 1000);
-api.settings().then((s) => {
+startup.push(api.settings().then((s) => {
   $('pin').setAttribute('aria-pressed', String(!!s.alwaysOnTop));
   if (FOCUS_LENGTHS.includes(s.focusMinutes)) { focusMinutes = s.focusMinutes; render(); }
-});
-load();
+}));
+startup.push(load());
+// Marks the first complete render (data, timer, AI and settings all loaded). The e2e tests wait on it.
+Promise.allSettled(startup).then(() => { document.body.dataset.ready = 'true'; });
