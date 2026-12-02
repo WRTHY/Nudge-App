@@ -74,9 +74,29 @@ function render() {
   if (sections.some((s) => String(s.id) === cur)) sel.value = cur;
 
   renderNext(sections, items, today);
+  renderPulse(sections, items, moved);
   renderRoutines(items);
   renderInbox(sections, items);
   renderSections(sections, items);
+}
+
+/** Three glanceable tiles under the hero: this week's rhythm, what's slipping, the quietest section. */
+function renderPulse(sections, items, moved) {
+  const live = notInbox(items).filter((i) => !i.doneAt && !isRecurring(i));
+  const slipping = live.filter((i) => ['slipping', 'stale'].includes(freshness(i))).length;
+  const quiet = sectionQuiet(items, sections);
+  const q = sections.filter((s) => s.name !== 'Inbox' && quiet[s.id] != null).sort((a, b) => quiet[b.id] - quiet[a.id])[0];
+  const week = [];
+  for (let k = 6; k >= 0; k--) {
+    const key = dayKey(Date.now() - k * 86400000);
+    week.push(items.filter((i) => i.recentDays.includes(key)).length);
+  }
+  const top = Math.max(1, ...week);
+  const bars = week.map((n, k) => `<i data-h="${n ? Math.max(1, Math.round((n / top) * 4)) : 0}"${k === 6 ? ' data-today' : ''}></i>`).join('');
+  $('pulse').innerHTML = `
+    <div class="tile"><span class="tile-label">Moved today</span><b>${moved}</b><span class="spark" aria-hidden="true">${bars}</span></div>
+    <div class="tile${slipping ? ' warn' : ''}"><span class="tile-label">Slipping</span><b>${slipping}</b><span class="tile-sub">${slipping ? '4+ days quiet' : 'all moving'}</span></div>
+    <div class="tile"><span class="tile-label">Quietest</span><b>${q ? `${quiet[q.id]}<small>d</small>` : '–'}</b><span class="tile-sub">${q ? esc(q.name) : 'nothing yet'}</span></div>`;
 }
 
 const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
