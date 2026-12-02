@@ -25,6 +25,7 @@ export const WEIGHTS = {
   cue: 50,        // inside its if-then window, a cued item goes to the top
   lowStep: 6,     // low energy: items with a ready first step are easier to start
   lowTask: 3,     // low energy: small one-offs too
+  focus: 15,      // one of this week's (up to three) focus projects, picked in the weekly review
 };
 
 /** "Not this" hides a suggestion for this long, then it can come back. */
@@ -67,6 +68,7 @@ export function score(item, quiet, now = Date.now(), { energy = null } = {}) {
   }
   if (energy === 'high' && item.kind !== 'task' && item.priority) s += WEIGHTS.priority; // charged: go for the big ones
   if (inCueWindow(item, now)) s += WEIGHTS.cue;
+  if (isFocus(item, now)) s += WEIGHTS.focus;
   return s;
 }
 
@@ -81,6 +83,18 @@ export function inCueWindow(item, now = Date.now()) {
   const from = minutesOf(item.cueTime);
   return mins >= from && mins < from + CUE_WINDOW_MIN;
 }
+
+/** Picked as a focus project in this week's review? A Sunday review counts from that evening. */
+export function isFocus(item, now = Date.now()) {
+  if (!item.focusWeek) return false;
+  const d = new Date(now); d.setHours(12, 0, 0, 0);
+  if (d.getDay() === 0) d.setDate(d.getDate() + 1); // Sunday: next week's picks already apply
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return item.focusWeek === dayKey(d.getTime());
+}
+
+/** Hidden until a later day ("Not today", or "Not now" from the stuck card)? */
+export const snoozed = (item, now = Date.now()) => !!item.snoozedUntil && item.snoozedUntil >= dayKey(now);
 
 /** Passed on with "Not this" recently? */
 export const passed = (item, now = Date.now()) => item.lastSkipped != null && now - item.lastSkipped < PASS_MS;
@@ -103,12 +117,11 @@ export function warmth(item, now = Date.now()) {
  * Returns [{ item, score, reason }] best first.
  */
 export function suggest(items, sections, now = Date.now(), opts = {}) {
-  const today = dayKey(now);
   const quiet = sectionQuiet(items, sections, now);
   const names = Object.fromEntries(sections.map((s) => [s.id, s.name]));
   return active(items)
     .filter((i) => !i.repeatDays) // routines have their own checklist
-    .filter((i) => i.snoozedUntil !== today && daysSince(i.lastTouched, now) !== 0)
+    .filter((i) => !i.parked && !snoozed(i, now) && daysSince(i.lastTouched, now) !== 0)
     .filter((i) => !passed(i, now))
     .map((item) => ({ item, score: score(item, quiet, now, opts), reason: reason(item, quiet, names, now, opts) }))
     .sort((a, b) => b.score - a.score || a.item.createdAt - b.item.createdAt);
@@ -116,6 +129,7 @@ export function suggest(items, sections, now = Date.now(), opts = {}) {
 
 export function reason(item, quiet, names, now = Date.now(), { energy = null } = {}) {
   if (inCueWindow(item, now)) return `It's ${timeLabel(item.cueTime)}: the time you picked for this${item.cue ? ` (${item.cue})` : ''}.`;
+  if (isFocus(item, now)) return `One of this week's focus projects.${item.nextStep ? '' : ' Give it a first step.'}`;
   if (energy === 'low' && item.nextStep) return 'Low energy, so here is one with a small first step ready.';
   if (energy === 'low' && item.kind === 'task') return 'Low energy, so here is a small one.';
   const d = daysSince(item.lastTouched, now);
