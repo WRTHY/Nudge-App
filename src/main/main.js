@@ -9,10 +9,19 @@ const { FocusTimer } = require('./timer');
 const { createUpdates, fetchLatestTag, isNewer, RELEASES_URL } = require('./updater');
 
 const VERSION = app.getVersion();
+
+// The app was called Task Tracker before it became Nudge. Pin the data folder so a rename never
+// strands anyone's database: use whichever existing folder already holds it, else the original name.
+(function pinDataFolder() {
+  const appData = app.getPath('appData');
+  const candidates = ['desktop-task-tracker', 'Task Tracker', 'Nudge'].map((n) => path.join(appData, n));
+  const found = candidates.find((d) => fs.existsSync(path.join(d, 'tracker.sqlite')));
+  app.setPath('userData', found || candidates[0]);
+})();
 // The portable .exe unpacks to a temp folder; this is the real file the user double-clicked.
 const PORTABLE_EXE = process.env.PORTABLE_EXECUTABLE_FILE || null;
 const exePath = () => PORTABLE_EXE || process.execPath;
-const baseTip = () => `Task Tracker ${VERSION}`;
+const baseTip = () => `Nudge ${VERSION}`;
 
 let win = null;
 let tray = null;
@@ -27,7 +36,7 @@ function broadcast(channel, payload) {
 const timer = new FocusTimer({
   onChange: (t) => {
     broadcast('timer', t);
-    if (tray) tray.setToolTip(t && !t.finished ? `Task Tracker · ${t.title} · ${Math.ceil(t.remainingMs / 60000)} min left` : baseTip());
+    if (tray) tray.setToolTip(t && !t.finished ? `Nudge · ${t.title} · ${Math.ceil(t.remainingMs / 60000)} min left` : baseTip());
   },
   onFinish: (t) => {
     if (Notification.isSupported()) {
@@ -85,7 +94,7 @@ function createWindow() {
     minWidth: 340,
     minHeight: 420,
     alwaysOnTop: !!s.alwaysOnTop,
-    title: 'Task Tracker',
+    title: 'Nudge',
     icon: ICON,
     backgroundColor: isDark() ? '#16171d' : '#f8f1e1',
     autoHideMenuBar: true,
@@ -245,7 +254,7 @@ const updates = createUpdates({
     if (s.status === 'ready' && !notifiedUpdate) {
       notifiedUpdate = true;
       if (Notification.isSupported()) {
-        const n = new Notification({ title: `Task Tracker ${s.next} is ready`, body: 'Restart the app to update. Your data stays where it is.', icon: ICON });
+        const n = new Notification({ title: `Nudge ${s.next} is ready`, body: 'Restart the app to update. Your data stays where it is.', icon: ICON });
         n.on('click', installUpdate);
         n.show();
       }
@@ -350,7 +359,7 @@ function registerIpc() {
   handle('app:exportJson', async () => {
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
       title: 'Export backup',
-      defaultPath: `task-tracker-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      defaultPath: `nudge-backup-${new Date().toISOString().slice(0, 10)}.json`,
       filters: [{ name: 'JSON', extensions: ['json'] }],
     });
     if (canceled || !filePath) return null;

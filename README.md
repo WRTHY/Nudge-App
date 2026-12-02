@@ -1,6 +1,8 @@
-# Task Tracker
+# Nudge
 
-A small desktop app for keeping tasks and projects moving. Add things as they come up, grouped into sections you name (Work, Personal, Music…). It tracks how long since you last touched each one and suggests what to pick up next, so the projects you care about don't quietly slip out of mind.
+A small Windows desktop app that helps you *start*. It's built around how ADHD brains work: time is hard to feel, starting is the hardest step, and rewards that are weeks away barely register. Nudge keeps one next thing in view, makes the first step tiny, and makes progress feel good the same minute.
+
+It's also a plain task and project tracker. Add things as they come up, grouped into sections you name (Work, Personal, Music…). It tracks how long since you last touched each one and suggests what to pick up next, so the projects you care about don't quietly slip out of mind.
 
 Everything is stored offline in a local SQLite database on your machine. No account, no server.
 
@@ -33,7 +35,7 @@ The weights live in [`src/renderer/scoring.mjs`](src/renderer/scoring.mjs) if yo
 - Each project can have a **next tiny step**, shown as "Start with …" on the suggestion.
 - **⋯ → Export backup** saves everything as JSON.
 
-Your data lives in `%APPDATA%\desktop-task-tracker\tracker.sqlite`.
+Your data lives in `%APPDATA%\desktop-task-tracker\tracker.sqlite`. The folder keeps its original name from when the app was called Task Tracker, so renaming never moved anyone's data.
 
 ## This week and Trends
 

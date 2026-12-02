@@ -32,7 +32,7 @@ function render() {
   if (focus) {
     $('label').textContent = focus.finished ? 'Done, that counts' : 'Focusing';
     $('title').textContent = focus.title;
-    $('what').title = 'Open Task Tracker';
+    $('what').title = 'Open Nudge';
     $('clock').hidden = false;
     $('badge').hidden = true;
     $('acts').innerHTML = focus.finished
@@ -48,7 +48,7 @@ function render() {
     strip.dataset.f = 'fresh';
     $('label').textContent = '';
     $('title').textContent = openRoutines ? 'Routines waiting' : 'All caught up today';
-    $('what').title = 'Open Task Tracker';
+    $('what').title = 'Open Nudge';
     $('acts').innerHTML = `<button data-a="hide" title="Hide strip (turn it back on from the tray)" aria-label="Hide strip">${ICON.close}</button>`;
   } else {
     const it = pick.item;
@@ -56,7 +56,7 @@ function render() {
     strip.dataset.f = freshness(it);
     $('label').textContent = it.nextStep ? 'Start with' : 'Next';
     $('title').textContent = it.nextStep ? `${it.nextStep} · ${it.title}` : it.title;
-    $('what').title = `${it.title}\n${pick.reason}\nClick to open Task Tracker`;
+    $('what').title = `${it.title}\n${pick.reason}\nClick to open Nudge`;
     $('acts').innerHTML = `<button class="go" data-a="start" title="Start 10 min" aria-label="Start 10 minutes on ${it.title.replace(/"/g, '')}">${ICON.play}</button>`
       + `<button data-a="touch" title="${it.kind === 'task' ? 'Done' : 'Did it today'}" aria-label="Did it today">${ICON.check}</button>`
       + `<button data-a="hide" title="Hide strip (turn it back on from the tray)" aria-label="Hide strip">${ICON.close}</button>`;

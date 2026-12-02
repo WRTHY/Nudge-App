@@ -1,7 +1,7 @@
 {
   "name": "desktop-task-tracker",
   "version": "0.5.1",
-  "description": "A small desktop tracker for tasks and projects that suggests what to pick up next.",
+  "description": "Nudge: a desktop tracker that helps you start, built around how ADHD brains work.",
   "main": "src/main/main.js",
   "author": "James Usher",
   "license": "UNLICENSED",
@@ -23,7 +23,7 @@
   },
   "build": {
     "appId": "dev.jamesusher.tasktracker",
-    "productName": "Task Tracker",
+    "productName": "Nudge",
     "files": [
       "src/**/*",
       "build/icon.png",
@@ -43,7 +43,7 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "TaskTracker-Setup-${version}.${ext}"
+      "artifactName": "Nudge-Setup-${version}.${ext}"
     },
     "publish": [
       {
@@ -53,7 +53,7 @@
       }
     ],
     "portable": {
-      "artifactName": "TaskTracker-Portable-${version}.${ext}"
+      "artifactName": "Nudge-Portable-${version}.${ext}"
     }
   }
 }
