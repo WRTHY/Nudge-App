@@ -1,0 +1,120 @@
+/* Phase 2 "Rhythm": the evening launch and wind-down cards, the weekly review prompt and panel,
+   Evenings & rewards, earned rewards, the stuck card and welcome back.
+   Built on the tokens in theme.css and the hero look in zones.css. */
+
+/* ---------- evening cards: a night-sky version of the hero ---------- */
+.evening {
+  position: relative; isolation: isolate; overflow: hidden;
+  margin-top: 14px; border-radius: 24px; padding: 18px 20px 20px;
+  background:
+    radial-gradient(60% 70% at 100% 0%, rgb(251 191 36 / .28), transparent 60%),
+    radial-gradient(80% 80% at 0% 100%, rgb(14 10 40 / .7), transparent 70%),
+    linear-gradient(160deg, #3b2a7a 0%, #241b54 50%, #120f2e 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 0 0 1px rgb(167 139 250 / .25), 0 22px 40px -20px rgb(30 20 80 / .7);
+  --ink: #fffaf0;
+  --mute: rgb(255 250 240 / .72);
+  --line: rgb(255 255 255 / .18);
+  --accent: #fffaf0;
+  --accent-text: #fffaf0;
+  color: var(--ink);
+}
+.evening.wind {
+  background:
+    radial-gradient(60% 70% at 0% 0%, rgb(125 211 252 / .18), transparent 60%),
+    linear-gradient(160deg, #1f2a4d 0%, #161d38 55%, #0d1124 100%);
+}
+/* a few stars */
+.evening::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background-image: radial-gradient(rgb(255 255 255 / .55) 1px, transparent 1.4px), radial-gradient(rgb(255 255 255 / .3) 1px, transparent 1.4px);
+  background-size: 53px 41px, 29px 37px; background-position: 7px 11px, 19px 3px;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 55%);
+  mask-image: linear-gradient(180deg, #000, transparent 55%);
+}
+.ev-head { display: flex; justify-content: space-between; align-items: center; }
+.ev-kicker { color: var(--mute); text-transform: uppercase; letter-spacing: .1em; font-size: 11px; font-weight: 650; }
+.evening .link { color: var(--mute); }
+.evening .link:hover { color: #fff; }
+.ev-title { font: 750 24px/1.15 var(--font-display); letter-spacing: -0.02em; margin: 8px 0 10px; }
+.ev-energy { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .2); }
+.ev-energy button { color: inherit; }
+.ev-energy button[aria-pressed="true"] { background: #fffaf0; color: #2b1a4f; }
+.ev-pick { margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: rgb(255 255 255 / .08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); display: grid; gap: 6px; justify-items: start; }
+.ev-pick .chip { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: rgb(255 255 255 / .14); }
+.ev-item { margin: 0; font: 700 19px/1.2 var(--font-display); }
+.ev-step { margin: 0; font-size: 14px; }
+.ev-step span { color: var(--mute); margin-right: 4px; }
+.ev-felt { margin: 2px 0 0; font-size: 13px; color: var(--mute); }
+.ev-felt q { color: var(--ink); font-style: italic; }
+.ev-step-form { width: 100%; }
+.evening .chip-btn { background: rgb(255 255 255 / .14); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22); color: inherit; }
+.ev-rewards { margin: 12px 0 0; font-size: 13px; color: var(--mute); }
+.ev-rewards b { color: #fde68a; font-weight: 650; }
+.ev-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+.ev-actions .ghost { margin-left: auto; }
+.evening .ai-box { width: 100%; }
+.wd-form { display: grid; gap: 6px; margin-top: 12px; }
+.wd-form label { font-size: 13px; color: var(--mute); }
+.wd-form label b { color: var(--ink); }
+.evening input:not([type="checkbox"]) { width: 100%; background: rgb(255 255 255 / .1); border: 1px solid rgb(255 255 255 / .22); border-radius: 10px; padding: 8px 10px; color: inherit; font: 14px/1.4 var(--font); }
+.evening input::placeholder { color: rgb(255 250 240 / .5); }
+.evening input:focus { outline: none; border-color: #fffaf0; }
+.evening .done-list { margin-top: 0; }
+.evening .done-chip { background: rgb(255 255 255 / .12); }
+
+/* ---------- weekly review ---------- */
+.review-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; font-weight: 600; }
+.review-prompt > span { flex: 1 1 200px; }
+.panel-wide { width: min(620px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
+.rv-body { display: grid; gap: 14px; }
+.rv-step { display: grid; gap: 6px; }
+.rv-step h3 { margin: 0; font: 650 15px/1.2 var(--font); display: flex; align-items: center; gap: 8px; }
+.rv-step h3 span { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 12px; }
+.rv-step p { margin: 0; font-size: 13.5px; }
+.rv-note { color: var(--mute); }
+.rv-list { display: grid; gap: 4px; }
+.rv-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 13.5px; }
+.rv-row small { color: var(--mute); margin-left: 8px; }
+.rv-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-picks .chip-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.rv-focus { display: grid; grid-template-columns: 1fr 110px; gap: 6px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.rv-focus b { grid-column: 1 / -1; font-size: 13.5px; }
+.rv-fresh { margin: 0; font-weight: 600; color: var(--accent-text); }
+.panel .rv-focus input { padding: 6px 8px; }
+
+/* ---------- Evenings & rewards ---------- */
+.rs-grid { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; align-items: center; font-size: 13.5px; }
+.rs-grid select, .rs-add select, .rs-reward select { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 7px 8px; color: var(--ink); font: 13.5px var(--font); }
+.rs-inline { display: flex; gap: 8px; align-items: center; }
+.panel .rs-inline input[type="checkbox"], .panel .rs-grid input[type="checkbox"] { width: auto; }
+.rs-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13.5px; }
+.rs-label { font-weight: 600; }
+.rs-h { margin: 6px 0 0; font: 650 15px/1.2 var(--font); }
+.rs-rewards { display: grid; gap: 6px; }
+.rs-reward, .rs-add { display: grid; grid-template-columns: 1fr 110px auto; gap: 6px; align-items: center; }
+.panel .rs-reward input, .panel .rs-add input { padding: 7px 10px; }
+
+/* ---------- rewards you've earned ---------- */
+.earned-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.earned-label { font-size: 12px; font-weight: 650; color: var(--mute); margin-right: 2px; }
+.reward-chip { font: 600 12px/1 var(--font); padding: 5px 10px; border-radius: 99px; border: 0; cursor: pointer; color: light-dark(#7c2d12, #fde68a); background: light-dark(#fde68a, rgb(251 191 36 / .2)); box-shadow: inset 0 0 0 1px light-dark(rgb(180 83 9 / .35), rgb(251 191 36 / .4)); }
+.reward-chip[data-size="big"] { background: light-dark(#fdba74, rgb(249 115 22 / .28)); }
+.reward-chip[aria-pressed="true"] { opacity: .55; text-decoration: line-through; }
+.next .earned-now { margin: 6px 0 0; font-size: 14px; }
+.next .earned-now b { color: #fde68a; }
+.next .step-form label + input + label { margin-top: 6px; }
+
+/* ---------- stuck, welcome back, tags ---------- */
+.stuck-why { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.next .stuck-why .chip-btn { padding: 6px 12px; font-size: 13px; }
+.next.welcome .next-label > span:first-child { color: #fde68a; }
+.next-meter .fresh-start { font: 650 15px/1 var(--font-display); padding: 6px 12px; border-radius: 99px; background: rgb(255 255 255 / .14); }
+.tag.parked { color: var(--mute); font-style: italic; }
+.tag.focus { color: var(--fresh); font-weight: 600; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .evening:not([hidden]) { animation: ev-in .5s var(--spring); }
+  @keyframes ev-in { from { transform: translateY(-8px); opacity: 0; } }
+}
+#rhythmBody { display: grid; gap: 10px; }
+.panel input:disabled { opacity: .45; }

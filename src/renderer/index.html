@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="tactile.css">
   <link rel="stylesheet" href="zones.css">
   <link rel="stylesheet" href="start.css">
+  <link rel="stylesheet" href="rhythm.css">
 </head>
 <body>
   <header class="top">
@@ -38,6 +39,8 @@
         <button data-m="newSection">New section</button>
         <button data-m="import">Import Year Calendar (.xlsx)…</button>
         <button data-m="export">Export backup…</button>
+        <button data-m="review">Weekly review…</button>
+        <button data-m="rhythm">Evenings &amp; rewards…</button>
         <button data-m="ai">AI helper…</button>
         <div class="menu-theme" role="radiogroup" aria-label="Theme">
           <span>Theme</span>
@@ -68,6 +71,9 @@
   </div>
 
   <div id="view-today">
+  <div class="review-prompt" id="reviewPrompt" data-testid="review-prompt" hidden></div>
+  <section class="evening" id="launch" data-testid="evening-launch" aria-label="Project time" hidden></section>
+  <section class="evening wind" id="winddown" data-testid="wind-down" aria-label="Wind down" hidden></section>
   <section class="energy" id="energy" data-testid="energy" aria-label="Energy today"></section>
   <section class="next" id="next" data-testid="up-next" aria-live="polite"></section>
   <section class="pulse" id="pulse" data-testid="pulse" aria-label="Today at a glance"></section>
@@ -119,6 +125,23 @@
       <p class="panel-state" id="aiState" role="status"></p>
       <div class="panel-actions"><button type="button" class="ghost danger" id="aiClear" hidden>Remove key</button><button type="button" class="ghost" id="aiCancel">Close</button><button class="primary">Save key</button></div>
     </form>
+  </div>
+
+  <div class="overlay" id="review" data-testid="weekly-review" hidden>
+    <form class="panel panel-wide" id="reviewForm" autocomplete="off">
+      <h2>Weekly review</h2>
+      <p class="panel-sub">Five minutes: look back, clear, look ahead.</p>
+      <div id="reviewBody" class="rv-body"></div>
+      <div class="panel-actions"><button type="button" class="ghost" id="reviewCancel">Later</button><button class="primary">Start the week</button></div>
+    </form>
+  </div>
+
+  <div class="overlay" id="rhythmPanel" data-testid="rhythm-settings" hidden>
+    <div class="panel panel-wide">
+      <h2>Evenings &amp; rewards</h2>
+      <div id="rhythmBody"></div>
+      <div class="panel-actions"><button type="button" class="primary" id="rhythmClose">Done</button></div>
+    </div>
   </div>
 
   <div class="toast" id="toast" data-testid="toast" hidden><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>

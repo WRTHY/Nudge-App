@@ -38,6 +38,16 @@ contextBridge.exposeInMainWorld('tracker', {
   setEnergy: call('db:setEnergy'),
   dump: call('db:dump'),
   setSetting: call('app:setSetting'),
+  markMoment: call('db:markMoment'),
+  unmarkMoment: call('db:unmarkMoment'),
+  rewards: {
+    add: call('db:addReward'),
+    update: call('db:updateReward'),
+    remove: call('db:deleteReward'),
+    enjoy: call('db:enjoyReward'),
+  },
+  setFelt: call('db:setFelt'),
+  markStuck: call('db:markStuck'),
   ai: {
     status: call('ai:status'),
     setKey: call('ai:setKey'),
