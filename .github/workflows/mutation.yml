@@ -53,7 +53,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.targets != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180 # the first full run of a big target; later runs are incremental
     strategy:
       fail-fast: false
       matrix:

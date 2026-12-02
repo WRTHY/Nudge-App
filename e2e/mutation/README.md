@@ -29,7 +29,7 @@ Stryker has runners for Jest, Mocha, Vitest and others, but not for Playwright d
 - **Pull requests** that touch `src/` or `e2e/`: only the targets whose files or specs changed, starting from main's last results, so usually only the mutants in changed code run.
 - **Weekly** (Sunday) and **on demand**: every target, one parallel job each. The scores feed the [test health dashboard](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md).
 
-Each target has a `break` threshold. A run whose score drops below it fails, so a change that weakens the specs shows up as a red check.
+Each target can have a `break` threshold: a run whose score drops below it fails, so a change that weakens the specs shows up as a red check. They start as report-only and get set from the first weekly baseline.
 
 ## When a mutant survives
 
