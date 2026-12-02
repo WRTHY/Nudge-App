@@ -38,6 +38,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Electron downloads its binary on first use. Fetch it now: otherwise parallel test workers all
+      # start the download at once, and one launches the half-written file (ETXTBSY on Linux, "being
+      # used by another process" on Windows).
+      - run: node node_modules/electron/install.js
       # Electron is the browser here, so no `playwright install` is needed.
       - run: npx playwright test
         env:

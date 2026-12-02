@@ -65,5 +65,7 @@ export const TARGETS = [
 ];
 
 // UI copy, CSS class names and HTML templates make up most string literals here; mutating them
-// mostly tests wording, which the specs deliberately don't pin. Logic mutators stay on.
-export const EXCLUDED_MUTATORS = ['StringLiteral', 'Regex'];
+// mostly tests wording, which the specs deliberately don't pin. Object and array literals here are
+// mostly icon tables, defaults and template pieces, and emptying them tends to blank the whole
+// window, which any test catches. Logic mutators stay on.
+export const EXCLUDED_MUTATORS = ['StringLiteral', 'Regex', 'ObjectLiteral', 'ArrayDeclaration'];

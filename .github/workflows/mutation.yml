@@ -53,7 +53,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.targets != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 180 # the first full run of a big target; later runs are incremental
+    timeout-minutes: 330 # a first full run of a big target is slow; later runs are incremental
     strategy:
       fail-fast: false
       matrix:
@@ -65,6 +65,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Electron downloads its binary on first use. Fetch it now: otherwise parallel test workers all
+      # start the download at once, and one launches the half-written file (ETXTBSY on Linux, "being
+      # used by another process" on Windows).
+      - run: node node_modules/electron/install.js
       # Earlier results: a branch's own, else main's. Stryker reruns only mutants whose code or
       # covering tests changed since.
       - uses: actions/cache/restore@v4
