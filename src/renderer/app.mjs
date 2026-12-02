@@ -644,9 +644,19 @@ $('menu').addEventListener('click', async (e) => {
 });
 
 /* theme: Auto / Light / Dark (the preload already applied it before first paint) */
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+let themeSetting = api.theme ? api.theme() : 'system';
+const effectiveDark = () => (themeSetting === 'dark' || (themeSetting === 'system' && systemDark.matches));
 function renderThemePick(t) {
+  themeSetting = t;
   for (const b of document.querySelectorAll('[data-theme-pick]')) b.setAttribute('aria-pressed', String(b.dataset.themePick === t));
+  const sw = $('themeSwitch');
+  sw.setAttribute('aria-checked', String(effectiveDark()));
+  sw.title = `${effectiveDark() ? 'Dark' : 'Light'}${t === 'system' ? ' (following Windows)' : ''}. Click to switch.`;
 }
+// The header switch flips what you see now; Auto stays in the menu.
+$('themeSwitch').onclick = async () => renderThemePick(await api.setTheme(effectiveDark() ? 'light' : 'dark'));
+systemDark.addEventListener('change', () => renderThemePick(themeSetting));
 renderThemePick(api.theme ? api.theme() : 'system');
 document.querySelector('.menu-theme').addEventListener('click', async (e) => {
   e.stopPropagation(); // keep the menu open while trying themes

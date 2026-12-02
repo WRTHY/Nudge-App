@@ -10,7 +10,7 @@ button { cursor: pointer; }
 .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 h1 { font: 650 26px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0; }
 .sub { margin: 4px 0 0; color: var(--mute); font-size: 13px; }
-.top-actions { display: flex; gap: 4px; position: relative; }
+.top-actions { display: flex; align-items: center; gap: 4px; position: relative; }
 .icon-btn { width: 32px; height: 32px; border-radius: var(--radius-sm); border: 0; background: transparent; display: grid; place-items: center; color: var(--mute); }
 .icon-btn:hover { background: var(--surface); color: var(--ink); }
 .icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
@@ -198,3 +198,20 @@ body.dragging-item .next, body.dragging-item .add { opacity: .6; transition: opa
   .add-suggest .sg:nth-child(4) { animation-delay: 80ms; }
   .add-suggest .sg:nth-child(5) { animation-delay: 120ms; }
 }
+
+/* header light / dark switch: a physical toggle with a springy thumb */
+.theme-switch { border: 0; background: none; padding: 4px; margin-right: 2px; cursor: pointer; border-radius: 99px; }
+.ts-track { position: relative; display: block; width: 46px; height: 24px; border-radius: 99px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 2px rgb(0 0 0 / .08); transition: background-color .25s; }
+.ts-track svg { position: absolute; top: 5px; width: 14px; height: 14px; fill: none; stroke: var(--mute); stroke-width: 2; stroke-linecap: round; transition: opacity .2s; }
+.ts-sun { left: 6px; }
+.ts-moon { right: 6px; fill: var(--mute); stroke: none; }
+.ts-thumb { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / .25), 0 0 0 1px var(--line); transition: transform var(--press-up), width .12s ease-out; }
+.theme-switch[aria-checked="true"] .ts-track { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-edge); }
+.theme-switch[aria-checked="true"] .ts-thumb { transform: translateX(22px); background: var(--accent); box-shadow: 0 1px 4px var(--accent-glow); }
+.theme-switch[aria-checked="false"] .ts-sun, .theme-switch[aria-checked="true"] .ts-moon { opacity: 0; }
+.theme-switch:hover .ts-track { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.theme-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* the press: thumb squashes wide, then springs across */
+.theme-switch:active .ts-thumb { width: 22px; }
+.theme-switch[aria-checked="true"]:active .ts-thumb { transform: translateX(18px); }
+@media (prefers-reduced-motion: reduce) { .ts-thumb { transition: none; } }
