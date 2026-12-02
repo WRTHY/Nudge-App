@@ -9,12 +9,12 @@ test.describe('AI breakdown (Anthropic API mocked)', () => {
   test('is off until a key is saved', async ({ nudge }) => {
     await nudge.upNext.expectSuggesting('Finish the remix');
     await expect(nudge.upNext.button('Break it down for me')).toHaveCount(0);
-    await nudge.openMenu('AI helper…');
+    await nudge.openSettings('AI helper');
     await expect(nudge.aiHelper.state).toHaveText('No key saved yet.');
   });
 
   test('rejects something that is not an Anthropic key', async ({ nudge, anthropic }) => {
-    await nudge.openMenu('AI helper…');
+    await nudge.openSettings('AI helper');
     await nudge.aiHelper.saveKey('not-a-key');
     await expect(nudge.aiHelper.state).toContainText("doesn't look like an Anthropic API key");
     expect(anthropic.requests).toHaveLength(0);
@@ -23,7 +23,7 @@ test.describe('AI breakdown (Anthropic API mocked)', () => {
   test.describe('with a key saved', () => {
     test.beforeEach(async ({ app, nudge }) => {
       await useKeyStorage(app);
-      await nudge.openMenu('AI helper…');
+      await nudge.openSettings('AI helper');
       await nudge.aiHelper.saveKey(FAKE_KEY);
       await expect(nudge.aiHelper.root).toBeHidden();
       await nudge.toast.expectMessage(/AI helper is on/);
@@ -58,13 +58,13 @@ test.describe('AI breakdown (Anthropic API mocked)', () => {
     test('shows a readable error when the API rejects the key', async ({ nudge, anthropic }) => {
       anthropic.replyWithError(401, 'invalid x-api-key');
       await nudge.upNext.breakItDown();
-      await expect(nudge.upNext.aiSteps.locator('.ai-err')).toHaveText('The API key was rejected. Check it under ⋯ → AI helper.');
+      await expect(nudge.upNext.aiSteps.locator('.ai-err')).toHaveText('The API key was rejected. Check it in Settings → AI helper.');
       await nudge.upNext.aiSteps.getByRole('button', { name: 'Close' }).click();
       await expect(nudge.upNext.aiSteps).toHaveCount(0);
     });
 
     test('the key can be removed again', async ({ nudge }) => {
-      await nudge.openMenu('AI helper…');
+      await nudge.openSettings('AI helper');
       await expect(nudge.aiHelper.state).toContainText('A key is saved');
       await nudge.aiHelper.root.getByRole('button', { name: 'Remove key' }).click();
       await nudge.toast.expectMessage('AI key removed');

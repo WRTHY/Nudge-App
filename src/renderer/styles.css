@@ -15,9 +15,6 @@ h1 { font: 650 26px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0;
 .icon-btn:hover { background: var(--surface); color: var(--ink); }
 .icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
 .icon-btn[aria-pressed="true"] { color: var(--accent); background: var(--surface); }
-.menu { position: absolute; right: 0; top: 36px; z-index: 5; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 4px; min-width: 170px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
-.menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 8px 10px; border-radius: 6px; }
-.menu button:hover { background: var(--surface); }
 
 /* up next */
 .next { margin-top: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
@@ -145,18 +142,9 @@ h1 { font: 650 26px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0;
 .capture-tip:empty { display: none; }
 
 /* version + updates */
-.menu .menu-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; padding: 8px 10px 6px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mute); white-space: nowrap; }
-.menu .menu-foot button { display: inline; width: auto; padding: 0; font-size: 12px; color: var(--mute); text-decoration: underline; border-radius: 0; }
-.menu .menu-foot button:hover { background: none; color: var(--ink); }
-.menu .menu-foot button:disabled { text-decoration: none; cursor: default; }
 .update-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line); font-size: 13px; }
 .update-bar .primary { padding: 6px 12px; white-space: nowrap; }
 
-/* theme picker in the menu */
-.menu .menu-theme { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 10px; margin-top: 4px; border-top: 1px solid var(--line); font-size: 13px; color: var(--mute); }
-.menu .menu-theme .seg { padding: 2px; }
-.menu .menu-theme .seg button { display: inline-block; width: auto; padding: 4px 9px; font-size: 12px; color: var(--mute); }
-.menu .menu-theme .seg button[aria-pressed="true"] { color: var(--ink); background: var(--bg); }
 
 /* drag and drop */
 .row[draggable="true"], .inbox-row[draggable="true"] { cursor: grab; }
@@ -199,19 +187,3 @@ body.dragging-item .next, body.dragging-item .add { opacity: .6; transition: opa
   .add-suggest .sg:nth-child(5) { animation-delay: 120ms; }
 }
 
-/* header light / dark switch: a physical toggle with a springy thumb */
-.theme-switch { border: 0; background: none; padding: 4px; margin-right: 2px; cursor: pointer; border-radius: 99px; }
-.ts-track { position: relative; display: block; width: 46px; height: 24px; border-radius: 99px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 2px rgb(0 0 0 / .08); transition: background-color .25s; }
-.ts-track svg { position: absolute; top: 5px; width: 14px; height: 14px; fill: none; stroke: var(--mute); stroke-width: 2; stroke-linecap: round; transition: opacity .2s; }
-.ts-sun { left: 6px; }
-.ts-moon { right: 6px; fill: var(--mute); stroke: none; }
-.ts-thumb { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / .25), 0 0 0 1px var(--line); transition: transform var(--press-up), width .12s ease-out; }
-.theme-switch[aria-checked="true"] .ts-track { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-edge); }
-.theme-switch[aria-checked="true"] .ts-thumb { transform: translateX(22px); background: var(--accent); box-shadow: 0 1px 4px var(--accent-glow); }
-.theme-switch[aria-checked="false"] .ts-sun, .theme-switch[aria-checked="true"] .ts-moon { opacity: 0; }
-.theme-switch:hover .ts-track { box-shadow: inset 0 0 0 1px var(--line-strong); }
-.theme-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* the press: thumb squashes wide, then springs across */
-.theme-switch:active .ts-thumb { width: 22px; }
-.theme-switch[aria-checked="true"]:active .ts-thumb { transform: translateX(18px); }
-@media (prefers-reduced-motion: reduce) { .ts-thumb { transition: none; } }

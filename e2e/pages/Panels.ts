@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-/** Brain dump overlay (Ctrl+D or ⋯ → Brain dump). */
+/** Brain dump overlay (Ctrl+D, or Brain dump under the add box). */
 export class BrainDump {
   readonly root: Locator;
   readonly text: Locator;
@@ -16,7 +16,7 @@ export class BrainDump {
   }
 }
 
-/** AI helper settings overlay (⋯ → AI helper…). */
+/** Settings → AI helper. */
 export class AiHelper {
   readonly root: Locator;
   readonly keyInput: Locator;

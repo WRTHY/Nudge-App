@@ -14,7 +14,7 @@ export class StepsEditor {
   }
 }
 
-/** ⋯ → Badges & themes…: colour themes, badges, the playlist and the Phase 3 switches. */
+/** Settings → Look & badges: colour themes, badges, the playlist and the Phase 3 switches. */
 export class MomentumSettings {
   readonly root: Locator;
   readonly playlist: Locator;
@@ -29,5 +29,5 @@ export class MomentumSettings {
     await this.playlist.fill(url);
     await this.root.getByRole('button', { name: 'Save', exact: true }).click();
   }
-  async close() { await this.root.getByRole('button', { name: 'Done', exact: true }).click(); }
+  async close() { await this.page.getByTestId('settings').getByRole('button', { name: 'Done', exact: true }).click(); }
 }

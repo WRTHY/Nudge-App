@@ -45,6 +45,8 @@ test.describe('Up next', () => {
 
   test('Start runs a focus session; stopping still counts and asks for the next step', async ({ nudge }) => {
     await expect(nudge.upNext.startButton).toHaveText('Start 10 min');
+    await nudge.setSetting('Time guesses', true);
+    await nudge.closeSettings();
     await nudge.upNext.guess('30m');
     await nudge.upNext.start();
     await expect(nudge.upNext.root.locator('.next-label')).toContainText('Focusing');
@@ -78,6 +80,7 @@ test.describe('Up next', () => {
 
 test.describe('energy switch', () => {
   // On an OK day the stale, step-less project wins. On a Low day the one with a ready step wins.
+  test.use({ settings: { showEnergy: true } });
   test.use(withData((s) => {
     s.withoutStarterRoutine();
     const big = s.item('Rewrite the website', { section: 'Personal', nextStep: null });

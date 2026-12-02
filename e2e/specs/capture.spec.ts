@@ -3,7 +3,7 @@ import { QuickCapture } from '../pages/QuickCapture';
 
 test.describe('quick capture', () => {
   test('captures into the Inbox, and one click files it into a section', async ({ app, nudge }) => {
-    await nudge.openMenu('Quick capture…');
+    await nudge.openQuickCapture();
     const capture = await QuickCapture.find(app);
     await expect(capture.input).toBeFocused();
     await capture.capture('Email the venue !');
@@ -20,7 +20,7 @@ test.describe('quick capture', () => {
   });
 
   test('a #tag files it straight into that section', async ({ app, nudge }) => {
-    await nudge.openMenu('Quick capture…');
+    await nudge.openQuickCapture();
     const capture = await QuickCapture.find(app);
     await capture.capture('#music try the new vocal chain');
     await expect(capture.hint).toHaveText('Saved to Music.');
@@ -29,7 +29,7 @@ test.describe('quick capture', () => {
   });
 
   test('Inbox items can be deleted with undo', async ({ app, nudge }) => {
-    await nudge.openMenu('Quick capture…');
+    await nudge.openQuickCapture();
     await (await QuickCapture.find(app)).capture('Buy dog food');
     await nudge.inboxRow('Buy dog food').getByRole('button', { name: 'Delete Buy dog food' }).click();
     await nudge.toast.expectMessage('Deleted Buy dog food');
@@ -50,8 +50,8 @@ test.describe('brain dump', () => {
     await nudge.sections.expectRowIn('try the new vocal chain', 'Music');
   });
 
-  test('opens from the menu and Cancel saves nothing', async ({ nudge }) => {
-    await nudge.openMenu('Brain dump…');
+  test('opens from the add box and Cancel saves nothing', async ({ nudge }) => {
+    await nudge.openBrainDump();
     await expect(nudge.brainDump.root).toBeVisible();
     await nudge.brainDump.text.fill('Something');
     await nudge.brainDump.root.getByRole('button', { name: 'Cancel' }).click();

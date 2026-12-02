@@ -160,7 +160,6 @@ export function createRhythm(deps) {
   let drafts = {};            // item id -> { nextStep, cueTime } typed in the review
 
   function openReview() {
-    $('menu').hidden = true;
     const week = reviewWeek();
     const live = projects();
     picks = new Set(live.filter((i) => i.focusWeek === week).map((i) => i.id));
@@ -270,11 +269,7 @@ export function createRhythm(deps) {
 
   /* ---------- Evenings & rewards ---------- */
 
-  function openSettings() {
-    $('menu').hidden = true;
-    $('rhythmPanel').hidden = false;
-    renderSettings();
-  }
+  function openSettings() { deps.showSettings('evenings'); }
 
   function renderSettings() {
     if ($('rhythmPanel').hidden) return;
@@ -341,7 +336,6 @@ export function createRhythm(deps) {
     if (!label) return;
     act(() => api.rewards.add(label, $('rewardSize').value)).then(renderSettings);
   });
-  $('rhythmClose').onclick = () => { $('rhythmPanel').hidden = true; };
 
   /* ---------- rewards you've earned ---------- */
 
@@ -375,6 +369,7 @@ export function createRhythm(deps) {
     clockKey: (focusing) => `${currentCard(focusing)}|${reviewDue({ now: Date.now(), settings: deps.getSettings(), moments: moments() })}|${eveningDay()}`,
     openReview,
     openSettings,
+    renderSettings,
     /** The AI weekly review's picks: [{ id, step }] become the focus projects, with their first steps. */
     applyPicks(list) {
       const live = new Set(projects().map((i) => i.id));
@@ -387,6 +382,6 @@ export function createRhythm(deps) {
     reviewCandidates: () => projects(),
     earnedHtml,
     earnedForSession,
-    closeAll() { $('review').hidden = true; $('rhythmPanel').hidden = true; },
+    closeAll() { $('review').hidden = true; },
   };
 }

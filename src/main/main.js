@@ -79,6 +79,9 @@ const WINDOW_SETTINGS = {
   novelty: (v) => typeof v === 'boolean',
   accent: (v) => ['violet', 'sunset', 'ocean', 'forest', 'midnight'].includes(v),
   playlist: (v) => v === '' || (M ? M.isPlaylistUrl(v) : false),
+  strip: (v) => typeof v === 'boolean',
+  showEnergy: (v) => typeof v === 'boolean',
+  showGuess: (v) => typeof v === 'boolean',
 };
 
 function readSettings() {
@@ -228,6 +231,7 @@ function setStrip(on) {
   writeSettings({ strip: on });
   if (on) createStrip();
   else if (stripWin) stripWin.close();
+  rebuildTray(); // keep the tray's checkbox in step when Settings switches it
 }
 
 let trayBase = null; // the plain 16 px tray icon, before any warmth dot
@@ -452,6 +456,7 @@ function registerIpc() {
     const ok = WINDOW_SETTINGS[key];
     if (!ok) throw new Error(`Unknown setting ${key}`);
     if (!ok(value)) throw new Error(`That isn't a valid value for ${key}`);
+    if (key === 'strip') { setStrip(value); return value; } // opens or closes it and keeps the tray menu in step
     return writeSettings({ [key]: value })[key];
   });
   handle('db:markMoment', (kind, day) => db.markMoment(kind, day));

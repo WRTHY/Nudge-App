@@ -1,0 +1,37 @@
+/* Settings: one page, grouped by job. Replaces the ⋯ menu and its three separate panels. */
+
+.overlay .settings-panel { width: min(760px, 100%); height: min(640px, calc(100vh - 32px)); grid-template-rows: auto minmax(0, 1fr); }
+.st-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.st-layout { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 18px; min-height: 0; }
+.st-nav { display: flex; flex-direction: column; gap: 2px; align-self: start; }
+.st-nav button { text-align: left; border: 0; background: none; padding: 8px 10px; color: var(--mute); font: 500 13.5px var(--font); border-radius: var(--radius-xs); }
+.st-nav button[aria-selected="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgb(0 0 0 / .18); }
+.st-pane { display: grid; gap: 10px; align-content: start; overflow: auto; min-height: 0; padding-right: 4px; }
+.st-pane .mx-body, .st-pane #rhythmBody { display: grid; gap: 10px; }
+.st-pane p { margin: 0; }
+.st-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-about { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--mute); font-size: 12.5px; }
+
+@media (max-width: 620px) {
+  .overlay .settings-panel { height: calc(100vh - 32px); }
+  .st-layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+  .st-nav { flex-direction: row; flex-wrap: wrap; }
+  .st-nav button { padding: 6px 9px; font-size: 12.5px; }
+}
+
+/* The nav's Weekly review: a button, not a tab (it opens the review over the page). */
+.tabs .nav-review { flex: none; }
+.tabs .nav-review span { display: none; }
+@media (min-width: 900px) {
+  .tabs .nav-review { margin-top: 10px; position: relative; }
+  .tabs .nav-review::before { content: ''; position: absolute; left: 12px; right: 12px; top: -6px; border-top: 1px solid var(--line); }
+  .tabs .nav-review span { display: inline; }
+}
+
+/* + New section, after the last section. */
+.add-section { display: block; width: 100%; margin-top: 14px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--radius-zone, 16px); background: none; color: var(--mute); font: 500 13.5px var(--font); }
+.add-section:hover { color: var(--ink); border-color: var(--accent); }
+@media (min-width: 900px) { #view-today > #sections > .add-section { margin-top: 18px; } }
+
+.capture-tip .link { font-size: 12px; }
+.tabs button { white-space: nowrap; }

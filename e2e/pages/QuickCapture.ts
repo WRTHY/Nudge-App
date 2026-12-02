@@ -1,6 +1,6 @@
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 
-/** The frameless quick-capture box (global hotkey, or ⋯ → Quick capture). It is its own window. */
+/** The frameless quick-capture box (global hotkey, or Settings → General → Open quick capture). It is its own window. */
 export class QuickCapture {
   readonly input: Locator;
   readonly hint: Locator;
