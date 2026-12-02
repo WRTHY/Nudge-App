@@ -212,7 +212,7 @@ npm run test:mutation -- windows   # one area: the strip, quick capture and the 
 
 [Stryker](https://stryker-mutator.io/) plants hundreds of small bugs in the app, one at a time, and runs only the specs that reach each one. A bug the specs miss points at a test that passes without really checking. Stryker has no Playwright + Electron runner, so [`e2e/mutation/`](e2e/mutation) has a small one: it switches mutants on in the main process and in every window, and records per-test coverage from each app the fixture launches. The first run found a paste test that could never fail and several strip and capture paths no test took. Details: [`e2e/mutation/README.md`](e2e/mutation/README.md).
 
-In CI ([`mutation.yml`](.github/workflows/mutation.yml)), pull requests run only the areas they touch, from main's last results; every area runs weekly.
+In CI ([`mutation.yml`](.github/workflows/mutation.yml)) it runs nightly on `main`, picking up from the night before so only changed code is re-tested. It doesn't run on pull requests, so they never wait on it.
 
 ### Test health
 

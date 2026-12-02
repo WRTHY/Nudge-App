@@ -3,18 +3,17 @@ name: Mutation
 # Mutation testing for the Playwright e2e suite: Stryker breaks the app on purpose, one small change
 # at a time, and checks that the specs notice. See e2e/mutation/.
 #
-#  - Pull requests: only the targets whose source or specs changed, reusing main's results so only
-#    mutants in changed code run (usually a few minutes).
-#  - Weekly on Sunday and on demand: every target, one job each, in parallel.
+#  - Nightly on main, and on demand: every target, one job each, in parallel. Each starts from the
+#    previous night's results, so only mutants in code (or specs) that changed get run again.
+#  - Not on pull requests: a first full run takes hours, and PRs shouldn't wait on it. Run one by
+#    hand from the Actions tab (pick a branch and, optionally, targets) when a PR needs it.
 #
 # Runs on Linux under Xvfb: cheaper and faster than Windows, and the mutants are in app logic,
 # not platform code. The main CI job still runs the suite on Windows.
 
 on:
-  pull_request:
-    paths: ['src/**', 'e2e/**', 'package-lock.json', '.github/workflows/mutation.yml']
   schedule:
-    - cron: '0 9 * * 0'
+    - cron: '0 9 * * *' # nightly
   workflow_dispatch:
     inputs:
       targets:
@@ -41,11 +40,7 @@ jobs:
       - id: plan
         shell: bash
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            targets=$(node e2e/mutation/run.mjs --matrix --changed "origin/${{ github.base_ref }}")
-          else
-            targets=$(node e2e/mutation/run.mjs --matrix ${{ github.event.inputs.targets }})
-          fi
+          targets=$(node e2e/mutation/run.mjs --matrix ${{ github.event.inputs.targets }})
           echo "targets=$targets" >> "$GITHUB_OUTPUT"
           echo "Mutation targets: $targets"
 

@@ -8,7 +8,7 @@
 //   mutate    Stryker mutate patterns (globs, or `file:startLine-endLine` to narrow a big file)
 //   specs     spec files under e2e/specs that should catch a broken line in `mutate`
 //   break     the run fails if the mutation score drops below this (null: report only). Set
-//             from the first weekly baseline, a little under the score it reached
+//             from the first nightly baseline, a little under the score it reached
 //
 // app.mjs is the glue for the whole window and is being reshaped, so it isn't a target yet: the
 // targets below are the modules whose behaviour the e2e suite is meant to pin down.

@@ -26,10 +26,10 @@ Stryker has runners for Jest, Mocha, Vitest and others, but not for Playwright d
 
 [`mutation.yml`](../../.github/workflows/mutation.yml) runs on Linux under Xvfb:
 
-- **Pull requests** that touch `src/` or `e2e/`: only the targets whose files or specs changed, starting from main's last results, so usually only the mutants in changed code run.
-- **Weekly** (Sunday) and **on demand**: every target, one parallel job each. The scores feed the [test health dashboard](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md).
+- **Nightly** on `main`, and **on demand** from the Actions tab (any branch, any targets): every target, one parallel job each. Each starts from the previous night's results, so only mutants in changed code or specs run again.
+- **Not on pull requests.** A first full run of a big target takes hours, so it never holds up a PR. `npm run test:mutation -- --changed origin/main` runs just the touched areas locally. The scores feed the [test health dashboard](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md).
 
-Each target can have a `break` threshold: a run whose score drops below it fails, so a change that weakens the specs shows up as a red check. They start as report-only and get set from the first weekly baseline.
+Each target can have a `break` threshold: a run whose score drops below it fails, so a change that weakens the specs shows up as a red check. They start as report-only and get set from the first nightly baseline.
 
 ## When a mutant survives
 
