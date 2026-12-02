@@ -160,5 +160,59 @@
    ]
   },
   "mutation": null
+ },
+ {
+  "date": "2026-12-02T21:46:22.355Z",
+  "sha": "a2b87f5",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/46976208187",
+  "unit": {
+   "tests": 132,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 97.6,
+   "branches": 82.9
+  },
+  "e2e": {
+   "tests": 127,
+   "passed": 127,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 3.9,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "life goals › a project goal follows its steps",
+     "file": "horizon.spec.ts",
+     "seconds": 9.3,
+     "flaky": false
+    },
+    {
+     "name": "drag and drop › reorders rows inside a section, and the order sticks",
+     "file": "drag-drop.spec.ts",
+     "seconds": 8.1,
+     "flaky": false
+    },
+    {
+     "name": "year view › a day takes a log and the week's journal, which show on the grid",
+     "file": "horizon.spec.ts",
+     "seconds": 7.5,
+     "flaky": false
+    },
+    {
+     "name": "AI weekly review (Anthropic API mocked) › reads the week, talks it through and fills in the focus projects",
+     "file": "horizon.spec.ts",
+     "seconds": 6.3,
+     "flaky": false
+    },
+    {
+     "name": "Up next › the session length you pick is remembered after a restart",
+     "file": "up-next.spec.ts",
+     "seconds": 6.1,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null
  }
 ]
