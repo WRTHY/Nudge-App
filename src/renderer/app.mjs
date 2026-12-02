@@ -1,7 +1,7 @@
 import { suggest, sectionQuiet, daysSince, dayKey, freshness, checklist, isRecurring, repeatLabel, routineStatus, repeatDays, WEEKDAY_SHORT, warmth, timeLabel, isFocus } from './scoring.mjs';
 import { createLife } from './life.mjs';
 import { dailyMoves, streakInfo, doneToday, weekCoverage, sectionHealth, areaPaths, greeting } from './pulse.mjs';
-import { sectionRows, isManual, moveId } from './order.mjs';
+import { sectionRows, doneRows, rowState, isManual, moveId } from './order.mjs';
 import { createSortable } from './sortable.mjs';
 import { parseSmart, guessSection, completions, suggestedTasks, parseLog } from './smart.mjs';
 import { createRhythm } from './rhythm-ui.mjs';
@@ -551,6 +551,7 @@ function renderSections(sections, items) {
   const health = Object.fromEntries(sectionHealth(notInbox(items), sections).map((h) => [h.id, h]));
   $('sections').innerHTML = sections.filter((s) => s.name !== 'Inbox').map((s) => {
     const rows = sectionRows(items, s.id);
+    const done = doneRows(items, s.id);
     const manual = isManual(items, s.id);
     const q = quiet[s.id];
     const meta = q == null ? '' : q === 0 ? 'active today' : `quiet ${q}d`;
@@ -562,8 +563,9 @@ function renderSections(sections, items) {
         ${manual ? '<button class="icon-btn" data-sa="autoOrder" title="Back to stalest first" aria-label="Sort stalest first"><svg viewBox="0 0 24 24"><path d="M7 4v13.2l-2.6-2.6L3 16l5 5 5-5-1.4-1.4L9 17.2V4zm7 2h7v2h-7zm0 5h5v2h-5zm0 5h3v2h-3z"/></svg></button>' : ''}
         <button class="icon-btn" data-sa="rename" title="Rename" aria-label="Rename section"><svg viewBox="0 0 24 24"><path d="M4 17.5V20h2.5L17 9.5 14.5 7zM19.7 6.8a1 1 0 0 0 0-1.4l-1.1-1.1a1 1 0 0 0-1.4 0l-1 1 2.5 2.5z"/></svg></button>
       </div>
-      ${rows.length ? rows.map((i) => rowHtml(i, sections)).join('')
-        : `<div class="empty-row">Nothing here yet. <button class="link" data-sa="delete">Remove section</button></div>`}
+      ${rows.length ? groupedRows(rows, done.length, sections)
+        : done.length ? '' : `<div class="empty-row">Nothing here yet. <button class="link" data-sa="delete">Remove section</button></div>`}
+      ${done.length ? doneHtml(s.id, done) : ''}
     </section>`;
   }).join('') + '<button type="button" class="add-section" data-sa="newSection" data-testid="new-section">+ New section</button>';
   // Warmth goes through the CSSOM: the page's CSP doesn't allow inline style attributes.
@@ -572,6 +574,52 @@ function renderSections(sections, items) {
   const r = document.querySelector('[data-rename]');
   if (r) { r.focus(); r.select(); }
   markDropped();
+}
+
+/* To do / In progress / Done. Labels only show once a section holds more than one kind,
+   so a section of only open projects looks as it always did. */
+const GROUP = { doing: 'In progress', todo: 'To do' };
+
+function groupedRows(rows, doneCount, sections) {
+  const kinds = new Set(rows.map(rowState));
+  const label = kinds.size > 1 || doneCount > 0;
+  let last = null;
+  return rows.map((i) => {
+    const k = rowState(i);
+    const head = label && k !== last ? `<div class="group-label" data-testid="group-label">${GROUP[k]}</div>` : '';
+    last = k;
+    return head + rowHtml(i, sections);
+  }).join('');
+}
+
+let openDone = new Set();
+
+function doneHtml(sectionId, done) {
+  return `<details class="section-done" data-testid="done-list"${openDone.has(sectionId) ? ' open' : ''}>
+    <summary>Done <span class="count">${done.length}</span></summary>
+    ${done.map((i) => `<div class="done-row" data-testid="done-row" data-done-id="${i.id}">
+      <span class="title">${esc(i.title)}</span>
+      <span class="age">${relDay(i.doneAt)}</span>
+      <button type="button" class="link" data-d="reopen" aria-label="Reopen ${esc(i.title)}">Reopen</button>
+    </div>`).join('')}
+  </details>`;
+}
+
+function relDay(t) {
+  const d = daysSince(t);
+  return d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d}d ago`;
+}
+
+function finish(item) {
+  openItem = null;
+  momentum.celebrate('touch');
+  act(() => api.updateItem(item.id, { doneAt: Date.now() }));
+  toast(`Finished: ${item.title}`, () => api.updateItem(item.id, { doneAt: null }));
+}
+
+function reopen(item) {
+  act(() => api.updateItem(item.id, { doneAt: null }));
+  toast(`Reopened ${item.title}`, () => api.updateItem(item.id, { doneAt: item.doneAt }));
 }
 
 function rowHtml(i, sections) {
@@ -597,6 +645,7 @@ function rowHtml(i, sections) {
       ${i.kind !== 'task' && !rs ? momentum.stepsEditHtml(i) : ''}
       ${i.kind !== 'task' ? `<label class="music-pick"><input type="checkbox" data-f="music"${i.music ? ' checked' : ''}> Play my playlist when I start this${momentumSettings(settings).playlist ? '' : ' (add one in Settings → Look &amp; badges)'}</label>` : ''}
       <button class="small" data-a="priority">${i.priority ? 'Remove priority' : 'Mark priority'}</button>
+      ${i.kind !== 'task' && !rs ? '<button class="small" data-a="finish" title="Moves it to Done. You can reopen it from there.">Mark finished</button>' : ''}
       ${i.kind !== 'task' && !rs ? `<button class="small" data-a="park" title="Parked projects stay on the list but are never suggested">${i.parked ? 'Unpark' : 'Park'}</button>` : ''}
       <button class="small danger" data-a="delete">Delete</button>
     </div>`;
@@ -910,6 +959,12 @@ $('sections').addEventListener('click', (e) => {
     }
     return;
   }
+  const dr = e.target.closest('[data-d]');
+  if (dr) {
+    const it = state.items.find((i) => i.id === Number(dr.closest('[data-done-id]').dataset.doneId));
+    if (it && dr.dataset.d === 'reopen') reopen(it);
+    return;
+  }
   const a = e.target.closest('[data-a]');
   const row = e.target.closest('.row');
   if (!a || !row) return;
@@ -919,6 +974,7 @@ $('sections').addEventListener('click', (e) => {
     case 'touch': touch(item, a); break;
     case 'open': openItem = openItem === item.id ? null : item.id; render(); break;
     case 'priority': act(() => api.updateItem(item.id, { priority: item.priority ? 0 : 1 })); break;
+    case 'finish': finish(item); break;
     case 'park': act(() => api.updateItem(item.id, { parked: !item.parked })); toast(item.parked ? `Unparked ${item.title}` : `Parked ${item.title}. It won't be suggested.`); break;
     case 'delete': deleteItem(item); break;
   }
@@ -931,6 +987,14 @@ async function deleteItem(item) {
   act(() => api.deleteItem(item.id));
   toast(`Deleted ${item.title}`, () => api.restoreItem(item, touches, steps));
 }
+
+// Remember which Done lists are open across re-renders. 'toggle' doesn't bubble, so capture it.
+$('sections').addEventListener('toggle', (e) => {
+  const d = e.target.closest?.('.section-done');
+  if (!d) return;
+  const id = Number(d.closest('[data-section]').dataset.section);
+  if (d.open) openDone.add(id); else openDone.delete(id);
+}, true);
 
 $('sections').addEventListener('change', (e) => {
   const f = e.target.dataset.f;

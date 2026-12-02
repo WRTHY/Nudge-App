@@ -22,6 +22,18 @@ export class Sections {
       els.map((e) => (e.firstChild?.textContent ?? '').trim()));
   }
 
+  /** The In progress / To do labels of one section, in order. */
+  groupLabels(section: string) { return this.section(section).getByTestId('group-label'); }
+  /** The folded Done list at the bottom of a section. */
+  doneList(section: string) { return this.section(section).getByTestId('done-list'); }
+  doneRow(title: string, section: string) {
+    return this.doneList(section).getByTestId('done-row').filter({ hasText: title });
+  }
+  async finish(title: string) {
+    await this.open(title);
+    await this.row(title).getByRole('button', { name: 'Mark finished' }).click();
+  }
+
   async tick(title: string) { await this.row(title).getByRole('button', { name: /^(Did it today|Mark done)$/ }).click(); }
   async open(title: string) { await this.row(title).locator('.title').click(); }
 

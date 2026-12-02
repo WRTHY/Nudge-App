@@ -7,7 +7,8 @@ test.describe('drag and drop', () => {
     s.touchOn(s.item('Alpha', { section: 'Work' }), [9]);
     s.touchOn(s.item('Bravo', { section: 'Work' }), [6]);
     s.touchOn(s.item('Charlie', { section: 'Work' }), [3]);
-    s.item('Guitar practice', { section: 'Music' });
+    // Started too, so it shares Charlie's In progress group once Charlie lands in Music.
+    s.touchOn(s.item('Guitar practice', { section: 'Music' }), [12]);
   }));
 
   test('reorders rows inside a section, and the order sticks', async ({ nudge, relaunch }) => {
