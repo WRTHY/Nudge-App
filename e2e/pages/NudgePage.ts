@@ -8,7 +8,7 @@ import { MomentumSettings, StepsEditor } from './Momentum';
 import { YearView, Social, AiReview } from './Horizon';
 import { dragAndDrop } from '../support/drag';
 
-type MenuItem = 'Quick capture…' | 'Brain dump…' | 'New section' | 'Export backup…' | 'AI helper…' | 'Weekly review…' | 'Evenings & rewards…' | 'Badges & themes…';
+type SettingsPane = 'General' | 'Evenings & rewards' | 'Look & badges' | 'AI helper' | 'Data';
 type Tab = 'Projects' | 'This week' | 'Trends' | 'Year';
 type Kind = 'Ongoing' | 'One-off' | 'Repeats';
 
@@ -42,7 +42,7 @@ export class NudgePage {
   readonly routines: Locator;
   readonly addInput: Locator;
   readonly addHint: Locator;
-  readonly themeSwitch: Locator;
+  readonly settings: Locator;
 
   constructor(readonly page: Page) {
     this.upNext = new UpNextCard(page);
@@ -69,7 +69,7 @@ export class NudgePage {
     this.routines = page.getByTestId('routines');
     this.addInput = page.getByRole('combobox', { name: 'New item' });
     this.addHint = page.locator('#addHint');
-    this.themeSwitch = page.getByTestId('theme-switch');
+    this.settings = page.getByTestId('settings');
   }
 
   /** The app has loaded its data and drawn the first render. */
@@ -82,15 +82,33 @@ export class NudgePage {
     await expect(this.page.getByTestId('pulse').getByTestId('streak')).toBeVisible();
   }
 
-  async openMenu(item: MenuItem) {
-    await this.page.getByTestId('menu-button').click();
-    await this.page.getByTestId('menu').getByRole('button', { name: item }).click();
+  /** The gear opens Settings; each job has its own section. */
+  async openSettings(pane: SettingsPane = 'General') {
+    if (!(await this.settings.isVisible())) await this.page.getByTestId('settings-button').click();
+    await this.settings.getByRole('tab', { name: pane, exact: true }).click();
+    await expect(this.settings.getByRole('tab', { name: pane, exact: true })).toHaveAttribute('aria-selected', 'true');
+  }
+  async closeSettings() {
+    await this.settings.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(this.settings).toBeHidden();
+  }
+  async setSetting(label: 'Next-up strip' | 'Energy check' | 'Time guesses', on: boolean) {
+    await this.openSettings('General');
+    await this.settings.getByLabel(label, { exact: true }).setChecked(on);
   }
 
   async pickTheme(label: 'Auto' | 'Light' | 'Dark') {
-    await this.page.getByTestId('menu-button').click();
+    await this.openSettings('General');
     await this.page.getByRole('radiogroup', { name: 'Theme' }).getByRole('button', { name: label, exact: true }).click();
   }
+
+  async openReview() { await this.page.getByTestId('review-button').click(); }
+  async newSection() { await this.page.getByTestId('new-section').click(); }
+  async openQuickCapture() {
+    await this.openSettings('General');
+    await this.settings.getByRole('button', { name: 'Open quick capture' }).click();
+  }
+  async openBrainDump() { await this.page.getByTestId('brain-dump-button').click(); }
 
   /** The theme actually applied to the page: 'light' | 'dark' | undefined (following Windows). */
   async appliedTheme() { return this.page.locator('html').getAttribute('data-theme'); }

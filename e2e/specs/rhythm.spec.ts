@@ -88,7 +88,7 @@ test.describe('weekly review', () => {
   }));
 
   test('looks back, parks a dead project and sets a focus project with a step', async ({ nudge }) => {
-    await nudge.openMenu('Weekly review…');
+    await nudge.openReview();
     await expect(nudge.review.lookBack).toContainText('1 thing moved');
 
     await nudge.review.parkRow('Old podcast idea').getByRole('button', { name: 'Park' }).click();
@@ -120,7 +120,7 @@ test.describe('rewards', () => {
   });
 
   test('the reward menu can be edited and keeps after a restart', async ({ nudge, relaunch }) => {
-    await nudge.openMenu('Evenings & rewards…');
+    await nudge.openSettings('Evenings & rewards');
     await nudge.rhythmSettings.addReward('A Spindrift', 'Small');
     await expect(nudge.rhythmSettings.rewards.last().getByLabel('Reward')).toHaveValue('A Spindrift');
     await nudge.rhythmSettings.nudge('Gentle').click();
@@ -128,7 +128,7 @@ test.describe('rewards', () => {
     await nudge.rhythmSettings.close();
 
     const again = await relaunch();
-    await again.openMenu('Evenings & rewards…');
+    await again.openSettings('Evenings & rewards');
     await expect(again.rhythmSettings.rewards.last().getByLabel('Reward')).toHaveValue('A Spindrift');
     await expect(again.rhythmSettings.nudge('Gentle')).toHaveAttribute('aria-pressed', 'true');
   });

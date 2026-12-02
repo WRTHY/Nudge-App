@@ -56,6 +56,7 @@ const rhythm = createRhythm({
   suggestOpts: () => opts(),
   reviewExtra: () => horizon.reviewHtml(),
   onReviewOpen: () => horizon.resetReview(),
+  showSettings: (pane) => showSettings(pane),
 });
 const momentum = createMomentum({
   api, act, toast, load, render, notInbox: (items) => notInbox(items), cleanErr,
@@ -63,6 +64,7 @@ const momentum = createMomentum({
   getSettings: () => settings,
   setSetting: async (key, value) => { settings = { ...settings, [key]: await api.setSetting(key, value) }; },
   aiReady: () => aiReady,
+  showSettings: (pane) => showSettings(pane),
 });
 const horizon = createHorizon({
   api, life, rhythm, act, load, cleanErr, notInbox: (items) => notInbox(items),
@@ -132,7 +134,8 @@ function render() {
 
   const evening = rhythm.render(!!focus);
   renderEnergy();
-  $('energy').hidden = !$('launch').hidden; // the launch card asks about energy itself
+  // Off unless turned on in Settings; the launch card asks about energy itself.
+  $('energy').hidden = !settings.showEnergy || !$('launch').hidden;
   $('next').hidden = evening && !focus && !askStep; // one thing at a time: the evening card, or Up next
   renderNext(sections, items, today);
   renderPulse(sections, items);
@@ -341,7 +344,7 @@ function renderNext(sections, items) {
     ${ai ? aiHtml(ai) : ''}
     ${momentum.upNextProgressHtml(item)}
     <div class="next-meter">${welcome ? '<span class="fresh-start">Fresh start</span>' : `<b>${d ?? daysSince(item.createdAt)}</b><span>${d == null ? 'days since you added it' : d === 1 ? 'day since you touched it' : 'days since you touched it'}</span>`}
-      <span class="guess" role="group" aria-label="Optional: guess how long this takes"><span>Guess</span>${GUESSES.map(([m, l]) => `<button type="button" class="chip-btn" data-guess="${m}" aria-pressed="${guess === m}">${l}</button>`).join('')}</span></div>
+      ${settings.showGuess ? `<span class="guess" role="group" aria-label="Optional: guess how long this takes"><span>Guess</span>${GUESSES.map(([m, l]) => `<button type="button" class="chip-btn" data-guess="${m}" aria-pressed="${guess === m}">${l}</button>`).join('')}</span>` : ''}</div>
     <div class="next-actions">
       <button class="primary" data-a="start">Start ${mins} min</button>
       <span class="seg seg-sm lengths" role="radiogroup" aria-label="Session length in minutes">${FOCUS_LENGTHS.map((m) => `<button type="button" data-len="${m}" aria-pressed="${m === mins}">${m}</button>`).join('')}</span>
@@ -523,7 +526,7 @@ function renderSections(sections, items) {
       ${rows.length ? rows.map((i) => rowHtml(i, sections)).join('')
         : `<div class="empty-row">Nothing here yet. <button class="link" data-sa="delete">Remove section</button></div>`}
     </section>`;
-  }).join('');
+  }).join('') + '<button type="button" class="add-section" data-sa="newSection" data-testid="new-section">+ New section</button>';
   // Warmth goes through the CSSOM: the page's CSP doesn't allow inline style attributes.
   for (const row of document.querySelectorAll('#sections .row[data-warm]')) row.style.setProperty('--warm', row.dataset.warm);
   momentum.sizeBars($('sections'));
@@ -553,7 +556,7 @@ function rowHtml(i, sections) {
       <select data-f="kind" aria-label="Kind"><option value="project"${i.kind !== 'task' && !rs ? ' selected' : ''}>Ongoing</option><option value="task"${i.kind === 'task' ? ' selected' : ''}>One-off</option><option value="repeat"${rs ? ' selected' : ''}>Repeats</option></select>
       ${rs ? `<div class="days" role="group" aria-label="Repeat on">${daysHtml(repeatDays(i))}</div>` : ''}
       ${i.kind !== 'task' && !rs ? momentum.stepsEditHtml(i) : ''}
-      ${i.kind !== 'task' ? `<label class="music-pick"><input type="checkbox" data-f="music"${i.music ? ' checked' : ''}> Play my playlist when I start this${momentumSettings(settings).playlist ? '' : ' (add one under ⋯ → Badges &amp; themes)'}</label>` : ''}
+      ${i.kind !== 'task' ? `<label class="music-pick"><input type="checkbox" data-f="music"${i.music ? ' checked' : ''}> Play my playlist when I start this${momentumSettings(settings).playlist ? '' : ' (add one in Settings → Look &amp; badges)'}</label>` : ''}
       <button class="small" data-a="priority">${i.priority ? 'Remove priority' : 'Mark priority'}</button>
       ${i.kind !== 'task' && !rs ? `<button class="small" data-a="park" title="Parked projects stay on the list but are never suggested">${i.parked ? 'Unpark' : 'Park'}</button>` : ''}
       <button class="small danger" data-a="delete">Delete</button>
@@ -845,6 +848,7 @@ $('sections').addEventListener('click', (e) => {
   }
   const sa = e.target.closest('[data-sa]');
   if (sa) {
+    if (sa.dataset.sa === 'newSection') { newSection(); return; }
     const id = Number(sa.closest('[data-section]').dataset.section);
     if (sa.dataset.sa === 'rename') { renaming = renaming === id ? null : id; render(); }
     if (sa.dataset.sa === 'delete') act(() => api.deleteSection(id));
@@ -906,56 +910,72 @@ $('sections').addEventListener('focusout', (e) => {
   if (r && renaming) { const v = e.target.value; renaming = null; act(() => api.renameSection(Number(r), v)); }
 });
 
-/* header */
-$('menuBtn').onclick = (e) => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden; };
-document.addEventListener('click', () => { $('menu').hidden = true; });
-$('menu').addEventListener('click', async (e) => {
-  const m = e.target.dataset.m;
-  if (m === 'newSection') {
-    const id = await api.addSection(uniqueName('New section')).catch((err) => toast(err.message));
-    if (id) { renaming = id; await load(); }
-  }
-  if (m === 'capture') api.openCapture();
-  if (m === 'dump') openDump();
-  if (m === 'ai') openAi();
-  if (m === 'review') rhythm.openReview();
-  if (m === 'rhythm') rhythm.openSettings();
-  if (m === 'momentum') momentum.openPanel();
-  if (m === 'import') {
-    try {
-      const res = await api.importCalendar();
-      if (res) { toast(`Imported ${res.entries} entries and ${res.journal} journal weeks`); await load(); }
-    } catch (err) { toast(`Import failed: ${err.message || err}`); }
-  }
-  if (m === 'export') {
-    const file = await api.exportJson();
-    if (file) toast(`Saved backup to ${file}`);
-  }
-  if (m === 'update') {
-    e.stopPropagation(); // keep the menu open to show the result
-    const st = updateState;
-    if (st && (st.status === 'ready' || st.status === 'available')) api.installUpdate();
-    else renderUpdate(await api.checkForUpdate());
-  }
+/* ---------- settings: one page, grouped by job (replaces the ⋯ menu) ---------- */
+
+const PANES = ['general', 'evenings', 'look', 'ai', 'data'];
+function showSettings(pane = 'general') {
+  if (!PANES.includes(pane)) pane = 'general';
+  $('settings').hidden = false;
+  for (const t of document.querySelectorAll('[data-st]')) t.setAttribute('aria-selected', String(t.dataset.st === pane));
+  for (const p of document.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== pane;
+  if (pane === 'general') renderGeneral();
+  if (pane === 'evenings') rhythm.renderSettings();
+  if (pane === 'look') momentum.renderPanel();
+  if (pane === 'ai') renderAi();
+}
+const closeSettings = () => { $('settings').hidden = true; };
+$('settingsBtn').onclick = () => showSettings('general');
+$('settingsClose').onclick = closeSettings;
+$('settings').addEventListener('click', (e) => {
+  if (e.target === $('settings')) { closeSettings(); return; }
+  const t = e.target.closest('[data-st]');
+  if (t) showSettings(t.dataset.st);
 });
 
-/* theme: Auto / Light / Dark (the preload already applied it before first paint) */
-const systemDark = matchMedia('(prefers-color-scheme: dark)');
-let themeSetting = api.theme ? api.theme() : 'system';
-const effectiveDark = () => (themeSetting === 'dark' || (themeSetting === 'system' && systemDark.matches));
-function renderThemePick(t) {
-  themeSetting = t;
-  for (const b of document.querySelectorAll('[data-theme-pick]')) b.setAttribute('aria-pressed', String(b.dataset.themePick === t));
-  const sw = $('themeSwitch');
-  sw.setAttribute('aria-checked', String(effectiveDark()));
-  sw.title = `${effectiveDark() ? 'Dark' : 'Light'}${t === 'system' ? ' (following Windows)' : ''}. Click to switch.`;
+function renderGeneral() {
+  $('stStrip').checked = settings.strip !== false;
+  $('stEnergy').checked = !!settings.showEnergy;
+  $('stGuess').checked = !!settings.showGuess;
 }
-// The header switch flips what you see now; Auto stays in the menu.
-$('themeSwitch').onclick = async () => renderThemePick(await api.setTheme(effectiveDark() ? 'light' : 'dark'));
-systemDark.addEventListener('change', () => renderThemePick(themeSetting));
+async function saveGeneral(key, value) {
+  try { settings = { ...settings, [key]: await api.setSetting(key, value) }; } catch (err) { toast(`Couldn't save: ${cleanErr(err)}`); }
+  renderGeneral();
+  render();
+}
+$('stStrip').onchange = (e) => saveGeneral('strip', e.target.checked);
+$('stEnergy').onchange = (e) => saveGeneral('showEnergy', e.target.checked);
+$('stGuess').onchange = (e) => saveGeneral('showGuess', e.target.checked);
+$('stCapture').onclick = () => { closeSettings(); api.openCapture(); };
+$('stImport').onclick = async () => {
+  try {
+    const res = await api.importCalendar();
+    if (res) { toast(`Imported ${res.entries} entries and ${res.journal} journal weeks`); await load(); }
+  } catch (err) { toast(`Import failed: ${err.message || err}`); }
+};
+$('stExport').onclick = async () => {
+  const file = await api.exportJson();
+  if (file) toast(`Saved backup to ${file}`);
+};
+$('updateBtn').onclick = async () => {
+  const st = updateState;
+  if (st && (st.status === 'ready' || st.status === 'available')) api.installUpdate();
+  else renderUpdate(await api.checkForUpdate());
+};
+
+/* the nav's Weekly review, the add box's Brain dump, and + New section after the sections */
+$('reviewBtn').onclick = () => rhythm.openReview();
+$('dumpBtn').onclick = () => openDump();
+async function newSection() {
+  const id = await api.addSection(uniqueName('New section')).catch((err) => toast(err.message));
+  if (id) { renaming = id; await load(); }
+}
+
+/* theme: Auto / Light / Dark (the preload already applied it before first paint) */
+function renderThemePick(t) {
+  for (const b of document.querySelectorAll('[data-theme-pick]')) b.setAttribute('aria-pressed', String(b.dataset.themePick === t));
+}
 renderThemePick(api.theme ? api.theme() : 'system');
-document.querySelector('.menu-theme').addEventListener('click', async (e) => {
-  e.stopPropagation(); // keep the menu open while trying themes
+document.querySelector('[aria-label=Theme]').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-theme-pick]');
   if (b) renderThemePick(await api.setTheme(b.dataset.themePick));
 });
@@ -1009,13 +1029,12 @@ $('pin').onclick = async () => {
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') { e.preventDefault(); $('addText').focus(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); openDump(); }
-  if (e.key === 'Escape') { $('dump').hidden = true; $('aiPanel').hidden = true; rhythm.closeAll(); momentum.closeAll(); }
+  if (e.key === 'Escape') { $('dump').hidden = true; closeSettings(); rhythm.closeAll(); }
 });
 
 /* ---------- brain dump: empty your head, sort it later ---------- */
 
 function openDump() {
-  $('menu').hidden = true;
   $('dump').hidden = false;
   $('dumpText').value = '';
   $('dumpText').focus();
@@ -1037,24 +1056,21 @@ $('dumpText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.c
 
 /* ---------- AI helper setup ---------- */
 
-async function openAi() {
-  $('menu').hidden = true;
+async function renderAi() {
   const st = await api.ai.status();
   aiReady = st.hasKey;
-  $('aiPanel').hidden = false;
   $('aiState').textContent = st.hasKey ? 'A key is saved. "Break it down for me" shows on projects in Up next.' : 'No key saved yet.';
   $('aiClear').hidden = !st.hasKey;
   $('aiKey').value = '';
   $('aiKey').focus();
 }
-$('aiCancel').onclick = () => { $('aiPanel').hidden = true; };
-$('aiClear').onclick = async () => { await api.ai.clearKey(); aiReady = false; $('aiPanel').hidden = true; toast('AI key removed'); render(); };
+$('aiClear').onclick = async () => { await api.ai.clearKey(); aiReady = false; closeSettings(); toast('AI key removed'); render(); };
 $('aiForm').onsubmit = async (e) => {
   e.preventDefault();
   try {
     await api.ai.setKey($('aiKey').value);
     aiReady = true;
-    $('aiPanel').hidden = true;
+    closeSettings();
     toast('AI helper is on. Try "Break it down for me" on Up next.');
     render();
   } catch (err) { $('aiState').textContent = cleanErr(err); }

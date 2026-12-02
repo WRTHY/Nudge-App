@@ -73,7 +73,7 @@ test.describe('celebrations and badges', () => {
 
     const again = await relaunch();
     await expect(again.unlock).toBeHidden();
-    await again.openMenu('Badges & themes…');
+    await again.openSettings('Look & badges');
     await expect(again.momentum.badge('First start')).toHaveClass(/earned/);
     await expect(again.momentum.badge('Ten starts')).toContainText('1 of 10');
   });
@@ -87,7 +87,7 @@ test.describe('themes', () => {
   }));
 
   test('a 7-day streak unlocks Sunset; Ocean stays locked; the pick survives a restart', async ({ nudge, relaunch }) => {
-    await nudge.openMenu('Badges & themes…');
+    await nudge.openSettings('Look & badges');
     await expect(nudge.momentum.badge('Full week')).toHaveClass(/earned/);
     await expect(nudge.momentum.theme('Ocean')).toBeDisabled();
     await nudge.momentum.theme('Sunset').click();
@@ -113,7 +113,7 @@ test.describe('music for dull tasks', () => {
       (globalThis as any).opened = [];
       shell.openExternal = async (url: string) => { (globalThis as any).opened.push(url); };
     });
-    await nudge.openMenu('Badges & themes…');
+    await nudge.openSettings('Look & badges');
     await nudge.momentum.savePlaylist(PLAYLIST);
     await nudge.toast.expectMessage('Playlist saved.');
     await nudge.momentum.close();
@@ -142,7 +142,7 @@ test.describe('evening check-in (Anthropic API mocked)', () => {
 
   test('says one line as the session starts and one as it ends, with a step for next time', async ({ app, nudge, anthropic }) => {
     await useKeyStorage(app);
-    await nudge.openMenu('AI helper…');
+    await nudge.openSettings('AI helper');
     await nudge.aiHelper.saveKey(FAKE_KEY);
     await expect(nudge.aiHelper.root).toBeHidden();
 

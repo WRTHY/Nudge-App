@@ -36,7 +36,7 @@ export class WindDown {
   async skip() { await this.root.getByRole('button', { name: 'Skip tonight' }).click(); }
 }
 
-/** The weekly review panel (⋯ → Weekly review…, or the prompt on Sunday/Monday). */
+/** The weekly review panel (Weekly review in the nav, or the prompt on Sunday/Monday). */
 export class WeeklyReview {
   readonly root: Locator;
   readonly prompt: Locator;
@@ -56,7 +56,7 @@ export class WeeklyReview {
   async finish() { await this.root.getByRole('button', { name: 'Start the week' }).click(); await expect(this.root).toBeHidden(); }
 }
 
-/** Evenings & rewards (⋯ → Evenings & rewards…): times, nudges and the reward menu. */
+/** Settings → Evenings & rewards: times, nudges and the reward menu. */
 export class RhythmSettings {
   readonly root: Locator;
   readonly rewards: Locator;
@@ -70,5 +70,5 @@ export class RhythmSettings {
     await this.root.getByRole('button', { name: 'Add', exact: true }).click();
   }
   nudge(style: 'Off' | 'Gentle' | 'Firm' | 'Compare both') { return this.root.getByRole('radiogroup', { name: 'Nudge style' }).getByRole('button', { name: style, exact: true }); }
-  async close() { await this.root.getByRole('button', { name: 'Done' }).click(); await expect(this.root).toBeHidden(); }
+  async close() { await this.page.getByTestId('settings').getByRole('button', { name: 'Done', exact: true }).click(); await expect(this.root).toBeHidden(); }
 }

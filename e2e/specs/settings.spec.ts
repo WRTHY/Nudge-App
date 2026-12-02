@@ -1,0 +1,57 @@
+import { test, expect, withData } from '../fixtures';
+import { readSettings } from '../support/seed';
+
+// One Settings page behind the gear replaces the ⋯ menu and its separate panels.
+test.describe('settings', () => {
+  test('the gear opens one page with a section per job, and Done closes it', async ({ nudge }) => {
+    await expect(nudge.page.getByTestId('menu-button')).toHaveCount(0);
+    await nudge.openSettings();
+    await expect(nudge.settings.getByRole('tab')).toHaveText(['General', 'Evenings & rewards', 'Look & badges', 'AI helper', 'Data']);
+    await expect(nudge.page.getByTestId('general-settings')).toBeVisible();
+
+    await nudge.openSettings('Evenings & rewards');
+    await expect(nudge.rhythmSettings.root).toBeVisible();
+    await expect(nudge.page.getByTestId('general-settings')).toBeHidden();
+    await nudge.openSettings('Data');
+    await expect(nudge.settings.getByRole('button', { name: 'Export backup…' })).toBeVisible();
+
+    await nudge.closeSettings();
+    await nudge.openSettings();
+    await nudge.page.keyboard.press('Escape');
+    await expect(nudge.settings).toBeHidden();
+  });
+
+  test.describe('Today extras', () => {
+    test.use(withData((s) => { s.withoutStarterRoutine(); s.touchOn(s.item('Write the newsletter', { section: 'Work', nextStep: 'Open the draft' }), [3]); }));
+    test('the energy check and time guesses are off until switched on, and stay on after a restart', async ({ nudge, dataDir, relaunch }) => {
+      await expect(nudge.upNext.startButton).toBeVisible();
+      await expect(nudge.energy).toBeHidden();
+      await expect(nudge.upNext.root.getByRole('group', { name: 'Optional: guess how long this takes' })).toHaveCount(0);
+
+      await nudge.setSetting('Energy check', true);
+      await nudge.setSetting('Time guesses', true);
+      await nudge.closeSettings();
+      await expect(nudge.energy).toBeVisible();
+      await expect(nudge.upNext.root.getByRole('group', { name: 'Optional: guess how long this takes' })).toBeVisible();
+      expect(readSettings(dataDir)).toMatchObject({ showEnergy: true, showGuess: true });
+
+      const again = await relaunch();
+      await expect(again.energy).toBeVisible();
+    });
+  });
+
+  test('the strip can be switched on from Settings', async ({ app, nudge, dataDir }) => {
+    await nudge.setSetting('Next-up strip', true);
+    await expect.poll(() => readSettings(dataDir).strip).toBe(true);
+    await expect.poll(() => app.windows().some((w) => w.url().endsWith('/renderer/strip.html'))).toBe(true);
+    await nudge.setSetting('Next-up strip', false);
+    await expect.poll(() => readSettings(dataDir).strip).toBe(false);
+  });
+
+  test('Weekly review sits in the nav, and + New section after the sections', async ({ nudge }) => {
+    await nudge.openReview();
+    await expect(nudge.review.root).toBeVisible();
+    await nudge.review.root.getByRole('button', { name: 'Later' }).click();
+    await expect(nudge.page.getByTestId('new-section')).toHaveText('+ New section');
+  });
+});

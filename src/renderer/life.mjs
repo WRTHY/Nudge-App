@@ -84,7 +84,7 @@ export function createLife({ api, getProjects, toast, trendsExtra = () => '', we
       <section class="panel">
         <div class="card-head"><h3>Measurements</h3><button class="btn-sm" data-add-metric>+ Add</button></div>
         ${editing === 'new' ? metricForm(null, items) : ''}
-        ${metricHtml || (editing === 'new' ? '' : '<p class="empty-state">Track anything with a number: miles run, weight, lifts, hours practised. Add one, or import your Year Calendar from the ⋯ menu.</p>')}
+        ${metricHtml || (editing === 'new' ? '' : '<p class="empty-state">Track anything with a number: miles run, weight, lifts, hours practised. Add one, or import your Year Calendar from Settings → Data.</p>')}
       </section>
       ${weekExtra(week)}
       <section class="panel journal" data-testid="journal">
@@ -271,7 +271,7 @@ export function createLife({ api, getProjects, toast, trendsExtra = () => '', we
     el.innerHTML = `
       <div class="trend-head"><h2>Trends</h2>
         <select class="field" id="trendYear" aria-label="Year">${years.map((y) => `<option${y === year ? ' selected' : ''}>${y}</option>`).join('')}</select></div>
-      ${trendsExtra()}${routineCard}${groupCards}${cards || '<section class="panel"><p class="empty-state">Add a measurement on This week, or import your Year Calendar from the ⋯ menu, and your trends will show up here.</p></section>'}
+      ${trendsExtra()}${routineCard}${groupCards}${cards || '<section class="panel"><p class="empty-state">Add a measurement on This week, or import your Year Calendar from Settings → Data, and your trends will show up here.</p></section>'}
       ${heat}${timeline}`;
     applyWidths(el);
     el.querySelector('#trendYear').onchange = (e) => { year = Number(e.target.value); renderTrends(el); };

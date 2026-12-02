@@ -86,7 +86,7 @@ test.describe('projects and the smart adder', () => {
   });
 
   test('adds and renames a section', async ({ nudge }) => {
-    await nudge.openMenu('New section');
+    await nudge.newSection();
     const name = nudge.sections.root.getByLabel('Section name');
     await expect(name).toBeFocused();
     await name.fill('Gym');

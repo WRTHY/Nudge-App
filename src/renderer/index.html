@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="momentum.css">
   <link rel="stylesheet" href="horizon.css">
   <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="settings.css">
 </head>
 <body>
   <header class="top">
@@ -23,42 +24,12 @@
       <p class="sub" id="todayLine"></p>
     </div>
     <div class="top-actions">
-      <button class="theme-switch" id="themeSwitch" data-testid="theme-switch" role="switch" aria-checked="false" aria-label="Dark mode" title="Switch light / dark">
-        <span class="ts-track">
-          <svg class="ts-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-          <svg class="ts-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
-          <span class="ts-thumb"></span>
-        </span>
-      </button>
       <button class="icon-btn" id="pin" title="Keep on top" aria-pressed="false" aria-label="Keep on top">
         <svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 4 3v2h-5v5l-1 1-1-1v-5H6v-2l4-3z"/></svg>
       </button>
-      <button class="icon-btn" id="menuBtn" data-testid="menu-button" title="More" aria-label="More">
-        <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+      <button class="icon-btn" id="settingsBtn" data-testid="settings-button" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
-      <div class="menu" id="menu" data-testid="menu" hidden>
-        <button data-m="capture">Quick capture…</button>
-        <button data-m="dump">Brain dump…<kbd>Ctrl D</kbd></button>
-        <button data-m="newSection">New section</button>
-        <button data-m="import">Import Year Calendar (.xlsx)…</button>
-        <button data-m="export">Export backup…</button>
-        <button data-m="review">Weekly review…</button>
-        <button data-m="rhythm">Evenings &amp; rewards…</button>
-        <button data-m="momentum">Badges &amp; themes…</button>
-        <button data-m="ai">AI helper…</button>
-        <div class="menu-theme" role="radiogroup" aria-label="Theme">
-          <span>Theme</span>
-          <div class="seg seg-sm">
-            <button type="button" data-theme-pick="system" aria-pressed="false" title="Follow Windows">Auto</button>
-            <button type="button" data-theme-pick="light" aria-pressed="false" title="Light">Light</button>
-            <button type="button" data-theme-pick="dark" aria-pressed="false" title="Dark">Dark</button>
-          </div>
-        </div>
-        <div class="menu-foot">
-          <span id="versionText">Version</span>
-          <button data-m="update" id="updateBtn" class="link">Check for updates</button>
-        </div>
-      </div>
     </div>
   </header>
 
@@ -68,6 +39,7 @@
     <button role="tab" data-tab="week" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>This week</span></button>
     <button role="tab" data-tab="trends" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Trends</span></button>
     <button role="tab" data-tab="year" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Year</span></button>
+    <button type="button" class="nav-review" id="reviewBtn" data-testid="review-button" aria-label="Weekly review" title="Weekly review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4"/><path d="M12 8v4l3 2"/></svg><span>Weekly review</span></button>
   </nav>
 
   <div class="update-bar" id="updateBar" hidden>
@@ -103,7 +75,7 @@
       <button type="submit" class="primary">Add</button>
     </div>
     <div class="days" id="addDays" hidden role="group" aria-label="Repeat on"></div>
-    <p class="capture-tip" id="captureTip"></p>
+    <p class="capture-tip"><span id="captureTip"></span> <button type="button" class="link" id="dumpBtn" data-testid="brain-dump-button">Brain dump</button></p>
   </form>
 
   <main id="sections" data-testid="sections"></main>
@@ -122,17 +94,6 @@
     </form>
   </div>
 
-  <div class="overlay" id="aiPanel" data-testid="ai-helper" hidden>
-    <form class="panel" id="aiForm" autocomplete="off">
-      <h2>AI helper</h2>
-      <p class="panel-sub">"Break it down for me" asks Claude for a first move you could start in two minutes, plus a few next steps. It's optional and off until you add your own Anthropic API key (console.anthropic.com). You pay for what you use; each breakdown costs a fraction of a cent to a few cents.</p>
-      <p class="panel-sub">Only the project's name, its section name and its current first step are sent. The key is encrypted with Windows' data protection and stays on this PC.</p>
-      <input id="aiKey" type="password" placeholder="sk-ant-…" aria-label="Anthropic API key" spellcheck="false">
-      <p class="panel-state" id="aiState" role="status"></p>
-      <div class="panel-actions"><button type="button" class="ghost danger" id="aiClear" hidden>Remove key</button><button type="button" class="ghost" id="aiCancel">Close</button><button class="primary">Save key</button></div>
-    </form>
-  </div>
-
   <div class="overlay" id="review" data-testid="weekly-review" hidden>
     <form class="panel panel-wide" id="reviewForm" autocomplete="off">
       <h2>Weekly review</h2>
@@ -142,19 +103,68 @@
     </form>
   </div>
 
-  <div class="overlay" id="rhythmPanel" data-testid="rhythm-settings" hidden>
-    <div class="panel panel-wide">
-      <h2>Evenings &amp; rewards</h2>
-      <div id="rhythmBody"></div>
-      <div class="panel-actions"><button type="button" class="primary" id="rhythmClose">Done</button></div>
-    </div>
-  </div>
+  <div class="overlay" id="settings" data-testid="settings" hidden>
+    <div class="panel panel-wide settings-panel" role="dialog" aria-labelledby="settingsTitle">
+      <div class="st-head"><h2 id="settingsTitle">Settings</h2><button type="button" class="primary" id="settingsClose">Done</button></div>
+      <div class="st-layout">
+        <nav class="st-nav seg" role="tablist" aria-label="Settings sections">
+          <button type="button" role="tab" data-st="general" aria-selected="true">General</button>
+          <button type="button" role="tab" data-st="evenings" aria-selected="false">Evenings &amp; rewards</button>
+          <button type="button" role="tab" data-st="look" aria-selected="false">Look &amp; badges</button>
+          <button type="button" role="tab" data-st="ai" aria-selected="false">AI helper</button>
+          <button type="button" role="tab" data-st="data" aria-selected="false">Data</button>
+        </nav>
 
-  <div class="overlay" id="momentumPanel" data-testid="momentum-settings" hidden>
-    <div class="panel panel-wide">
-      <h2>Badges &amp; themes</h2>
-      <div id="momentumBody" class="mx-body"></div>
-      <div class="panel-actions"><button type="button" class="primary" id="momentumClose">Done</button></div>
+        <section class="st-pane" data-pane="general" data-testid="general-settings" aria-label="General">
+          <div class="rs-row" role="radiogroup" aria-label="Theme">
+            <span class="rs-label">Theme</span>
+            <div class="seg seg-sm">
+              <button type="button" data-theme-pick="system" aria-pressed="false" title="Follow Windows">Auto</button>
+              <button type="button" data-theme-pick="light" aria-pressed="false">Light</button>
+              <button type="button" data-theme-pick="dark" aria-pressed="false">Dark</button>
+            </div>
+          </div>
+          <h3 class="rs-h">Reminders</h3>
+          <div class="rs-grid">
+            <label for="stStrip">Next-up strip</label><span class="rs-inline"><input id="stStrip" type="checkbox"><span class="muted">A slim bar that stays on top of other windows with your next pick and a Start button</span></span>
+          </div>
+          <h3 class="rs-h">On the Today page</h3>
+          <div class="rs-grid">
+            <label for="stEnergy">Energy check</label><span class="rs-inline"><input id="stEnergy" type="checkbox"><span class="muted">"How's the tank?" above Up next. Low energy suggests shorter, easier starts</span></span>
+            <label for="stGuess">Time guesses</label><span class="rs-inline"><input id="stGuess" type="checkbox"><span class="muted">Guess how long something takes before you start, and see how close you were</span></span>
+          </div>
+          <h3 class="rs-h">Shortcuts</h3>
+          <p class="panel-sub"><span id="stCaptureKey">Ctrl + Shift + Space</span> captures a thought from anywhere in Windows. Ctrl + D opens a brain dump, Ctrl + N jumps to the add box.</p>
+          <p><button type="button" class="btn-sm" id="stCapture">Open quick capture</button></p>
+          <div class="st-about"><span id="versionText">Version</span> <button type="button" class="link" id="updateBtn">Check for updates</button></div>
+        </section>
+
+        <section class="st-pane" id="rhythmPanel" data-pane="evenings" data-testid="rhythm-settings" aria-label="Evenings and rewards" hidden>
+          <div id="rhythmBody"></div>
+        </section>
+
+        <section class="st-pane" id="momentumPanel" data-pane="look" data-testid="momentum-settings" aria-label="Look and badges" hidden>
+          <div id="momentumBody" class="mx-body"></div>
+        </section>
+
+        <section class="st-pane" id="aiPanel" data-pane="ai" data-testid="ai-helper" aria-label="AI helper" hidden>
+          <form id="aiForm" autocomplete="off">
+            <p class="panel-sub">"Break it down for me" asks Claude for a first move you could start in two minutes, plus a few next steps. It's optional and off until you add your own Anthropic API key (console.anthropic.com). You pay for what you use; each breakdown costs a fraction of a cent to a few cents.</p>
+            <p class="panel-sub">Only the project's name, its section name and its current first step are sent. The key is encrypted with Windows' data protection and stays on this PC.</p>
+            <input id="aiKey" type="password" placeholder="sk-ant-…" aria-label="Anthropic API key" spellcheck="false">
+            <p class="panel-state" id="aiState" role="status"></p>
+            <div class="panel-actions"><button type="button" class="ghost danger" id="aiClear" hidden>Remove key</button><button class="primary">Save key</button></div>
+          </form>
+        </section>
+
+        <section class="st-pane" data-pane="data" data-testid="data-settings" aria-label="Data" hidden>
+          <p class="panel-sub">Everything lives in a database on this PC. Nothing is uploaded.</p>
+          <div class="st-actions">
+            <button type="button" class="btn-sm" id="stImport">Import Year Calendar (.xlsx)…</button>
+            <button type="button" class="btn-sm" id="stExport">Export backup…</button>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 

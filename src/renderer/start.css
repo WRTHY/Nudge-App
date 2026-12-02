@@ -82,5 +82,4 @@
 .panel-actions { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
 .panel-actions .danger { color: var(--stale); margin-right: auto; }
 kbd { font: 600 10.5px/1 var(--font); padding: 2px 5px; border-radius: 4px; background: rgb(127 127 127 / .18); margin-left: 6px; opacity: .8; }
-.menu kbd { float: right; }
 code { font-size: .92em; background: var(--surface-2); padding: 0 4px; border-radius: 4px; }

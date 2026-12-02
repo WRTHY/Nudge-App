@@ -176,11 +176,7 @@ export function createMomentum(deps) {
   }
   const look = () => novelty(dayKey(), settings().novelty);
 
-  function openPanel() {
-    $('menu').hidden = true;
-    $('momentumPanel').hidden = false;
-    renderPanel();
-  }
+  function openPanel() { deps.showSettings('look'); }
 
   function renderPanel() {
     if ($('momentumPanel').hidden) return;
@@ -206,7 +202,7 @@ export function createMomentum(deps) {
       <div class="rs-grid">
         <label for="mxCelebrate">Celebrations</label><span class="rs-inline"><input id="mxCelebrate" type="checkbox"${s.celebrations ? ' checked' : ''}><span class="muted">A short burst when something moves</span></span>
         <label for="mxLearn">Learn from my history</label><span class="rs-inline"><input id="mxLearn" type="checkbox"${s.learning ? ' checked' : ''}><span class="muted">Suggest what usually moves at this time of day</span></span>
-        <label for="mxCheckIn">Evening check-in</label><span class="rs-inline"><input id="mxCheckIn" type="checkbox"${s.checkIn ? ' checked' : ''}><span class="muted">${deps.aiReady() ? 'A line from the AI as an evening session starts and ends' : 'Needs the AI helper (⋯ → AI helper)'}</span></span>
+        <label for="mxCheckIn">Evening check-in</label><span class="rs-inline"><input id="mxCheckIn" type="checkbox"${s.checkIn ? ' checked' : ''}><span class="muted">${deps.aiReady() ? 'A line from the AI as an evening session starts and ends' : 'Needs the AI helper (Settings → AI helper)'}</span></span>
         <label for="mxNovelty">Daily variety</label><span class="rs-inline"><input id="mxNovelty" type="checkbox"${s.novelty ? ' checked' : ''}><span class="muted">New wording and textures from day to day</span></span>
       </div>`;
     for (const i of $('momentumBody').querySelectorAll('[data-pct]')) i.style.setProperty('--pct', `${i.dataset.pct}%`);
@@ -232,7 +228,6 @@ export function createMomentum(deps) {
     if (v && !isPlaylistUrl(v)) { toast('That link needs to start with https:// (or spotify:).'); return; }
     saveSetting('playlist', v).then(() => toast(v ? 'Playlist saved.' : 'Playlist removed.'));
   });
-  $('momentumClose').onclick = () => { $('momentumPanel').hidden = true; };
 
   /* ---------- the evening check-in ---------- */
 
@@ -318,9 +313,8 @@ export function createMomentum(deps) {
 
   return {
     rowProgressHtml, upNextProgressHtml, stepsEditHtml, currentStep, toggleStep, sizeBars,
-    celebrate, checkBadges, applyLook, look, openPanel,
+    celebrate, checkBadges, applyLook, look, openPanel, renderPanel,
     beginCheckIn, focusCheckInHtml, wireFocusCheckIn, endCheckIn, afterCheckInHtml, wireAfterCheckIn, clearCheckIn,
     insightsHtml,
-    closeAll() { $('momentumPanel').hidden = true; },
   };
 }

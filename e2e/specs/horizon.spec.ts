@@ -195,18 +195,18 @@ test.describe('AI weekly review (Anthropic API mocked)', () => {
   }));
 
   test('without a key there is no AI button', async ({ nudge }) => {
-    await nudge.openMenu('Weekly review…');
+    await nudge.openReview();
     await expect(nudge.review.root).toBeVisible();
     await expect(nudge.aiReview.start).toHaveCount(0);
   });
 
   test('reads the week, talks it through and fills in the focus projects', async ({ app, nudge, anthropic }) => {
     await useKeyStorage(app);
-    await nudge.openMenu('AI helper…');
+    await nudge.openSettings('AI helper');
     await nudge.aiHelper.saveKey(FAKE_KEY);
     await expect(nudge.aiHelper.root).toBeHidden();
 
-    await nudge.openMenu('Weekly review…');
+    await nudge.openReview();
     anthropic.replyWithReview('Work kept moving. Music went quiet, so let us give it a slot.', [
       { id: ids.song, step: 'Open the session' }, { id: ids.report, step: 'Outline section 2' }, { id: 999, step: 'not offered' },
     ]);
@@ -248,11 +248,11 @@ test.describe('AI weekly review (Anthropic API mocked)', () => {
 
   test('an API error shows in the chat and the review still works', async ({ app, nudge, anthropic }) => {
     await useKeyStorage(app);
-    await nudge.openMenu('AI helper…');
+    await nudge.openSettings('AI helper');
     await nudge.aiHelper.saveKey(FAKE_KEY);
     await expect(nudge.aiHelper.root).toBeHidden();
 
-    await nudge.openMenu('Weekly review…');
+    await nudge.openReview();
     anthropic.replyWithError(429, 'rate limited');
     await nudge.aiReview.start.click();
     await expect(nudge.aiReview.root.locator('.ai-err')).toBeVisible();

@@ -286,7 +286,7 @@ h1 {
 .update-bar { border-radius: 14px; }
 .week-nav h2, .trend-head h2 { font-weight: 750; letter-spacing: -0.03em; font-size: 20px; }
 
-.menu, .ac-list { background: light-dark(#fffaf0, #1f2029); border-radius: 14px; }
+.ac-list { background: light-dark(#fffaf0, #1f2029); border-radius: 14px; }
 
 /* ---------- wide window: sidebar + bento ---------- */
 @media (min-width: 900px) {
