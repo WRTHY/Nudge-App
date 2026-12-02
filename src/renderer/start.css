@@ -1,5 +1,5 @@
 /* Phase 1 "Start": energy, the first-step prompt, focus lengths and guesses, Not this,
-   streak freezes, Done today, warmth on stale rows, brain dump and the AI helper.
+   streak freezes, Done today, brain dump and the AI helper.
    Built on the tokens in theme.css and the glass/hero look in zones.css. */
 
 /* ---------- energy ---------- */
@@ -64,9 +64,6 @@
   @keyframes pop-in { from { transform: scale(.6); opacity: 0; } }
 }
 
-/* ---------- warmth: neglected projects visibly heat up ---------- */
-.row { --warm: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--stale) calc(var(--warm) * 14%), transparent), transparent 55%); }
-.row .dot { box-shadow: 0 0 calc(var(--warm) * 10px) calc(var(--warm) * 1px) color-mix(in srgb, var(--stale) calc(var(--warm) * 80%), transparent); }
 .row-cue { display: block; color: var(--accent-text); font-size: 12px; margin-top: 2px; }
 .cue-edit { display: flex; gap: 6px; flex: 1 1 100%; }
 .cue-edit input[type="time"] { flex: 0 0 auto; }

@@ -58,7 +58,7 @@ Starting is the hardest part, so the Up next card is built around the first two 
 - **Not now:** shows the next suggestion instead, with undo. Skips are counted, so a project you keep passing on can be spotted later.
 - **Streak freezes:** every 7 days in a row earns a freeze, up to 2. A missed day spends one instead of breaking the streak. Frozen days show as striped segments in the streak bar.
 - **Done today:** a row of chips under Routines for everything you moved today.
-- **Warmth:** projects you haven't touched in a while get a warm glow on their row that grows with time, up to three weeks.
+- **Quiet rows stay calm:** a project's age shows in the colored bar at the start of its row (green when touched today, violet, then amber, then red as it goes quiet) and in the section header ("quiet 9d"), with no extra glow.
 - **Brain dump** (`Ctrl+D`, or paste a list into the add box): type or paste everything on your mind, one thing per line, and `Ctrl+Enter` sends it all to the Inbox. Bullets and numbering are stripped.
 
 ### AI helper (optional)
