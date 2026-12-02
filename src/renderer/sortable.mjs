@@ -57,7 +57,7 @@ export function createSortable({ onDrop, onEnd = () => {} }) {
     ghost.setAttribute('aria-hidden', 'true');
     // Sections take their lamp colour from their place in the list; keep it on the copy.
     const cs = getComputedStyle(el);
-    for (const v of ['--lamp', '--lamp-solid', '--warm']) { const val = cs.getPropertyValue(v); if (val) ghost.style.setProperty(v, val); }
+    for (const v of ['--lamp', '--lamp-solid']) { const val = cs.getPropertyValue(v); if (val) ghost.style.setProperty(v, val); }
     // A row's copy gets a little padding so it reads as a card; sections already are one.
     const pad = s.kind === 'item' ? 10 : 0;
     ghost.style.width = `${r.width + pad * 2}px`;

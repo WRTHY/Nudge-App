@@ -1,4 +1,4 @@
-import { suggest, sectionQuiet, daysSince, dayKey, freshness, checklist, isRecurring, repeatLabel, routineStatus, repeatDays, WEEKDAY_SHORT, warmth, timeLabel, isFocus } from './scoring.mjs';
+import { suggest, sectionQuiet, daysSince, dayKey, freshness, checklist, isRecurring, repeatLabel, routineStatus, repeatDays, WEEKDAY_SHORT, timeLabel, isFocus } from './scoring.mjs';
 import { createLife } from './life.mjs';
 import { dailyMoves, streakInfo, doneToday, weekCoverage, sectionHealth, areaPaths, greeting } from './pulse.mjs';
 import { sectionRows, doneRows, rowState, isManual, moveId } from './order.mjs';
@@ -568,8 +568,6 @@ function renderSections(sections, items) {
       ${done.length ? doneHtml(s.id, done) : ''}
     </section>`;
   }).join('') + '<button type="button" class="add-section" data-sa="newSection" data-testid="new-section">+ New section</button>';
-  // Warmth goes through the CSSOM: the page's CSP doesn't allow inline style attributes.
-  for (const row of document.querySelectorAll('#sections .row[data-warm]')) row.style.setProperty('--warm', row.dataset.warm);
   momentum.sizeBars($('sections'));
   const r = document.querySelector('[data-rename]');
   if (r) { r.focus(); r.select(); }
@@ -627,9 +625,8 @@ function rowHtml(i, sections) {
   const age = d == null ? 'new' : d === 0 ? 'today' : `${d}d`;
   const rs = isRecurring(i) ? routineStatus(i) : null;
   const on = rs ? rs.done : d === 0;
-  const warm = rs || i.kind === 'task' ? 0 : warmth(i);
   const cue = i.cue || i.cueTime ? `<span class="row-cue">When: ${esc([i.cue, timeLabel(i.cueTime)].filter(Boolean).join(' · '))}</span>` : '';
-  let h = `<div class="row" data-testid="item-row" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}" data-warm="${warm.toFixed(2)}">
+  let h = `<div class="row" data-testid="item-row" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}">
     ${grip(`Drag to reorder ${esc(i.title)}`)}<span class="dot"></span>
     <span class="title" data-a="open">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}${i.kind === 'task' ? '<span class="tag">one-off</span>' : ''}${rs ? `<span class="tag rep">${esc(repeatLabel(i))}</span>` : ''}${i.parked ? '<span class="tag parked">parked</span>' : ''}${isFocus(i) ? '<span class="tag focus">focus</span>' : ''}${i.nextStep ? `<span class="row-step">${esc(i.nextStep)}</span>` : ''}${cue}${momentum.rowProgressHtml(i)}</span>
     <span class="age" title="${i.touches30} days worked in the last 30">${age}</span>
