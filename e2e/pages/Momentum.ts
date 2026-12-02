@@ -1,16 +1,25 @@
-import { type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** The steps list in a project's edit panel: tick, star as milestone, add, remove. */
 export class StepsEditor {
   constructor(readonly root: Locator) {}
   row(title: string) { return this.root.getByTestId('step-row').filter({ hasText: title }); }
-  async tick(title: string) { await this.row(title).getByRole('button', { name: `Done: ${title}` }).click(); }
-  async untick(title: string) { await this.row(title).getByRole('button', { name: `Undo: ${title}` }).click(); }
+  // Each waits for the list to redraw after the change, so the next action doesn't land on a part
+  // of the panel that's about to be replaced (a new step typed mid-redraw was being lost).
+  async tick(title: string) {
+    await this.row(title).getByRole('button', { name: `Done: ${title}` }).click();
+    await expect(this.row(title).getByRole('button', { name: `Undo: ${title}` })).toBeVisible();
+  }
+  async untick(title: string) {
+    await this.row(title).getByRole('button', { name: `Undo: ${title}` }).click();
+    await expect(this.row(title).getByRole('button', { name: `Done: ${title}` })).toBeVisible();
+  }
   milestone(title: string) { return this.row(title).getByRole('button', { name: `Milestone: ${title}` }); }
   async add(title: string, opts: { milestone?: boolean } = {}) {
     await this.root.getByLabel('New step', { exact: true }).fill(title);
     if (opts.milestone) await this.root.getByLabel('New step is a milestone').check();
     await this.root.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(this.row(title)).toBeVisible();
   }
 }
 
