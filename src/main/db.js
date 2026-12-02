@@ -92,7 +92,59 @@ const MIGRATIONS = [
    );
    ALTER TABLE items ADD COLUMN cue TEXT;
    ALTER TABLE items ADD COLUMN cue_time TEXT;`,
+  // 7: Phase 2 "Rhythm". A reward menu and what you earned, a line on how a session felt, evening
+  // moments done (launch, wind-down, weekly review), nudges sent (for the gentle vs firm experiment),
+  // answers to "what's in the way?", weekly focus projects and parked projects.
+  `CREATE TABLE rewards (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     label TEXT NOT NULL,
+     size TEXT NOT NULL CHECK (size IN ('small','medium','big')),
+     position INTEGER NOT NULL DEFAULT 0,
+     created_at INTEGER NOT NULL
+   );
+   CREATE TABLE earned (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     reward_id INTEGER REFERENCES rewards(id) ON DELETE SET NULL,
+     label TEXT NOT NULL,
+     size TEXT NOT NULL,
+     session_id INTEGER REFERENCES sessions(id) ON DELETE SET NULL,
+     day TEXT NOT NULL,
+     earned_at INTEGER NOT NULL,
+     enjoyed_at INTEGER
+   );
+   CREATE TABLE moments (
+     kind TEXT NOT NULL,
+     day TEXT NOT NULL,
+     at INTEGER NOT NULL,
+     PRIMARY KEY (kind, day)
+   );
+   CREATE TABLE nudges (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     kind TEXT NOT NULL,
+     style TEXT NOT NULL,
+     item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+     day TEXT NOT NULL,
+     sent_at INTEGER NOT NULL,
+     started_at INTEGER
+   );
+   CREATE TABLE stuck (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+     reason TEXT NOT NULL,
+     at INTEGER NOT NULL
+   );
+   ALTER TABLE sessions ADD COLUMN felt TEXT;
+   ALTER TABLE items ADD COLUMN focus_week TEXT;
+   ALTER TABLE items ADD COLUMN parked INTEGER NOT NULL DEFAULT 0;`,
 ];
+
+/** Starter reward menu, so the idea is visible from day one. Rename or delete them in Evenings & rewards. */
+const DEFAULT_REWARDS = [['A cold drink', 'small'], ['A snack', 'small'], ['A short walk', 'medium'], ['A game session', 'big']];
+const SIZES = ['small', 'medium', 'big'];
+const MOMENTS = ['launch', 'winddown', 'review'];
+const STUCK = ['big', 'unclear', 'boring', 'notnow', 'dismissed'];
+/** Minutes of focus that earn each reward size (see EARN in rhythm.mjs). */
+const EARN = { small: 10, medium: 25, bigDay: 60 };
 
 const ENERGY = ['low', 'ok', 'high'];
 /** "21:00" style time, or null. */
@@ -166,6 +218,10 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         DEFAULT_SECTIONS.forEach((name, i) =>
           run('INSERT INTO sections (name, position, created_at) VALUES (?, ?, ?)', [name, i, now()]));
       }
+      if (version < 7) {
+        DEFAULT_REWARDS.forEach(([label, size], i) =>
+          run('INSERT INTO rewards (label, size, position, created_at) VALUES (?, ?, ?, ?)', [label, size, i, now()]));
+      }
       if (version < 3) {
         // The first recurring item: record a Mix Monday every Monday.
         let music = one("SELECT id FROM sections WHERE name = 'Music'");
@@ -183,6 +239,37 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
 
   const lastId = () => one('SELECT last_insert_rowid() AS id').id;
 
+  /** Pick a reward of this size (or the next size down), rotating so the same one doesn't always come up. */
+  const pickReward = (size, exact = false) => {
+    for (const sz of exact ? [size] : SIZES.slice(0, SIZES.indexOf(size) + 1).reverse()) {
+      const r = one(`SELECT r.id, r.label, r.size FROM rewards r
+                     LEFT JOIN (SELECT reward_id, MAX(earned_at) AS last FROM earned GROUP BY reward_id) e ON e.reward_id = r.id
+                     WHERE r.size = ? ORDER BY COALESCE(e.last, 0), r.position, r.id LIMIT 1`, [sz]);
+      if (r) return r;
+    }
+    return null;
+  };
+  /** Inside a transaction: record what this session earned. */
+  const earnFor = (sessionId, workedMin, at) => {
+    const day = localDay(at);
+    const want = [];
+    if (workedMin >= EARN.medium) want.push('medium');
+    else if (workedMin >= EARN.small) want.push('small');
+    const dayStart = new Date(`${day}T00:00:00`).getTime();
+    const total = all('SELECT started_at, ended_at FROM sessions WHERE ended_at IS NOT NULL AND started_at >= ?', [dayStart])
+      .reduce((a, x) => a + Math.round((x.ended_at - x.started_at) / 60000), 0);
+    const bigToday = one("SELECT 1 AS x FROM earned WHERE day = ? AND size = 'big'", [day]);
+    if (total >= EARN.bigDay && !bigToday) want.push('big');
+    const out = [];
+    for (const size of want) {
+      const r = pickReward(size, size === 'big'); // a big day earns a big reward or nothing extra
+      if (!r) continue;
+      run('INSERT INTO earned (reward_id, label, size, session_id, day, earned_at) VALUES (?, ?, ?, ?, ?, ?)', [r.id, r.label, r.size, sessionId, day, at]);
+      out.push({ id: lastId(), rewardId: r.id, label: r.label, size: r.size });
+    }
+    return out;
+  };
+
   const api = {
     snapshot() {
       const sections = all('SELECT id, name, position FROM sections ORDER BY position, id');
@@ -190,8 +277,9 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         SELECT i.id, i.section_id AS sectionId, i.title, i.kind, i.priority,
                i.created_at AS createdAt, i.done_at AS doneAt, i.snoozed_until AS snoozedUntil,
                i.repeat_days AS repeatDays, i.next_step AS nextStep, i.position,
-               i.cue, i.cue_time AS cueTime,
+               i.cue, i.cue_time AS cueTime, i.focus_week AS focusWeek, i.parked,
                (SELECT MAX(at) FROM skips k WHERE k.item_id = i.id) AS lastSkipped,
+               (SELECT MAX(at) FROM stuck k WHERE k.item_id = i.id) AS lastStuck,
                (SELECT COUNT(*) FROM skips k WHERE k.item_id = i.id AND k.at > ?) AS skips14,
                (SELECT GROUP_CONCAT(day) FROM (SELECT DISTINCT day FROM touches t WHERE t.item_id = i.id AND t.at > ? ORDER BY day)) AS recentDays,
                (SELECT MAX(at) FROM touches t WHERE t.item_id = i.id) AS lastTouched,
@@ -201,9 +289,96 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       const today = localDay(now());
       const energy = one('SELECT level FROM energy WHERE day = ?', [today])?.level || null;
       const sessions = all(`SELECT id, item_id AS itemId, started_at AS startedAt, ended_at AS endedAt,
-                                   planned_min AS plannedMin, guess_min AS guessMin, energy
-                            FROM sessions WHERE ended_at IS NOT NULL ORDER BY started_at DESC LIMIT 40`);
-      return { sections, items, energy, sessions };
+                                   planned_min AS plannedMin, guess_min AS guessMin, energy, felt
+                            FROM sessions WHERE ended_at IS NOT NULL AND started_at > ? ORDER BY started_at DESC LIMIT 300`, [now() - 60 * 86400000]);
+      return { sections, items, energy, sessions, rhythm: api.rhythm() };
+    },
+
+    /* ---------- Phase 2: rhythm ---------- */
+
+    /** Everything the evening cards, rewards and the weekly review need. */
+    rhythm() {
+      const since = now() - 60 * 86400000;
+      return {
+        moments: all('SELECT kind, day, at FROM moments WHERE at > ? ORDER BY at', [since]),
+        rewards: all('SELECT id, label, size, position FROM rewards ORDER BY position, id'),
+        // What you've earned and not enjoyed yet (from the last two days), plus anything earned today.
+        earned: all(`SELECT id, reward_id AS rewardId, label, size, session_id AS sessionId, day, earned_at AS earnedAt, enjoyed_at AS enjoyedAt
+                     FROM earned WHERE (enjoyed_at IS NULL AND earned_at > ?) OR day = ? ORDER BY earned_at`, [now() - 2 * 86400000, localDay(now())]),
+        nudges: all(`SELECT id, kind, style, item_id AS itemId, day, sent_at AS sentAt, started_at AS startedAt
+                     FROM nudges WHERE sent_at > ? ORDER BY sent_at`, [since]),
+      };
+    },
+
+    /** Mark an evening moment done (or dismissed) for a day: 'launch', 'winddown', or 'review' (day = the week's Monday). */
+    markMoment(kind, day) {
+      if (!MOMENTS.includes(kind)) throw new Error(`Unknown moment ${kind}`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day))) throw new Error('Day must be YYYY-MM-DD');
+      tx(() => run('INSERT OR IGNORE INTO moments (kind, day, at) VALUES (?, ?, ?)', [kind, day, now()]));
+    },
+    unmarkMoment(kind, day) {
+      tx(() => run('DELETE FROM moments WHERE kind = ? AND day = ?', [kind, day]));
+    },
+    momentDone(kind, day) {
+      return !!one('SELECT 1 AS x FROM moments WHERE kind = ? AND day = ?', [kind, day]);
+    },
+
+    addReward(label, size = 'small') {
+      label = String(label || '').trim().slice(0, 60);
+      if (!label) throw new Error('Name the reward');
+      if (!SIZES.includes(size)) throw new Error('Size must be small, medium or big');
+      return tx(() => {
+        const pos = one('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM rewards').p;
+        run('INSERT INTO rewards (label, size, position, created_at) VALUES (?, ?, ?, ?)', [label, size, pos, now()]);
+        return lastId();
+      });
+    },
+    updateReward(id, fields) {
+      const sets = [], vals = [];
+      if ('label' in fields) {
+        const l = String(fields.label || '').trim().slice(0, 60);
+        if (!l) throw new Error('Name the reward');
+        sets.push('label = ?'); vals.push(l);
+      }
+      if ('size' in fields) {
+        if (!SIZES.includes(fields.size)) throw new Error('Size must be small, medium or big');
+        sets.push('size = ?'); vals.push(fields.size);
+      }
+      if (sets.length) tx(() => run(`UPDATE rewards SET ${sets.join(', ')} WHERE id = ?`, [...vals, id]));
+    },
+    deleteReward(id) {
+      tx(() => run('DELETE FROM rewards WHERE id = ?', [id]));
+    },
+    /** Tick off an earned reward as enjoyed (or undo that). */
+    enjoyReward(earnedId, enjoyed = true) {
+      tx(() => run('UPDATE earned SET enjoyed_at = ? WHERE id = ?', [enjoyed ? now() : null, earnedId]));
+    },
+
+    /** One line on how a session felt. Shown back next time, as a reminder that it's worth starting. */
+    setFelt(sessionId, text) {
+      const t = String(text ?? '').trim().slice(0, 140);
+      tx(() => run('UPDATE sessions SET felt = ? WHERE id = ?', [t || null, sessionId]));
+    },
+
+    /** Log a nudge that was sent. A focus session started within the hour counts as it working. */
+    logNudge(kind, style, itemId, day) {
+      return tx(() => {
+        run('INSERT INTO nudges (kind, style, item_id, day, sent_at) VALUES (?, ?, ?, ?, ?)',
+          [String(kind), style === 'firm' ? 'firm' : 'gentle', itemId ?? null, String(day), now()]);
+        return lastId();
+      });
+    },
+    nudgeSent(kind, day) {
+      return !!one('SELECT 1 AS x FROM nudges WHERE kind = ? AND day = ?', [kind, day]);
+    },
+
+    /** "What's in the way?" answered for an item. "Not now" also hides it for a few days. */
+    markStuck(itemId, reason, snoozeUntil = null) {
+      if (!STUCK.includes(reason)) throw new Error(`Unknown reason ${reason}`);
+      tx(() => {
+        run('INSERT INTO stuck (item_id, reason, at) VALUES (?, ?, ?)', [itemId, reason, now()]);
+        if (snoozeUntil) run('UPDATE items SET snoozed_until = ? WHERE id = ?', [String(snoozeUntil), itemId]);
+      });
     },
 
     addSection(name) {
@@ -235,7 +410,9 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       });
     },
     updateItem(id, fields) {
-      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at', repeatDays: 'repeat_days', nextStep: 'next_step', cue: 'cue', cueTime: 'cue_time' };
+      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at', repeatDays: 'repeat_days', nextStep: 'next_step', cue: 'cue', cueTime: 'cue_time', focusWeek: 'focus_week', parked: 'parked' };
+      if ('parked' in fields) fields = { ...fields, parked: fields.parked ? 1 : 0 };
+      if ('focusWeek' in fields) fields = { ...fields, focusWeek: /^\d{4}-\d{2}-\d{2}$/.test(String(fields.focusWeek)) ? fields.focusWeek : null };
       if ('cue' in fields) fields = { ...fields, cue: strOrNull(String(fields.cue ?? '').slice(0, 80)) };
       if ('cueTime' in fields) fields = { ...fields, cueTime: cleanTime(fields.cueTime) };
       if ('nextStep' in fields) {
@@ -278,9 +455,9 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
     restoreItem(item, touches) {
       // used by Undo after a delete
       tx(() => {
-        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days, next_step, cue, cue_time)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null, item.nextStep ?? null, item.cue ?? null, item.cueTime ?? null]);
+        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days, next_step, cue, cue_time, focus_week, parked)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null, item.nextStep ?? null, item.cue ?? null, item.cueTime ?? null, item.focusWeek ?? null, item.parked ? 1 : 0]);
         for (const t of touches || []) run('INSERT INTO touches (item_id, day, at) VALUES (?, ?, ?)', [item.id, t.day, t.at]);
       });
     },
@@ -345,16 +522,29 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         const guess = Number.isFinite(Number(guessMin)) && Number(guessMin) > 0 ? Math.round(Number(guessMin)) : null;
         run('INSERT INTO sessions (item_id, started_at, planned_min, guess_min, energy) VALUES (?, ?, ?, ?, ?)',
           [itemId ?? null, t, Math.max(1, Math.round(Number(plannedMin) || 10)), guess, energy]);
-        return lastId();
+        const id = lastId();
+        // Any nudge in the last hour gets the credit for this start.
+        run('UPDATE nudges SET started_at = ? WHERE started_at IS NULL AND sent_at > ?', [t, t - 3600000]);
+        return id;
       });
     },
-    /** The session ends. Returns it, with how long it actually ran. */
+    /**
+     * The session ends. Returns it, with how long it actually ran and any rewards it earned:
+     * a small one for 10 minutes, a medium one for 25, and a big one the first time a day's focus passes an hour.
+     */
     endSession(id) {
       const s = one('SELECT id, item_id, started_at, ended_at, planned_min, guess_min FROM sessions WHERE id = ?', [id]);
       if (!s) return null;
       const end = s.ended_at ?? now();
-      if (s.ended_at == null) tx(() => run('UPDATE sessions SET ended_at = ? WHERE id = ?', [end, id]));
-      return { id: s.id, itemId: s.item_id, startedAt: s.started_at, endedAt: end, plannedMin: s.planned_min, guessMin: s.guess_min, workedMin: Math.max(1, Math.round((end - s.started_at) / 60000)) };
+      const workedMin = Math.max(1, Math.round((end - s.started_at) / 60000));
+      let earned = [];
+      if (s.ended_at == null) {
+        earned = tx(() => {
+          run('UPDATE sessions SET ended_at = ? WHERE id = ?', [end, id]);
+          return earnFor(s.id, workedMin, end);
+        });
+      }
+      return { id: s.id, itemId: s.item_id, startedAt: s.started_at, endedAt: end, plannedMin: s.planned_min, guessMin: s.guess_min, workedMin, earned };
     },
 
     /** Items whose if-then cue time is this minute and that haven't been touched today. */
@@ -528,6 +718,11 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         skips: all('SELECT * FROM skips'),
         energy: all('SELECT * FROM energy'),
         sessions: all('SELECT * FROM sessions'),
+        rewards: all('SELECT * FROM rewards'),
+        earned: all('SELECT * FROM earned'),
+        moments: all('SELECT * FROM moments'),
+        nudges: all('SELECT * FROM nudges'),
+        stuck: all('SELECT * FROM stuck'),
       };
     },
 
