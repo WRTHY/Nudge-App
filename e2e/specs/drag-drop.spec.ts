@@ -50,4 +50,83 @@ test.describe('drag and drop', () => {
     await nudge.toast.expectMessage('Sections reordered');
     await expect.poll(() => nudge.sections.names()).toEqual(['Music', 'Work', 'Personal']);
   });
+
+  test('every row and section has a visible drag handle', async ({ nudge }) => {
+    for (const t of ['Alpha', 'Bravo', 'Charlie', 'Guitar practice']) await expect(nudge.sections.grip(t)).toBeVisible();
+    for (const n of ['Work', 'Personal', 'Music']) await expect(nudge.sections.sectionGrip(n)).toBeVisible();
+  });
+
+  test('leaves a gap where the row will land, and the others make room', async ({ nudge }) => {
+    const drag = await nudge.sections.pickUp('Charlie');
+    // Picked up: the gap stays where it was.
+    expect(await nudge.sections.layoutMidDrag('Work')).toEqual(['Alpha', 'Bravo', '[gap]']);
+    await drag.over(nudge.sections.row('Alpha'), (b) => ({ x: 40, y: b.height * 0.2 }));
+    await expect.poll(() => nudge.sections.layoutMidDrag('Work')).toEqual(['[gap]', 'Alpha', 'Bravo']);
+    // Over another section, the gap moves there.
+    await drag.over(nudge.sections.section('Music'), (b) => ({ x: 40, y: b.height - 8 }));
+    await expect.poll(() => nudge.sections.layoutMidDrag('Music')).toEqual(['Guitar practice', '[gap]']);
+    expect(await nudge.sections.layoutMidDrag('Work')).toEqual(['Alpha', 'Bravo']);
+    await drag.drop();
+    await nudge.toast.expectMessage('Moved Charlie to Music');
+    await expect.poll(() => nudge.sections.titles('Music')).toEqual(['Guitar practice', 'Charlie']);
+  });
+
+  test('Esc puts it back where it was', async ({ nudge }) => {
+    const drag = await nudge.sections.pickUp('Charlie');
+    await drag.over(nudge.sections.row('Alpha'), (b) => ({ x: 40, y: b.height * 0.2 }));
+    await expect.poll(() => nudge.sections.layoutMidDrag('Work')).toEqual(['[gap]', 'Alpha', 'Bravo']);
+    await drag.cancel();
+    expect(await nudge.sections.titles('Work')).toEqual(['Alpha', 'Bravo', 'Charlie']);
+    await expect(nudge.toast.root).toBeHidden();
+  });
+
+  // PR #21: a refresh mid-drag (window focus, the strip, the 30-minute tick) used to cancel it.
+  test('a background refresh mid-drag does not cancel it', async ({ nudge, app }) => {
+    const drag = await nudge.sections.pickUp('Charlie');
+    await drag.over(nudge.sections.row('Alpha'), (b) => ({ x: 40, y: b.height * 0.2 }));
+    await app.evaluate(({ BrowserWindow }) => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('refresh'); });
+    // Give the refresh time to land, then check the drag is still going.
+    await nudge.page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
+    expect(await nudge.sections.layoutMidDrag('Work')).toEqual(['[gap]', 'Alpha', 'Bravo']);
+    await drag.drop();
+    await expect.poll(() => nudge.sections.titles('Work')).toEqual(['Charlie', 'Alpha', 'Bravo']);
+  });
+
+  test('clicking a title still opens it, and a click on the handle does nothing', async ({ nudge }) => {
+    await nudge.sections.grip('Bravo').click();
+    expect(await nudge.sections.titles('Work')).toEqual(['Alpha', 'Bravo', 'Charlie']);
+    await nudge.sections.open('Bravo');
+    await expect(nudge.sections.row('Bravo').getByLabel('Title')).toBeVisible();
+  });
+
+  test('arrow keys on a handle move the row one place', async ({ nudge }) => {
+    await nudge.sections.grip('Charlie').focus();
+    await nudge.page.keyboard.press('ArrowUp');
+    await expect.poll(() => nudge.sections.titles('Work')).toEqual(['Alpha', 'Charlie', 'Bravo']);
+    await expect(nudge.sections.grip('Charlie')).toBeFocused();
+    await nudge.page.keyboard.press('ArrowUp');
+    await expect.poll(() => nudge.sections.titles('Work')).toEqual(['Charlie', 'Alpha', 'Bravo']);
+  });
+
+  test.describe('on a wide window, where sections sit in columns', () => {
+    test.beforeEach(async ({ nudge }) => { await nudge.page.setViewportSize({ width: 1400, height: 900 }); });
+
+    test('moves a row into a section in the other column', async ({ nudge }) => {
+      await nudge.sections.dragRow('Bravo', { section: 'Personal' });
+      await nudge.toast.expectMessage('Moved Bravo to Personal');
+      await nudge.sections.expectRowIn('Bravo', 'Personal');
+    });
+
+    test('reorders sections across the grid without the others jumping around mid-drag', async ({ nudge }) => {
+      const spots = () => nudge.sections.positions();
+      const before = await spots();
+      const drag = await nudge.sections.pickUpSection('Music');
+      // Picking it up leaves every section exactly where it was.
+      expect(await spots()).toEqual(before);
+      await drag.over(nudge.sections.section('Work').locator('.section-head'), (b) => ({ x: b.width / 2, y: b.height / 2 }));
+      await drag.drop();
+      await nudge.toast.expectMessage('Sections reordered');
+      await expect.poll(() => nudge.sections.names()).toEqual(['Music', 'Work', 'Personal']);
+    });
+  });
 });

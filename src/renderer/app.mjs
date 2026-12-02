@@ -2,6 +2,7 @@ import { suggest, sectionQuiet, daysSince, dayKey, freshness, checklist, isRecur
 import { createLife } from './life.mjs';
 import { dailyMoves, streakInfo, doneToday, weekCoverage, sectionHealth, areaPaths, greeting } from './pulse.mjs';
 import { sectionRows, isManual, moveId } from './order.mjs';
+import { createSortable } from './sortable.mjs';
 import { parseSmart, guessSection, completions, suggestedTasks, parseLog } from './smart.mjs';
 import { createRhythm } from './rhythm-ui.mjs';
 import { isStuck, isWelcomeBack, STUCK_REASONS, NOT_NOW_DAYS } from './rhythm.mjs';
@@ -12,6 +13,8 @@ import { createHorizon } from './horizon-ui.mjs';
 const api = window.tracker;
 const $ = (id) => document.getElementById(id);
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+/** The drag handle: six dots. Arrow keys move it too. */
+const grip = (label) => `<button type="button" class="grip" data-drag-handle aria-label="${label}" title="Drag to move · or focus and use ↑ ↓"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button>`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let state = { sections: [], items: [], energy: null, sessions: [], steps: [], rhythm: { moments: [], rewards: [], earned: [], nudges: [] }, momentum: { touches: [], skips: [], energy: [], unlocks: [], totals: {} } };
@@ -78,9 +81,8 @@ let stepEditFor = null; // item id: open the "change first step" box on Up next 
 async function load() {
   state = await api.snapshot();
   momentum.applyLook();
-  // Re-rendering mid-drag would replace the row being dragged, and Chromium cancels the drag.
-  // A refresh (window focus, the strip, the 30-minute tick) waits until the drop instead.
-  if (drag) { renderAfterDrag = true; return; }
+  // A refresh (window focus, the strip, the 30-minute tick) mid-drag waits until the drop.
+  if (sortable.active()) { renderAfterDrag = true; return; }
   render();
   if (tab !== 'today') { await life.load(); renderTab(); }
   momentum.checkBadges();
@@ -126,6 +128,9 @@ $('toastUndo').onclick = () => { askStep = null; const f = undoFn; undoFn = null
 /* ---------- render ---------- */
 
 function render() {
+  // Re-rendering mid-drag would swap out the row being dragged. Anything that renders
+  // directly (the timer, AI status) waits for the drop too.
+  if (sortable.active()) { renderAfterDrag = true; return; }
   const { sections, items } = state;
   const today = dayKey();
   const moved = items.filter((i) => daysSince(i.lastTouched) === 0).length;
@@ -526,8 +531,8 @@ function renderInbox(sections, items) {
   if (!list.length) return;
   const targets = sections.filter((s) => s.id !== id);
   el.innerHTML = `<div class="inbox-head"><h3>Inbox</h3><span class="meta">${list.length} to sort · file each one into a section</span></div>
-    ${list.map((i) => `<div class="inbox-row" data-testid="inbox-row" draggable="true" data-id="${i.id}" title="Drag into a section, or pick one">
-      <span class="title">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}</span>
+    ${list.map((i) => `<div class="inbox-row" data-testid="inbox-row" data-id="${i.id}">
+      ${grip(`Drag ${esc(i.title)} into a section`)}<span class="title">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}</span>
       <div class="file-to">${targets.map((s) => `<button class="chip-btn" data-file="${s.id}">${esc(s.name)}</button>`).join('')}<button class="chip-btn ghosty" data-drop aria-label="Delete ${esc(i.title)}">×</button></div>
     </div>`).join('')}`;
 }
@@ -553,7 +558,7 @@ function renderSections(sections, items) {
       ? `<h2><input data-rename="${s.id}" value="${esc(s.name)}" aria-label="Section name"></h2>`
       : `<h2>${esc(s.name)}</h2>`;
     return `<section class="section" data-testid="section" data-section="${s.id}">
-      <div class="section-head" draggable="${renaming === s.id ? 'false' : 'true'}" title="Drag to reorder sections">${head}<span class="meta" data-testid="section-health" data-s="${health[s.id]?.status || ''}" title="${esc(health[s.id]?.text || '')}">${meta || esc(health[s.id]?.text || '')}</span>
+      <div class="section-head">${renaming === s.id ? '' : grip(`Drag to reorder ${esc(s.name)}`)}${head}<span class="meta" data-testid="section-health" data-s="${health[s.id]?.status || ''}" title="${esc(health[s.id]?.text || '')}">${meta || esc(health[s.id]?.text || '')}</span>
         ${manual ? '<button class="icon-btn" data-sa="autoOrder" title="Back to stalest first" aria-label="Sort stalest first"><svg viewBox="0 0 24 24"><path d="M7 4v13.2l-2.6-2.6L3 16l5 5 5-5-1.4-1.4L9 17.2V4zm7 2h7v2h-7zm0 5h5v2h-5zm0 5h3v2h-3z"/></svg></button>' : ''}
         <button class="icon-btn" data-sa="rename" title="Rename" aria-label="Rename section"><svg viewBox="0 0 24 24"><path d="M4 17.5V20h2.5L17 9.5 14.5 7zM19.7 6.8a1 1 0 0 0 0-1.4l-1.1-1.1a1 1 0 0 0-1.4 0l-1 1 2.5 2.5z"/></svg></button>
       </div>
@@ -576,8 +581,8 @@ function rowHtml(i, sections) {
   const on = rs ? rs.done : d === 0;
   const warm = rs || i.kind === 'task' ? 0 : warmth(i);
   const cue = i.cue || i.cueTime ? `<span class="row-cue">When: ${esc([i.cue, timeLabel(i.cueTime)].filter(Boolean).join(' · '))}</span>` : '';
-  let h = `<div class="row" data-testid="item-row" draggable="${openItem === i.id ? 'false' : 'true'}" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}" data-warm="${warm.toFixed(2)}">
-    <span class="dot"></span>
+  let h = `<div class="row" data-testid="item-row" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}" data-warm="${warm.toFixed(2)}">
+    ${grip(`Drag to reorder ${esc(i.title)}`)}<span class="dot"></span>
     <span class="title" data-a="open">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}${i.kind === 'task' ? '<span class="tag">one-off</span>' : ''}${rs ? `<span class="tag rep">${esc(repeatLabel(i))}</span>` : ''}${i.parked ? '<span class="tag parked">parked</span>' : ''}${isFocus(i) ? '<span class="tag focus">focus</span>' : ''}${i.nextStep ? `<span class="row-step">${esc(i.nextStep)}</span>` : ''}${cue}${momentum.rowProgressHtml(i)}</span>
     <span class="age" title="${i.touches30} days worked in the last 30">${age}</span>
     <button class="check${on ? ' on' : ''}" data-a="touch" aria-label="${i.kind === 'task' ? 'Mark done' : 'Did it today'}" title="${i.kind === 'task' ? 'Done' : d === 0 ? 'Undo today' : 'Did it today'}">${CHECK}</button>`;
@@ -600,98 +605,74 @@ function rowHtml(i, sections) {
 }
 
 /* ---------- drag and drop ----------
-   Drag a row to reorder it or move it to another section (Inbox rows too).
-   Drag a section's header to reorder sections. Undo is on the toast. */
+   Pick a row up by its grip to reorder it or move it to another section (Inbox rows too).
+   A section's header grip reorders sections. The pointer work is in sortable.mjs; this
+   saves the result. Undo is on the toast. */
 
-let drag = null; // { kind: 'item' | 'section', id, el }
 let renderAfterDrag = false;
-const dropLine = document.createElement('div');
-dropLine.className = 'drop-line';
 const placement = (items) => items.map((i) => ({ id: i.id, sectionId: i.sectionId, position: i.position ?? null }));
 
-document.addEventListener('dragstart', (e) => {
-  if (e.target.closest('input, select, button, .edit')) { e.preventDefault(); return; }
-  const row = e.target.closest('.row[draggable="true"], .inbox-row[draggable="true"]');
-  const head = !row && e.target.closest('.section-head[draggable="true"]');
-  if (!row && !head) return;
-  drag = row
-    ? { kind: 'item', id: Number(row.dataset.id), el: row }
-    : { kind: 'section', id: Number(head.closest('[data-section]').dataset.section), el: head.closest('.section') };
-  e.dataTransfer.effectAllowed = 'move';
-  e.dataTransfer.setData('text/plain', String(drag.id));
-  requestAnimationFrame(() => drag && drag.el.classList.add('dragging'));
-  document.body.classList.add(drag.kind === 'item' ? 'dragging-item' : 'dragging-section');
+const sortable = createSortable({
+  onDrop: (d) => (d.kind === 'item' ? dropItem(d.id, d.target, d.before) : dropSection(d.id, d.before)),
+  onEnd: () => { if (renderAfterDrag) { renderAfterDrag = false; load(); } },
 });
 
-// Where would it land? Returns { target, before } and moves the drop line there.
-function dropSpot(e) {
-  if (!drag) return null;
-  if (drag.kind === 'item') {
-    const sec = e.target.closest('#sections .section');
-    if (!sec) return null;
-    const rows = [...sec.querySelectorAll(':scope > .row')].filter((r) => r !== drag.el);
-    const before = rows.find((r) => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; }) || null;
-    const anchor = before || sec.querySelector(':scope > .empty-row') || null;
-    if (anchor) sec.insertBefore(dropLine, anchor); else sec.appendChild(dropLine);
-    return { target: Number(sec.dataset.section), before: before ? Number(before.dataset.id) : null };
-  }
-  const box = $('sections');
-  if (!e.target.closest('#sections')) return null;
-  const secs = [...box.querySelectorAll(':scope > .section')].filter((s) => s !== drag.el);
-  const before = secs.find((s) => { const b = s.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; }) || null;
-  box.insertBefore(dropLine, before);
-  return { before: before ? Number(before.dataset.section) : null };
+function dropItem(id, target, beforeId) {
+  const item = state.items.find((i) => i.id === id);
+  if (!item) return false;
+  const ids = sectionRows(state.items, target).map((i) => i.id);
+  const next = moveId(ids, id, beforeId);
+  if (item.sectionId === target && next.join() === ids.join()) return false;
+  const before = placement(state.items.filter((i) => i.sectionId === target || i.id === id));
+  const to = state.sections.find((s) => s.id === target);
+  justDropped = id;
+  renderAfterDrag = false; // saving re-renders anyway
+  act(() => api.reorderItems(target, next));
+  toast(item.sectionId === target ? `Moved ${item.title}` : `Moved ${item.title} to ${to ? to.name : 'section'}`, () => api.restorePlacement(before));
+  return true;
 }
 
-document.addEventListener('dragover', (e) => {
-  const spot = dropSpot(e);
-  if (!spot) { dropLine.remove(); return; }
-  e.preventDefault();
-  e.dataTransfer.dropEffect = 'move';
-  for (const s of document.querySelectorAll('.section.drop-into')) if (Number(s.dataset.section) !== spot.target) s.classList.remove('drop-into');
-  if (drag.kind === 'item') document.querySelector(`.section[data-section="${spot.target}"]`)?.classList.add('drop-into');
-});
-
-document.addEventListener('drop', (e) => {
-  const spot = dropSpot(e);
-  if (!spot) return;
-  e.preventDefault();
-  const d = drag;
-  endDrag();
-  if (d.kind === 'item') {
-    const item = state.items.find((i) => i.id === d.id);
-    if (!item) return;
-    const ids = sectionRows(state.items, spot.target).map((i) => i.id);
-    const next = moveId(ids, d.id, spot.before);
-    if (item.sectionId === spot.target && next.join() === ids.join()) return;
-    const before = placement(state.items.filter((i) => i.sectionId === spot.target || i.id === d.id));
-    const to = state.sections.find((s) => s.id === spot.target);
-    justDropped = d.id;
-    act(() => api.reorderItems(spot.target, next));
-    toast(item.sectionId === spot.target ? `Moved ${item.title}` : `Moved ${item.title} to ${to ? to.name : 'section'}`, () => api.restorePlacement(before));
-  } else {
-    const order = state.sections.filter((s) => s.name !== 'Inbox').map((s) => s.id);
-    const next = moveId(order, d.id, spot.before);
-    if (next.join() === order.join()) return;
-    const prev = state.sections.map((s) => s.id);
-    act(() => api.reorderSections(next));
-    toast('Sections reordered', () => api.reorderSections(prev));
-  }
-});
-
-function endDrag() {
-  if (drag) drag.el.classList.remove('dragging');
-  drag = null;
-  dropLine.remove();
-  document.body.classList.remove('dragging-item', 'dragging-section');
-  for (const s of document.querySelectorAll('.drop-into')) s.classList.remove('drop-into');
-  if (renderAfterDrag) { renderAfterDrag = false; load(); }
+function dropSection(id, beforeId) {
+  const order = state.sections.filter((s) => s.name !== 'Inbox').map((s) => s.id);
+  const next = moveId(order, id, beforeId);
+  if (next.join() === order.join()) return false;
+  const prev = state.sections.map((s) => s.id);
+  renderAfterDrag = false;
+  act(() => api.reorderSections(next));
+  toast('Sections reordered', () => api.reorderSections(prev));
+  return true;
 }
-document.addEventListener('dragend', endDrag);
+
+// Keyboard: focus a grip and press ↑ or ↓ to move one place.
+document.addEventListener('keydown', (e) => {
+  const g = e.target.closest?.('#sections [data-drag-handle]');
+  if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  e.preventDefault();
+  const up = e.key === 'ArrowUp';
+  const row = g.closest('.row[data-id]');
+  if (row) {
+    const id = Number(row.dataset.id);
+    const sec = Number(row.closest('.section').dataset.section);
+    const ids = sectionRows(state.items, sec).map((i) => i.id);
+    const at = ids.indexOf(id);
+    if (up ? at <= 0 : at >= ids.length - 1) return;
+    refocus = `#sections .row[data-id="${id}"] [data-drag-handle]`;
+    dropItem(id, sec, up ? ids[at - 1] : ids[at + 2] ?? null);
+    return;
+  }
+  const id = Number(g.closest('.section').dataset.section);
+  const order = state.sections.filter((s) => s.name !== 'Inbox').map((s) => s.id);
+  const at = order.indexOf(id);
+  if (up ? at <= 0 : at >= order.length - 1) return;
+  refocus = `#sections .section[data-section="${id}"] .section-head [data-drag-handle]`;
+  dropSection(id, up ? order[at - 1] : order[at + 2] ?? null);
+});
+let refocus = null;
 
 // A little settle-in bounce on the row that was just dropped.
 let justDropped = null;
 function markDropped() {
+  if (refocus) { document.querySelector(refocus)?.focus(); refocus = null; }
   if (justDropped == null) return;
   document.querySelector(`#sections .row[data-id="${justDropped}"]`)?.classList.add('just-dropped');
   justDropped = null;
