@@ -16,7 +16,7 @@ test.describe('Up next', () => {
     await expect(nudge.upNext.firstStep).toHaveText('Open last month’s draft');
     await expect(nudge.upNext.reason).not.toBeEmpty();
     await expect(nudge.upNext.root.locator('.chip')).toHaveText('Work');
-    await expect(nudge.upNext.root.locator('.next-meter b')).toHaveText('10');
+    await expect(nudge.upNext.reason).toContainText('10 days');
   });
 
   test('Up next keeps to three choices: Start, Did it today, Not now', async ({ nudge }) => {

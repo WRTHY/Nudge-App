@@ -63,11 +63,11 @@ export class Sections {
     await dragAndDrop(this.page, this.sectionGrip(name), this.section(onto).locator('.section-head'), (b) => ({ x: b.width / 2, y: b.height / 2 }));
   }
 
-  /** Where each section card sits on screen, as "top,left". */
+  /** Where each section card sits on the page, as "top,left" (scrolling doesn't change it). */
   async positions() {
     return this.root.getByTestId('section').evaluateAll((els) => els.map((e) => {
       const r = e.getBoundingClientRect();
-      return `${Math.round(r.top)},${Math.round(r.left)}`;
+      return `${Math.round(r.top + window.scrollY)},${Math.round(r.left + window.scrollX)}`;
     }));
   }
 

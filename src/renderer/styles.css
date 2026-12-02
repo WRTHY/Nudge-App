@@ -138,8 +138,6 @@ h1 { font: 650 26px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0;
 .chip-btn { border: 0; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); border-radius: 99px; padding: 3px 10px; font-size: 12px; }
 .chip-btn:hover { background: var(--accent-soft, var(--surface-3)); }
 .chip-btn.ghosty { color: var(--mute); background: none; box-shadow: none; margin-left: auto; }
-.capture-tip { color: var(--mute); font-size: 12px; margin: 8px 2px 0; }
-.capture-tip:empty { display: none; }
 
 /* version + updates */
 .update-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line); font-size: 13px; }

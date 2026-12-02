@@ -254,7 +254,6 @@ h1 {
 .add .seg button { border-radius: 99px; }
 .add .seg button[aria-pressed="true"] { background: light-dark(#fffaf0, #2a2c38); color: var(--accent-text); box-shadow: 0 0 0 1px var(--glass-ring), 0 1px 4px rgb(0 0 0 / .14); }
 .add .primary { padding-inline: 22px; }
-.capture-tip { margin-top: 10px; }
 
 /* each section is a card with a coloured lamp */
 .section { margin-top: 12px; padding: 4px 14px; }
@@ -286,11 +285,13 @@ h1 {
 
 .ac-list { background: light-dark(#fffaf0, #1f2029); border-radius: 14px; }
 
-/* ---------- wide window: sidebar + bento ---------- */
+/* ---------- wide window: sidebar ----------
+   The sidebar holds the pages up top and, at the bottom, the light/dark toggle, Settings and the
+   version. Today's two columns are in layout.css. */
 @media (min-width: 900px) {
   body {
     display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: auto auto 1fr;
-    column-gap: 24px; padding: 18px 24px 36px 18px; max-width: 1360px; margin: 0 auto;
+    column-gap: 24px; padding: 18px 24px 36px 18px;
   }
   body > .top { grid-column: 2; grid-row: 1; }
   body > .tabs {
@@ -303,19 +304,19 @@ h1 {
   body > .update-bar { grid-column: 2; margin-top: 16px; }
   body > #view-today, body > #view-review, body > #view-progress { grid-column: 2; }
   h1 { font-size: 40px; }
-  #view-today {
-    display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
-    column-gap: 18px; align-items: start;
-  }
-  #view-today > :not(#sections) { grid-column: 1; }
-  #view-today > #sections { grid-column: 2; grid-row: 1 / span 20; }
-  #view-today > #sections > .section:first-child { margin-top: 18px; }
-  #view-week, #view-trends, #view-year { max-width: 760px; }
+  /* Settings is spelled out in the sidebar, so the header gear goes. */
+  #settingsBtn { display: none; }
 }
-@media (min-width: 1240px) {
-  #view-today > #sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; align-items: start; }
-  #view-today > #sections > .section:nth-child(2) { margin-top: 18px; }
-}
+
+/* The sidebar's foot: light/dark, Settings, version (bottom up). Only on a wide window. */
+.nav-foot { display: none; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 14px; }
+.nav-foot .seg { display: flex; }
+.nav-foot .seg button { flex: 1; justify-content: center; padding: 6px 8px; font-size: 12.5px; }
+.nav-foot .seg svg { width: 14px; height: 14px; }
+.tabs .nav-foot .nav-settings { justify-content: flex-start; }
+.nav-foot .st-about { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 12px 0; font-size: 12px; color: var(--mute); }
+.nav-foot .st-about .link { font-size: 12px; padding: 0; }
+@media (min-width: 900px) { .nav-foot { display: flex; } }
 
 @media (prefers-reduced-motion: no-preference) {
   .next::before { animation: drift 14s ease-in-out infinite alternate; }
@@ -355,3 +356,23 @@ h1 {
 .work-edit { display: flex; gap: 6px; flex: 1 1 100%; }
 .work-edit input { flex: 1 1 auto; min-width: 0; }
 .work-edit .small { white-space: nowrap; flex: none; }
+
+/* ---------- Calm rows: words become quiet marks ----------
+   Priority is a small dot before the title, a focus project's title is a touch bolder,
+   and a parked project fades back. The words are in the row's tooltip and edit panel. */
+.row[data-marks~="priority"] > .title::before {
+  content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin: 0 7px 2px 0;
+  background: var(--slipping); vertical-align: middle;
+}
+.row[data-marks~="focus"] > .title { font-weight: 600; }
+.row[data-marks~="parked"] > :not(.edit) { opacity: .55; }
+.row-step { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Section tools show on hover or keyboard focus, so the head is just the name and how quiet it is. */
+.section-head .icon-btn { opacity: 0; transition: opacity .15s; }
+.section-head:hover .icon-btn, .section-head:focus-within .icon-btn { opacity: 1; }
+@media (hover: none) { .section-head .icon-btn { opacity: 1; } }
+
+/* The add box is one line until you type: section, kind and Add appear with the text. (Not on
+   focus: the box would shrink as you clicked away, and whatever you clicked would jump.) */
+.add:has(#addText:placeholder-shown) :is(.add-row, .days) { display: none; }

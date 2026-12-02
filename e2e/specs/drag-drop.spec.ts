@@ -1,4 +1,5 @@
 import { test, expect, withData } from '../fixtures';
+import { dragAndDrop } from '../support/drag';
 
 test.describe('drag and drop', () => {
   test.use(withData((s) => {
@@ -109,16 +110,16 @@ test.describe('drag and drop', () => {
     await expect.poll(() => nudge.sections.titles('Work')).toEqual(['Charlie', 'Alpha', 'Bravo']);
   });
 
-  test.describe('on a wide window, where sections sit in columns', () => {
+  test.describe('on a wide window, where sections are one list on the right', () => {
     test.beforeEach(async ({ nudge }) => { await nudge.page.setViewportSize({ width: 1400, height: 900 }); });
 
-    test('moves a row into a section in the other column', async ({ nudge }) => {
-      await nudge.sections.dragRow('Bravo', { section: 'Personal' });
+    test('moves a row into another section further down the list', async ({ nudge }) => {
+      await dragAndDrop(nudge.page, nudge.sections.grip('Bravo'), nudge.sections.section('Personal'), (b) => ({ x: 40, y: b.height / 2 }));
       await nudge.toast.expectMessage('Moved Bravo to Personal');
       await nudge.sections.expectRowIn('Bravo', 'Personal');
     });
 
-    test('reorders sections across the grid without the others jumping around mid-drag', async ({ nudge }) => {
+    test('reorders sections in the list without the others jumping around mid-drag', async ({ nudge }) => {
       const spots = () => nudge.sections.positions();
       const before = await spots();
       const drag = await nudge.sections.pickUpSection('Music');
