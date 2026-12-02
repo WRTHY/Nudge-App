@@ -66,7 +66,41 @@ const MIGRATIONS = [
   `ALTER TABLE items ADD COLUMN next_step TEXT;`,
   // 5: manual order inside a section, set by drag and drop. NULL means "stalest first".
   `ALTER TABLE items ADD COLUMN position INTEGER;`,
+  // 6: Phase 1 "Start". Skips ("Not this"), a daily energy level, focus sessions (with an optional
+  // guess of how long it'll take), and an if-then cue on items ("after dinner", optionally at 21:00).
+  `CREATE TABLE skips (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+     day TEXT NOT NULL,
+     at INTEGER NOT NULL,
+     energy TEXT
+   );
+   CREATE INDEX skips_item ON skips(item_id, at);
+   CREATE TABLE energy (
+     day TEXT PRIMARY KEY,
+     level TEXT NOT NULL CHECK (level IN ('low','ok','high')),
+     at INTEGER NOT NULL
+   );
+   CREATE TABLE sessions (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+     started_at INTEGER NOT NULL,
+     ended_at INTEGER,
+     planned_min INTEGER NOT NULL,
+     guess_min INTEGER,
+     energy TEXT
+   );
+   ALTER TABLE items ADD COLUMN cue TEXT;
+   ALTER TABLE items ADD COLUMN cue_time TEXT;`,
 ];
+
+const ENERGY = ['low', 'ok', 'high'];
+/** "21:00" style time, or null. */
+const cleanTime = (v) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(v ?? '').trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return `${m[1].padStart(2, '0')}:${m[2]}`;
+};
 
 const DEFAULT_SECTIONS = ['Work', 'Personal', 'Music'];
 
@@ -156,12 +190,20 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         SELECT i.id, i.section_id AS sectionId, i.title, i.kind, i.priority,
                i.created_at AS createdAt, i.done_at AS doneAt, i.snoozed_until AS snoozedUntil,
                i.repeat_days AS repeatDays, i.next_step AS nextStep, i.position,
+               i.cue, i.cue_time AS cueTime,
+               (SELECT MAX(at) FROM skips k WHERE k.item_id = i.id) AS lastSkipped,
+               (SELECT COUNT(*) FROM skips k WHERE k.item_id = i.id AND k.at > ?) AS skips14,
                (SELECT GROUP_CONCAT(day) FROM (SELECT DISTINCT day FROM touches t WHERE t.item_id = i.id AND t.at > ? ORDER BY day)) AS recentDays,
                (SELECT MAX(at) FROM touches t WHERE t.item_id = i.id) AS lastTouched,
                (SELECT COUNT(DISTINCT day) FROM touches t WHERE t.item_id = i.id AND t.at > ?) AS touches30
-        FROM items i ORDER BY i.id`, [now() - 200 * 86400000, now() - 30 * 86400000]);
+        FROM items i ORDER BY i.id`, [now() - 14 * 86400000, now() - 200 * 86400000, now() - 30 * 86400000]);
       for (const it of items) it.recentDays = it.recentDays ? it.recentDays.split(',') : [];
-      return { sections, items };
+      const today = localDay(now());
+      const energy = one('SELECT level FROM energy WHERE day = ?', [today])?.level || null;
+      const sessions = all(`SELECT id, item_id AS itemId, started_at AS startedAt, ended_at AS endedAt,
+                                   planned_min AS plannedMin, guess_min AS guessMin, energy
+                            FROM sessions WHERE ended_at IS NOT NULL ORDER BY started_at DESC LIMIT 40`);
+      return { sections, items, energy, sessions };
     },
 
     addSection(name) {
@@ -193,7 +235,9 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       });
     },
     updateItem(id, fields) {
-      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at', repeatDays: 'repeat_days', nextStep: 'next_step' };
+      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at', repeatDays: 'repeat_days', nextStep: 'next_step', cue: 'cue', cueTime: 'cue_time' };
+      if ('cue' in fields) fields = { ...fields, cue: strOrNull(String(fields.cue ?? '').slice(0, 80)) };
+      if ('cueTime' in fields) fields = { ...fields, cueTime: cleanTime(fields.cueTime) };
       if ('nextStep' in fields) {
         const t = String(fields.nextStep ?? '').trim().slice(0, 140);
         fields = { ...fields, nextStep: t || null };
@@ -234,9 +278,9 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
     restoreItem(item, touches) {
       // used by Undo after a delete
       tx(() => {
-        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days, next_step)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null, item.nextStep ?? null]);
+        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days, next_step, cue, cue_time)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null, item.nextStep ?? null, item.cue ?? null, item.cueTime ?? null]);
         for (const t of touches || []) run('INSERT INTO touches (item_id, day, at) VALUES (?, ?, ?)', [item.id, t.day, t.at]);
       });
     },
@@ -263,6 +307,62 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         run(`UPDATE items SET done_at = NULL WHERE id = ? AND done_at IS NOT NULL AND done_at >= ?`,
           [id, new Date(`${today}T00:00:00`).getTime()]);
       });
+    },
+
+    /* ---------- Phase 1: starting ---------- */
+
+    /** "Not this": pass on a suggestion for now. Logged so the app can learn what gets skipped. */
+    skip(id) {
+      return tx(() => {
+        const t = now();
+        const energy = one('SELECT level FROM energy WHERE day = ?', [localDay(t)])?.level || null;
+        run('INSERT INTO skips (item_id, day, at, energy) VALUES (?, ?, ?, ?)', [id, localDay(t), t, energy]);
+        return lastId();
+      });
+    },
+    unskip(skipId) {
+      tx(() => run('DELETE FROM skips WHERE id = ?', [skipId]));
+    },
+
+    /** Today's energy: 'low', 'ok' or 'high'. null clears it. */
+    setEnergy(level) {
+      const day = localDay(now());
+      if (level == null) { tx(() => run('DELETE FROM energy WHERE day = ?', [day])); return null; }
+      if (!ENERGY.includes(level)) throw new Error('Energy must be low, ok or high');
+      tx(() => run(`INSERT INTO energy (day, level, at) VALUES (?, ?, ?)
+                    ON CONFLICT(day) DO UPDATE SET level = excluded.level, at = excluded.at`, [day, level, now()]));
+      return level;
+    },
+    energyHistory(days = 60) {
+      return all('SELECT day, level FROM energy WHERE day >= ? ORDER BY day', [localDay(now() - days * 86400000)]);
+    },
+
+    /** A focus session starts. Returns its id. */
+    startSession(itemId, plannedMin, guessMin) {
+      return tx(() => {
+        const t = now();
+        const energy = one('SELECT level FROM energy WHERE day = ?', [localDay(t)])?.level || null;
+        const guess = Number.isFinite(Number(guessMin)) && Number(guessMin) > 0 ? Math.round(Number(guessMin)) : null;
+        run('INSERT INTO sessions (item_id, started_at, planned_min, guess_min, energy) VALUES (?, ?, ?, ?, ?)',
+          [itemId ?? null, t, Math.max(1, Math.round(Number(plannedMin) || 10)), guess, energy]);
+        return lastId();
+      });
+    },
+    /** The session ends. Returns it, with how long it actually ran. */
+    endSession(id) {
+      const s = one('SELECT id, item_id, started_at, ended_at, planned_min, guess_min FROM sessions WHERE id = ?', [id]);
+      if (!s) return null;
+      const end = s.ended_at ?? now();
+      if (s.ended_at == null) tx(() => run('UPDATE sessions SET ended_at = ? WHERE id = ?', [end, id]));
+      return { id: s.id, itemId: s.item_id, startedAt: s.started_at, endedAt: end, plannedMin: s.planned_min, guessMin: s.guess_min, workedMin: Math.max(1, Math.round((end - s.started_at) / 60000)) };
+    },
+
+    /** Items whose if-then cue time is this minute and that haven't been touched today. */
+    cuesDue(hhmm) {
+      const today = localDay(now());
+      return all(`SELECT i.id, i.title, i.next_step AS nextStep, i.cue FROM items i
+                  WHERE i.cue_time = ? AND i.done_at IS NULL
+                    AND NOT EXISTS (SELECT 1 FROM touches t WHERE t.item_id = i.id AND t.day = ?)`, [hhmm, today]);
     },
 
     /**
@@ -425,6 +525,9 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         metrics: all('SELECT * FROM metrics'),
         entries: all('SELECT * FROM entries'),
         journal: all('SELECT * FROM journal'),
+        skips: all('SELECT * FROM skips'),
+        energy: all('SELECT * FROM energy'),
+        sessions: all('SELECT * FROM sessions'),
       };
     },
 
