@@ -127,7 +127,7 @@ test.describe('music for dull tasks', () => {
   });
 
   test('the edit panel can turn it on for any project', async ({ nudge }) => {
-    await nudge.sections.open('Do the filing');
+    await nudge.sections.more('Do the filing');
     const box = nudge.sections.row('Do the filing').getByLabel(/Play my playlist when I start this/);
     await box.check();
     await expect(box).toBeChecked();

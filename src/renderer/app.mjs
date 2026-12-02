@@ -5,6 +5,7 @@ import { sectionRows, doneRows, rowState, isManual, moveId } from './order.mjs';
 import { createSortable } from './sortable.mjs';
 import { parseSmart, guessSection, completions, suggestedTasks, parseLog } from './smart.mjs';
 import { createRhythm } from './rhythm-ui.mjs';
+import { createOnboarding } from './onboarding.mjs';
 import { isStuck, isWelcomeBack, STUCK_REASONS, NOT_NOW_DAYS } from './rhythm.mjs';
 import { createMomentum } from './momentum-ui.mjs';
 import { suggestOptions, momentumSettings } from './momentum.mjs';
@@ -591,6 +592,7 @@ function groupedRows(rows, doneCount, sections) {
 }
 
 let openDone = new Set();
+const openMore = new Set();
 
 function doneHtml(sectionId, done) {
   return `<details class="section-done" data-testid="done-list"${openDone.has(sectionId) ? ' open' : ''}>
@@ -632,19 +634,30 @@ function rowHtml(i, sections) {
     <span class="age" title="${i.touches30} days worked in the last 30">${age}</span>
     <button class="check${on ? ' on' : ''}" data-a="touch" aria-label="${i.kind === 'task' ? 'Mark done' : 'Did it today'}" title="${i.kind === 'task' ? 'Done' : d === 0 ? 'Undo today' : 'Did it today'}">${CHECK}</button>`;
   if (openItem === i.id) {
+    // The everyday fields up front; everything else waits under More.
+    const project = i.kind !== 'task' && !rs;
+    const hasSteps = project && (state.steps || []).some((st) => st.itemId === i.id);
     h += `<div class="edit">
       <input data-f="title" value="${esc(i.title)}" aria-label="Title">
       <input data-f="nextStep" value="${esc(i.nextStep || '')}" aria-label="Next tiny step" placeholder="Next tiny step (optional)">
-      ${i.kind !== 'task' ? `<div class="cue-edit"><input data-f="cue" value="${esc(i.cue || '')}" aria-label="When (optional)" placeholder="When? e.g. after the dog walk"><input type="time" data-f="cueTime" value="${esc(i.cueTime || '')}" aria-label="Reminder time (optional)" title="Optional: a gentle reminder at this time, and it moves to the top for a few hours"></div>` : ''}
       <select data-f="sectionId" aria-label="Section">${sections.map((s) => `<option value="${s.id}"${s.id === i.sectionId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
-      <select data-f="kind" aria-label="Kind"><option value="project"${i.kind !== 'task' && !rs ? ' selected' : ''}>Ongoing</option><option value="task"${i.kind === 'task' ? ' selected' : ''}>One-off</option><option value="repeat"${rs ? ' selected' : ''}>Repeats</option></select>
-      ${rs ? `<div class="days" role="group" aria-label="Repeat on">${daysHtml(repeatDays(i))}</div>` : ''}
-      ${i.kind !== 'task' && !rs ? momentum.stepsEditHtml(i) : ''}
-      ${i.kind !== 'task' ? `<label class="music-pick"><input type="checkbox" data-f="music"${i.music ? ' checked' : ''}> Play my playlist when I start this${momentumSettings(settings).playlist ? '' : ' (add one in Settings → Look &amp; badges)'}</label>` : ''}
-      <button class="small" data-a="priority">${i.priority ? 'Remove priority' : 'Mark priority'}</button>
-      ${i.kind !== 'task' && !rs ? '<button class="small" data-a="finish" title="Moves it to Done. You can reopen it from there.">Mark finished</button>' : ''}
-      ${i.kind !== 'task' && !rs ? `<button class="small" data-a="park" title="Parked projects stay on the list but are never suggested">${i.parked ? 'Unpark' : 'Park'}</button>` : ''}
-      <button class="small danger" data-a="delete">Delete</button>
+      ${hasSteps ? momentum.stepsEditHtml(i) : ''}
+      <details class="edit-more" data-testid="edit-more"${openMore.has(i.id) ? ' open' : ''}>
+        <summary>More</summary>
+        <div class="edit-more-body">
+          <select data-f="kind" aria-label="Kind"><option value="project"${i.kind !== 'task' && !rs ? ' selected' : ''}>Ongoing</option><option value="task"${i.kind === 'task' ? ' selected' : ''}>One-off</option><option value="repeat"${rs ? ' selected' : ''}>Repeats</option></select>
+          ${rs ? `<div class="days" role="group" aria-label="Repeat on">${daysHtml(repeatDays(i))}</div>` : ''}
+          ${i.kind !== 'task' ? `<div class="cue-edit"><input data-f="cue" value="${esc(i.cue || '')}" aria-label="When (optional)" placeholder="When? e.g. after the dog walk"><input type="time" data-f="cueTime" value="${esc(i.cueTime || '')}" aria-label="Reminder time (optional)" title="Optional: a gentle reminder at this time, and it moves to the top for a few hours"></div>` : ''}
+          ${project && !hasSteps ? momentum.stepsEditHtml(i) : ''}
+          ${i.kind !== 'task' ? `<label class="music-pick"><input type="checkbox" data-f="music"${i.music ? ' checked' : ''}> Play my playlist when I start this${momentumSettings(settings).playlist ? '' : ' (add one in Settings → Look &amp; badges)'}</label>` : ''}
+          <button class="small" data-a="priority">${i.priority ? 'Remove priority' : 'Mark priority'}</button>
+          ${project ? `<button class="small" data-a="park" title="Parked projects stay on the list but are never suggested">${i.parked ? 'Unpark' : 'Park'}</button>` : ''}
+        </div>
+      </details>
+      <div class="edit-actions">
+        ${project ? '<button class="small" data-a="finish" title="Moves it to Done. You can reopen it from there.">Mark finished</button>' : ''}
+        <button class="small danger" data-a="delete">Delete</button>
+      </div>
     </div>`;
   }
   return h + '</div>';
@@ -987,6 +1000,12 @@ async function deleteItem(item) {
 
 // Remember which Done lists are open across re-renders. 'toggle' doesn't bubble, so capture it.
 $('sections').addEventListener('toggle', (e) => {
+  const more = e.target.closest?.('.edit-more');
+  if (more) {
+    const id = Number(more.closest('.row').dataset.id);
+    if (more.open) openMore.add(id); else openMore.delete(id);
+    return;
+  }
   const d = e.target.closest?.('.section-done');
   if (!d) return;
   const id = Number(d.closest('[data-section]').dataset.section);
@@ -1215,5 +1234,19 @@ startup.push(api.settings().then((s) => {
   if (FOCUS_LENGTHS.includes(s.focusMinutes)) { focusMinutes = s.focusMinutes; render(); }
 }));
 startup.push(load(), refreshMetrics());
+const onboarding = createOnboarding({
+  api, $, esc, toast, load,
+  getState: () => state,
+  getSettings: () => settings,
+  setSettings: (patch) => { settings = { ...settings, ...patch }; },
+});
+$('stSetup').onclick = () => { closeSettings(); onboarding.open(); };
 // Marks the first complete render (data, timer, AI and settings all loaded). The e2e tests wait on it.
-Promise.allSettled(startup).then(() => { document.body.dataset.ready = 'true'; });
+Promise.allSettled(startup).then(async () => {
+  // A fresh install gets the setup; an install that already has projects just skips it for good.
+  if (!settings.onboarded) {
+    if (onboarding.needsSetup()) onboarding.open();
+    else api.setSetting('onboarded', true).then(() => { settings = { ...settings, onboarded: true }; }).catch(() => {});
+  }
+  document.body.dataset.ready = 'true';
+});

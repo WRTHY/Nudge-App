@@ -25,7 +25,7 @@ const ROOT = path.resolve(__dirname, '..');
  */
 export const E2E_SETTINGS = {
   strip: false, theme: 'light', launch: false, windDown: false, nudgeStyle: 'off',
-  novelty: false, learning: false, celebrations: false, checkIn: false,
+  novelty: false, learning: false, celebrations: false, checkIn: false, onboarded: true,
 };
 
 type Fixtures = {

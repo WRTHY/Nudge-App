@@ -40,3 +40,22 @@
 /* Section health, on the section's own card (was the dashboard's Sections list). */
 .section-head .meta[data-s="slipping"] { color: var(--s-slipping); }
 .section-head .meta[data-s="stale"] { color: var(--s-stale); }
+
+/* ---------- first-run setup ---------- */
+.setup-panel h2 { margin: 0 0 6px; }
+.ob-steps { display: flex; gap: 6px; list-style: none; margin: 0 0 14px; padding: 0; counter-reset: ob; }
+.ob-steps li { counter-increment: ob; flex: 1; font-size: 12px; color: var(--mute); padding-top: 8px; border-top: 3px solid var(--line); }
+.ob-steps li::before { content: counter(ob) ". "; }
+.ob-steps li.ob-done { border-top-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.ob-steps li.ob-on { border-top-color: var(--accent); color: var(--ink); font-weight: 600; }
+.ob-body { display: grid; gap: 10px; min-height: 180px; align-content: start; }
+.ob-body .panel-sub { margin: 0; }
+.ob-list { display: grid; gap: 6px; }
+.ob-sec { display: flex; gap: 6px; align-items: center; }
+.ob-sec input { flex: 1; }
+.ob-proj { display: grid; gap: 4px; font-size: 13.5px; }
+.ob-proj textarea { resize: vertical; font: 13.5px/1.4 var(--font); padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.ob-note { margin: 0; color: var(--mute); font-size: 13px; }
+.ob-body > .btn-sm { justify-self: start; }
+.setup-panel .panel-actions { display: flex; align-items: center; gap: 8px; }
+.ob-gap { flex: 1; }

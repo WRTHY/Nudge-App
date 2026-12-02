@@ -161,6 +161,8 @@ export class NudgePage {
   async steps(title: string) {
     const row = this.sections.row(title);
     if (!(await row.getByTestId('steps').isVisible())) await this.sections.open(title);
+    // A project with no steps yet keeps the editor under More.
+    if (!(await row.getByTestId('steps').isVisible())) await this.sections.more(title);
     return new StepsEditor(row.getByTestId('steps'));
   }
 
