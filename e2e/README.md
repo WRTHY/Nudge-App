@@ -19,7 +19,7 @@ e2e/
 ```ts
 import { test, expect, withData } from '../fixtures';
 
-test.describe('Not this', () => {
+test.describe('Not now', () => {
   test.use(withData((s) => {
     s.withoutStarterRoutine();
     s.touchOn(s.item('Write the newsletter'), [10]);
@@ -27,7 +27,7 @@ test.describe('Not this', () => {
   }));
 
   test('shows the next suggestion', async ({ nudge }) => {
-    await nudge.upNext.notThis();
+    await nudge.upNext.notNow();
     await nudge.upNext.expectSuggesting('Fix the invoice template');
   });
 });
@@ -46,7 +46,7 @@ test.describe('Not this', () => {
 
 ## Locators and `data-testid` conventions
 
-1. **Role and accessible name first:** `getByRole('button', { name: 'Not this' })`, `getByLabel('Anthropic API key')`. This also keeps the app accessible. If a control has no text, give it an `aria-label`.
+1. **Role and accessible name first:** `getByRole('button', { name: 'Not now' })`, `getByLabel('Anthropic API key')`. This also keeps the app accessible. If a control has no text, give it an `aria-label`.
 2. **`data-testid` for containers and repeated rows**, where a role isn't unique or meaningful. Kebab-case, named for what it *is*, never how it looks: `up-next`, not `violet-card`.
 3. **Repeated rows** carry a testid plus their id: `data-testid="item-row" data-id="12"`. Pick a specific one by its text through the page object (`sections.row('Run')`).
 4. **Scope inside the container**, then use roles: `page.getByTestId('up-next').getByRole('button', { name: 'Start 10 min' })`.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { parseSmart, guessSection, completions, suggestedTasks, words } from '../src/renderer/smart.mjs';
+import { parseSmart, guessSection, completions, suggestedTasks, words, parseLog } from '../src/renderer/smart.mjs';
 
 const D = 86400000;
 const now = new Date('2026-12-01T12:00:00').getTime();
@@ -73,4 +73,31 @@ test('suggestedTasks: repeat one-offs, a quiet section, and a missing tiny step'
   assert.equal(s[1].section.name, 'Personal', 'Personal has nothing open, so it comes first');
   assert.equal(s[1].value, '#personal ');
   assert.equal(s[2].item.title, 'Glass EP');
+});
+
+test('parseLog: logs only against a measurement you track', () => {
+  const metrics = [
+    { id: 1, name: 'Run', unit: 'mi' },
+    { id: 2, name: 'Squat', unit: 'lb' },
+    { id: 3, name: 'Bench press', unit: 'lb' },
+    { id: 4, name: 'Weight', unit: 'lb' },
+    { id: 5, name: 'Followers', unit: '', social: 'instagram' },
+    { id: 6, name: 'Swim', unit: 'm', archived: 1 },
+  ];
+  const id = (t) => parseLog(t, metrics)?.metric.id ?? null;
+  assert.deepEqual(parseLog('ran 3 mi', metrics), { metric: metrics[0], value: 3 });
+  assert.equal(parseLog('run 3.5 miles', metrics).value, 3.5);
+  assert.equal(id('Run 4'), 1);
+  assert.equal(id('squat 315'), 2);
+  assert.equal(id('squat 315 lbs'), 2);
+  assert.equal(id('bench 225'), 3);
+  assert.equal(id('bench press 225 lb'), 3);
+  assert.equal(id('weighed 182.4'), 4);
+  // Not logs: wrong unit, no matching measurement, social and archived ones, ordinary tasks.
+  assert.equal(id('run 5k'), null);
+  assert.equal(id('email 3 people'), null);
+  assert.equal(id('followers 1200'), null);
+  assert.equal(id('swim 400 m'), null);
+  assert.equal(id('Run the numbers for Q3'), null);
+  assert.equal(id('Record a MM'), null);
 });

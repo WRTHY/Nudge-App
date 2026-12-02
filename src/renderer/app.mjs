@@ -2,7 +2,7 @@ import { suggest, sectionQuiet, daysSince, dayKey, freshness, checklist, isRecur
 import { createLife } from './life.mjs';
 import { dailyMoves, streakInfo, doneToday, weekCoverage, sectionHealth, areaPaths, greeting } from './pulse.mjs';
 import { sectionRows, isManual, moveId } from './order.mjs';
-import { parseSmart, guessSection, completions, suggestedTasks } from './smart.mjs';
+import { parseSmart, guessSection, completions, suggestedTasks, parseLog } from './smart.mjs';
 import { createRhythm } from './rhythm-ui.mjs';
 import { isStuck, isWelcomeBack, STUCK_REASONS, NOT_NOW_DAYS } from './rhythm.mjs';
 import { createMomentum } from './momentum-ui.mjs';
@@ -108,14 +108,20 @@ async function act(fn) {
   await load();
 }
 
-function toast(msg, undo) {
+let altFn = null;
+/** A short message, with Undo when there's something to undo, and optionally one more action: [label, fn]. */
+function toast(msg, undo, alt) {
   undoFn = undo || null;
+  altFn = alt ? alt[1] : null;
   $('toastMsg').textContent = msg;
   $('toastUndo').hidden = !undo;
+  $('toastAlt').hidden = !alt;
+  if (alt) $('toastAlt').textContent = alt[0];
   $('toast').hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $('toast').hidden = true; undoFn = null; }, 5000);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; undoFn = null; altFn = null; }, 5000);
 }
+$('toastAlt').onclick = () => { const f = altFn; altFn = null; undoFn = null; $('toast').hidden = true; if (f) f(); };
 $('toastUndo').onclick = () => { askStep = null; const f = undoFn; undoFn = null; $('toast').hidden = true; if (f) act(f); };
 
 /* ---------- render ---------- */
@@ -347,10 +353,8 @@ function renderNext(sections, items) {
       ${settings.showGuess ? `<span class="guess" role="group" aria-label="Optional: guess how long this takes"><span>Guess</span>${GUESSES.map(([m, l]) => `<button type="button" class="chip-btn" data-guess="${m}" aria-pressed="${guess === m}">${l}</button>`).join('')}</span>` : ''}</div>
     <div class="next-actions">
       <button class="primary" data-a="start">Start ${mins} min</button>
-      <span class="seg seg-sm lengths" role="radiogroup" aria-label="Session length in minutes">${FOCUS_LENGTHS.map((m) => `<button type="button" data-len="${m}" aria-pressed="${m === mins}">${m}</button>`).join('')}</span>
       <button class="secondary" data-a="touch">${item.kind === 'task' ? 'Done' : 'Did it today'}</button>
-      <button class="ghost" data-a="pass" title="Show the next suggestion. This one comes back in a few hours.">Not this</button>
-      <button class="ghost" data-a="snooze" title="Hide it until tomorrow">Not today</button>
+      <button class="ghost" data-a="pass" title="Show the next suggestion. This one comes back in a few hours.">Not now</button>
     </div>`;
   el.querySelector('.chip').textContent = sec ? sec.name : '';
   el.querySelector('.next-title').textContent = item.title;
@@ -377,24 +381,17 @@ function renderNext(sections, items) {
   el.querySelectorAll('[data-use-step]').forEach((b) => { b.onclick = () => { delete aiResult[item.id]; saveStep(b.dataset.useStep); }; });
   el.querySelector('[data-a=aiClose]')?.addEventListener('click', () => { delete aiResult[item.id]; render(); });
   el.querySelectorAll('[data-guess]').forEach((b) => { b.onclick = () => { const m = Number(b.dataset.guess); guess = guess === m ? null : m; render(); }; });
-  el.querySelectorAll('[data-len]').forEach((b) => {
-    b.onclick = () => {
-      chosenLength = Number(b.dataset.len);
-      if (state.energy !== 'low') { focusMinutes = chosenLength; api.setSetting('focusMinutes', focusMinutes); }
-      render();
-    };
-  });
   el.querySelector('[data-a=touch]').onclick = (e) => { if (item.kind !== 'task') askStep = item.id; touch(item, e.currentTarget); };
   el.querySelector('[data-a=start]').onclick = () => startFocus(item, mins, guess);
   el.querySelector('[data-a=pass]').onclick = async () => {
     const skipId = await api.skip(item.id);
     await load();
-    toast(`Passed on ${item.title} for now`, () => api.unskip(skipId));
-  };
-  el.querySelector('[data-a=snooze]').onclick = () => {
+    // Not now = a few hours. The toast offers the longer "rest of today" without a second button on the card.
     const prev = item.snoozedUntil ?? null;
-    act(() => api.updateItem(item.id, { snoozedUntil: dayKey() }));
-    toast('Skipped for today', () => api.updateItem(item.id, { snoozedUntil: prev }));
+    toast(`Passed on ${item.title} for a few hours`, () => api.unskip(skipId), ['Not today', () => {
+      act(async () => { await api.unskip(skipId); await api.updateItem(item.id, { snoozedUntil: dayKey() }); });
+      toast(`${item.title} is off until tomorrow`, () => api.updateItem(item.id, { snoozedUntil: prev }));
+    }]);
   };
 }
 
@@ -685,6 +682,8 @@ function touch(item, anchor = null) {
 
 $('add').addEventListener('submit', (e) => {
   e.preventDefault();
+  const log = parseLog($('addText').value, metricList);
+  if (log) { quickLog(log); return; }
   const parsed = parseSmart($('addText').value, state.sections);
   if (!parsed.title) return;
   const sectionId = Number($('addSection').value) || state.sections[0]?.id;
@@ -694,6 +693,29 @@ $('add').addEventListener('submit', (e) => {
   const item = { title: parsed.title, priority: parsed.priority, sectionId, kind: addKind === 'repeat' ? 'project' : addKind, repeatDays: addKind === 'repeat' ? addDays : null };
   resetSmart();
   act(() => api.addItem(item));
+});
+
+/* ---------- quick logging from the add box: "ran 3 mi" right after the gym ---------- */
+
+let metricList = []; // your measurements, so the add box knows "squat 315" is a log, not a task
+const refreshMetrics = () => api.lifeSnapshot().then((d) => { metricList = d.metrics || []; }).catch(() => {});
+async function quickLog({ metric, value }) {
+  $('addText').value = '';
+  resetSmart();
+  try {
+    const id = await api.logEntry(metric.id, value, dayKey());
+    const what = `${value}${metric.unit ? ` ${metric.unit}` : ''}`;
+    toast(`Logged ${what} to ${metric.name}`, () => api.deleteEntry(id));
+    await load();
+  } catch (err) { toast(`Couldn't log: ${cleanErr(err)}`); }
+}
+
+/* Paste a list into the add box and every line is saved, the same as a brain dump. */
+$('addText').addEventListener('paste', (e) => {
+  const lines = (e.clipboardData?.getData('text') || '').split(/\r?\n/).map((l) => l.replace(/^\s*([-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean);
+  if (lines.length < 2) return;
+  e.preventDefault();
+  saveDump(lines);
 });
 
 function setKind(kind) {
@@ -721,12 +743,22 @@ $('addSection').addEventListener('change', () => { sectionPicked = true; });
 
 function resetSmart() {
   sectionPicked = false;
+  $('addGo').textContent = 'Add';
   if (autoRepeat) { autoRepeat = false; setKind('project'); }
   closeAc();
   $('addHint').hidden = true;
 }
 
 function onAddInput() {
+  const log = parseLog(addText.value, metricList);
+  $('addGo').textContent = log ? 'Log' : 'Add';
+  if (log) {
+    $('addHint').hidden = false;
+    $('addHint').textContent = `Logs ${log.value}${log.metric.unit ? ` ${log.metric.unit}` : ''} to ${log.metric.name} for today`;
+    closeAc();
+    $('addSuggest').hidden = true;
+    return;
+  }
   const parsed = parseSmart(addText.value, state.sections);
   const tagged = parsed.sectionId != null;
   const guess = tagged ? parsed.sectionId : parsed.title.length >= 3 ? guessSection(parsed.title, state.items, state.sections) : null;
@@ -784,7 +816,7 @@ async function pickAc(c) {
 }
 
 addText.addEventListener('input', onAddInput);
-addText.addEventListener('focus', () => { renderSuggest(); });
+addText.addEventListener('focus', () => { renderSuggest(); refreshMetrics(); });
 addText.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== addText) { closeAc(); $('addSuggest').hidden = true; } }, 150));
 addText.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && acList.length) { e.preventDefault(); closeAc(); return; }
@@ -936,7 +968,14 @@ function renderGeneral() {
   $('stStrip').checked = settings.strip !== false;
   $('stEnergy').checked = !!settings.showEnergy;
   $('stGuess').checked = !!settings.showGuess;
+  for (const b of document.querySelectorAll('[data-st-len]')) b.setAttribute('aria-pressed', String(Number(b.dataset.stLen) === focusMinutes));
 }
+document.querySelector('[aria-label="Focus length in minutes"]').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-st-len]');
+  if (!b) return;
+  focusMinutes = Number(b.dataset.stLen);
+  await saveGeneral('focusMinutes', focusMinutes);
+});
 async function saveGeneral(key, value) {
   try { settings = { ...settings, [key]: await api.setSetting(key, value) }; } catch (err) { toast(`Couldn't save: ${cleanErr(err)}`); }
   renderGeneral();
@@ -964,7 +1003,6 @@ $('updateBtn').onclick = async () => {
 
 /* the nav's Weekly review, the add box's Brain dump, and + New section after the sections */
 $('reviewBtn').onclick = () => rhythm.openReview();
-$('dumpBtn').onclick = () => openDump();
 async function newSection() {
   const id = await api.addSection(uniqueName('New section')).catch((err) => toast(err.message));
   if (id) { renaming = id; await load(); }
@@ -1040,18 +1078,20 @@ function openDump() {
   $('dumpText').focus();
 }
 $('dumpCancel').onclick = () => { $('dump').hidden = true; };
-$('dumpForm').onsubmit = async (e) => {
+$('dumpForm').onsubmit = (e) => {
   e.preventDefault();
   const lines = $('dumpText').value.split(/\r?\n/).map((l) => l.replace(/^\s*([-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean);
   $('dump').hidden = true;
-  if (!lines.length) return;
+  if (lines.length) saveDump(lines);
+};
+async function saveDump(lines) {
   try {
     const saved = await api.dump(lines);
     const inbox = saved.filter((x) => x.section === 'Inbox').length;
     await load();
     toast(`Saved ${saved.length} thought${saved.length === 1 ? '' : 's'}${inbox ? `, ${inbox} in the Inbox to sort` : ''}.`);
   } catch (err) { toast(`Couldn't save: ${cleanErr(err)}`); }
-};
+}
 $('dumpText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('dumpForm').requestSubmit(); } });
 
 /* ---------- AI helper setup ---------- */
@@ -1091,6 +1131,6 @@ startup.push(api.settings().then((s) => {
   $('pin').setAttribute('aria-pressed', String(!!s.alwaysOnTop));
   if (FOCUS_LENGTHS.includes(s.focusMinutes)) { focusMinutes = s.focusMinutes; render(); }
 }));
-startup.push(load());
+startup.push(load(), refreshMetrics());
 // Marks the first complete render (data, timer, AI and settings all loaded). The e2e tests wait on it.
 Promise.allSettled(startup).then(() => { document.body.dataset.ready = 'true'; });

@@ -19,19 +19,27 @@ test.describe('Up next', () => {
     await expect(nudge.upNext.root.locator('.next-meter b')).toHaveText('10');
   });
 
-  test('Not this shows the next suggestion, and Undo brings it back', async ({ nudge }) => {
-    await nudge.upNext.notThis();
+  test('Up next keeps to three choices: Start, Did it today, Not now', async ({ nudge }) => {
+    await expect(nudge.upNext.root.locator('.next-actions').getByRole('button')).toHaveText(['Start 10 min', 'Did it today', 'Not now']);
+    await expect(nudge.upNext.root.getByRole('radiogroup', { name: 'Session length in minutes' })).toHaveCount(0);
+  });
+
+  test('Not now shows the next suggestion, and Undo brings it back', async ({ nudge }) => {
+    await nudge.upNext.notNow();
     await nudge.upNext.expectSuggesting('Fix the invoice template');
-    await nudge.toast.expectMessage('Passed on Write the newsletter for now');
+    await nudge.toast.expectMessage('Passed on Write the newsletter for a few hours');
 
     await nudge.toast.undo();
     await nudge.upNext.expectSuggesting('Write the newsletter');
   });
 
-  test('Not today hides it until tomorrow', async ({ nudge }) => {
+  test('Not today, from the Not now toast, hides it until tomorrow', async ({ nudge }) => {
     await nudge.upNext.notToday();
     await nudge.upNext.expectSuggesting('Fix the invoice template');
-    await nudge.toast.expectMessage('Skipped for today');
+    await nudge.toast.expectMessage('Write the newsletter is off until tomorrow');
+    await expect(nudge.sections.row('Write the newsletter')).toBeVisible();
+    await nudge.toast.undo();
+    await nudge.upNext.expectSuggesting('Write the newsletter');
   });
 
   test('Did it today logs it and asks for the next tiny step', async ({ nudge }) => {
@@ -61,7 +69,7 @@ test.describe('Up next', () => {
   });
 
   test('+10 min extends a running session', async ({ nudge }) => {
-    await nudge.upNext.chooseLength(5);
+    await nudge.chooseLength(5);
     await nudge.upNext.start();
     await expect(nudge.upNext.clock.locator('#clock')).toHaveText(/^(5:00|4:5\d)$/);
     await nudge.upNext.button('+10 min').click();
@@ -69,9 +77,8 @@ test.describe('Up next', () => {
   });
 
   test('the session length you pick is remembered after a restart', async ({ nudge, relaunch }) => {
-    await nudge.upNext.chooseLength(25);
+    await nudge.chooseLength(25);
     await expect(nudge.upNext.startButton).toHaveText('Start 25 min');
-    await expect(nudge.upNext.lengthButton(25)).toHaveAttribute('aria-pressed', 'true');
 
     const again = await relaunch();
     await expect(again.upNext.startButton).toHaveText('Start 25 min');

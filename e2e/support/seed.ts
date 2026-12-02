@@ -67,7 +67,7 @@ export class Seeder {
     return sid;
   }
 
-  /** Pass on an item with "Not this" `times` times today. */
+  /** Pass on an item with "Not now" `times` times today. */
   skip(id: number, times = 1) { for (let i = 0; i < times; i++) this.db.skip(id); return this; }
 
   /** Run the next writes as if it were `daysAgo` days ago (0 = right now). Chainable. */

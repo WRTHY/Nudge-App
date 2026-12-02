@@ -47,8 +47,8 @@ export function createRhythm(deps) {
     const music = sec && /music|song|mix/i.test(sec.name);
     el.innerHTML = `
       <div class="ev-head"><span class="ev-kicker">Project time</span><button type="button" class="link" data-ev="dismiss">Not tonight</button></div>
-      <h2 class="ev-title">How's the tank?</h2>
-      <div class="seg seg-sm ev-energy" role="radiogroup" aria-label="Energy tonight">${ENERGY.map(([v, l]) => `<button type="button" data-ev-energy="${v}" aria-pressed="${energy === v}">${l}</button>`).join('')}</div>
+      ${deps.getSettings().showEnergy ? `<h2 class="ev-title">How's the tank?</h2>
+      <div class="seg seg-sm ev-energy" role="radiogroup" aria-label="Energy tonight">${ENERGY.map(([v, l]) => `<button type="button" data-ev-energy="${v}" aria-pressed="${energy === v}">${l}</button>`).join('')}</div>` : ''}
       ${item ? `<div class="ev-pick">
         <span class="chip">${esc(sec ? sec.name : '')}</span>
         <p class="ev-item">${esc(item.title)}</p>

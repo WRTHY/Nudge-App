@@ -31,17 +31,10 @@ export class UpNextCard {
 
   button(name: string | RegExp) { return this.root.getByRole('button', { name, exact: typeof name === 'string' }); }
 
-  async notThis() { await this.button('Not this').click(); }
-  async notToday() { await this.button('Not today').click(); }
+  /** Not now: passes for a few hours. The toast then offers "Not today" for the rest of the day. */
+  async notNow() { await this.button('Not now').click(); }
+  async notToday() { await this.notNow(); await this.page.getByTestId('toast').getByRole('button', { name: 'Not today' }).click(); }
   async didIt() { await this.root.getByRole('button', { name: /^(Did it today|Done)$/ }).click(); }
-
-  /** Pick a session length on the 5 / 10 / 25 switch. */
-  async chooseLength(minutes: 5 | 10 | 25) {
-    await this.root.getByRole('radiogroup', { name: 'Session length in minutes' }).getByRole('button', { name: String(minutes), exact: true }).click();
-  }
-  lengthButton(minutes: number) {
-    return this.root.getByRole('radiogroup', { name: 'Session length in minutes' }).getByRole('button', { name: String(minutes), exact: true });
-  }
 
   async guess(label: '15m' | '30m' | '1h' | '2h+') {
     await this.root.getByRole('group', { name: 'Optional: guess how long this takes' }).getByRole('button', { name: label, exact: true }).click();

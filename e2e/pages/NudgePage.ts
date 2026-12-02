@@ -97,6 +97,17 @@ export class NudgePage {
     await this.settings.getByLabel(label, { exact: true }).setChecked(on);
   }
 
+  /** Settings → General → Focus length: what Start runs. Closes Settings again. */
+  async chooseLength(minutes: 5 | 10 | 25) {
+    await this.openSettings('General');
+    await this.settings.getByRole('radiogroup', { name: 'Focus length in minutes' }).getByRole('button', { name: `${minutes} min`, exact: true }).click();
+    await expect(this.lengthButton(minutes)).toHaveAttribute('aria-pressed', 'true');
+    await this.closeSettings();
+  }
+  lengthButton(minutes: number) {
+    return this.settings.getByRole('radiogroup', { name: 'Focus length in minutes' }).getByRole('button', { name: `${minutes} min`, exact: true });
+  }
+
   async pickTheme(label: 'Auto' | 'Light' | 'Dark') {
     await this.openSettings('General');
     await this.page.getByRole('radiogroup', { name: 'Theme' }).getByRole('button', { name: label, exact: true }).click();
@@ -108,7 +119,15 @@ export class NudgePage {
     await this.openSettings('General');
     await this.settings.getByRole('button', { name: 'Open quick capture' }).click();
   }
-  async openBrainDump() { await this.page.getByTestId('brain-dump-button').click(); }
+  /** Paste text into the add box, as from the clipboard. */
+  async pasteIntoAdd(text: string) {
+    await this.addInput.focus();
+    await this.addInput.evaluate((el, t) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', t);
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    }, text);
+  }
 
   /** The theme actually applied to the page: 'light' | 'dark' | undefined (following Windows). */
   async appliedTheme() { return this.page.locator('html').getAttribute('data-theme'); }
