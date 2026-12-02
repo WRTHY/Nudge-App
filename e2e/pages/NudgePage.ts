@@ -159,9 +159,9 @@ export class NudgePage {
   }
 
   inboxRow(title: string) { return this.inbox.getByTestId('inbox-row').filter({ hasText: title }); }
-  /** Drag an Inbox item by its title (the row's middle is covered by its file-to buttons). */
+  /** Drag an Inbox item by its grip. */
   async dragInboxItem(title: string, section: string) {
-    await dragAndDrop(this.page, this.inboxRow(title).locator('.title'), this.sections.section(section), (b) => ({ x: 40, y: b.height - 8 }));
+    await dragAndDrop(this.page, this.inboxRow(title).getByRole('button', { name: `Drag ${title} into a section` }), this.sections.section(section), (b) => ({ x: 40, y: b.height - 8 }));
   }
   async fileInboxItem(title: string, section: string) {
     await this.inboxRow(title).getByRole('button', { name: section, exact: true }).click();

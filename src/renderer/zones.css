@@ -271,8 +271,6 @@ h1 {
 .row { border-bottom: 1px solid var(--glass-ring); }
 .section .row:last-of-type { border-bottom: 0; }
 .section .empty-row { padding: 4px 0 12px; }
-.section.drop-into { box-shadow: var(--shadow-zone), 0 0 0 2px var(--accent); }
-.section.drop-into > .section-head { border-bottom: 0; }
 .check { background: light-dark(rgb(255 255 255 / .6), rgb(255 255 255 / .03)); }
 .check.on { background: var(--fresh); }
 

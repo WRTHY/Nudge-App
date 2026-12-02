@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { dragAndDrop } from '../support/drag';
+import { Drag, dragAndDrop } from '../support/drag';
 
 /** The section cards (Work, Personal, Music…) and their item rows. */
 export class Sections {
@@ -25,15 +25,36 @@ export class Sections {
   async tick(title: string) { await this.row(title).getByRole('button', { name: /^(Did it today|Mark done)$/ }).click(); }
   async open(title: string) { await this.row(title).locator('.title').click(); }
 
+  /** A row's drag handle. */
+  grip(title: string) { return this.row(title).getByRole('button', { name: `Drag to reorder ${title}` }); }
+  sectionGrip(name: string) { return this.section(name).getByRole('button', { name: `Drag to reorder ${name}` }); }
+
   /** Drag a row onto another row (lands above it) or onto a section (lands at its end). */
   async dragRow(title: string, target: { before: string } | { section: string }) {
-    const handle = this.row(title).locator('.title');
-    if ('before' in target) await dragAndDrop(this.page, handle, this.row(target.before), (b) => ({ x: 20, y: b.height * 0.2 }));
-    else await dragAndDrop(this.page, handle, this.section(target.section), (b) => ({ x: 40, y: b.height - 8 }));
+    if ('before' in target) await dragAndDrop(this.page, this.grip(title), this.row(target.before), (b) => ({ x: 40, y: b.height * 0.2 }));
+    else await dragAndDrop(this.page, this.grip(title), this.section(target.section), (b) => ({ x: 40, y: b.height - 8 }));
+  }
+  /** Pick a row up and keep holding it, to look at the page mid-drag. */
+  async pickUp(title: string) { return Drag.start(this.page, this.grip(title)); }
+  async pickUpSection(name: string) { return Drag.start(this.page, this.sectionGrip(name)); }
+
+  /** Drop a section where another one is, by passing over it. */
+  async dragSection(name: string, onto: string) {
+    await dragAndDrop(this.page, this.sectionGrip(name), this.section(onto).locator('.section-head'), (b) => ({ x: b.width / 2, y: b.height / 2 }));
   }
 
-  async dragSection(name: string, before: string) {
-    await dragAndDrop(this.page, this.section(name).locator('.section-head h2'), this.section(before).locator('.section-head'), () => ({ x: 40, y: 2 }));
+  /** Where each section card sits on screen, as "top,left". */
+  async positions() {
+    return this.root.getByTestId('section').evaluateAll((els) => els.map((e) => {
+      const r = e.getBoundingClientRect();
+      return `${Math.round(r.top)},${Math.round(r.left)}`;
+    }));
+  }
+
+  /** What one section shows mid-drag, top to bottom: row titles, with '[gap]' where the dragged one will land. */
+  async layoutMidDrag(section: string) {
+    return this.section(section).locator('.row[data-id], .inbox-row[data-id]').evaluateAll((els) =>
+      els.map((e) => (e.classList.contains('drag-source') ? '[gap]' : (e.querySelector('.title')?.firstChild?.textContent ?? '').trim())));
   }
 
   async expectRowIn(title: string, section: string) { await expect(this.row(title, section)).toBeVisible(); }

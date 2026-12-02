@@ -11,7 +11,7 @@ e2e/
   specs/                 one spec file per feature
   support/seed.ts        build the database before launch, with time travel
   support/mock-anthropic.ts   local stand-in for the Anthropic Messages API
-  support/drag.ts        HTML5 drag and drop that can scroll mid-drag
+  support/drag.ts        drag by a grip with the real mouse; can pause or scroll mid-drag
 ```
 
 ## Writing a test

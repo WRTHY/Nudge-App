@@ -146,22 +146,54 @@ h1 { font: 650 26px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0;
 .update-bar .primary { padding: 6px 12px; white-space: nowrap; }
 
 
-/* drag and drop */
-.row[draggable="true"], .inbox-row[draggable="true"] { cursor: grab; }
-.row[draggable="true"]:active { cursor: grabbing; }
-.section-head[draggable="true"] { cursor: grab; }
-.section-head[draggable="true"] h2 { cursor: grab; }
-.row .title, .row .check, .row .age { cursor: pointer; }
-.dragging { opacity: .35; }
-.drop-line { height: 3px; margin: -2px 0 -1px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); pointer-events: none; }
-.section.drop-into > .section-head { border-bottom-color: var(--accent); }
-.section.drop-into > .section-head h2 { color: var(--accent-text); }
+/* drag and drop (sortable.mjs). The grip picks a row or section up; a lifted copy follows the
+   pointer and the real one stays behind as a soft gray gap where it will land. */
+.row { grid-template-columns: 16px 3px minmax(0, 1fr) auto 30px; column-gap: 8px; }
+.row .dot { margin-right: 2px; }
+.grip {
+  width: 16px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none;
+  display: grid; place-items: center; color: var(--mute); opacity: .45;
+  cursor: grab; touch-action: none; transition: opacity .15s, background-color .15s, color .15s;
+}
+.grip svg { width: 14px; height: 14px; fill: currentColor; }
+.row:hover .grip, .inbox-row:hover .grip, .section-head:hover .grip { opacity: .8; }
+.grip:hover { opacity: 1; color: var(--ink); background: var(--accent-soft); }
+.grip:focus-visible { opacity: 1; outline: 2px solid var(--accent); outline-offset: 1px; }
+.section-head .grip { margin-left: -4px; align-self: center; }
+.inbox-row { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; align-items: center; }
+.inbox-row .file-to { grid-column: 2; }
+
+body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none; }
+
+/* the gap: the real element, emptied out and grayed */
+.drag-source { position: relative; border-color: transparent !important; box-shadow: none !important; background: none !important; backdrop-filter: none !important; }
+.drag-source > * { visibility: hidden; }
+.drag-source::after {
+  content: ""; position: absolute; inset: 3px 0; border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.section.drag-source::after { inset: 0; border-radius: var(--radius-zone, 16px); }
+.section .inbox-row.drag-source { margin: 0; padding: 0; border: 0; }
+.section:has(.drag-source) .empty-row { display: none; }
+/* the section an item will land in */
+body.dragging-item .section:has(.drag-source) { box-shadow: var(--shadow-zone, none), 0 0 0 2px var(--accent); }
+
+/* the lifted copy */
+.drag-ghost {
+  position: fixed; left: 0; top: 0; z-index: 1000; margin: 0 !important; pointer-events: none; box-sizing: border-box;
+  border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-pop);
+  transition: scale .28s var(--spring), rotate .28s var(--spring), box-shadow .2s;
+}
+.drag-ghost.row, .drag-ghost.inbox-row { padding: 9px 10px; border: 0; margin: 0; background: var(--surface); }
+.drag-ghost.section { background: var(--surface); }
+.drag-ghost.lifted { scale: 1.03; rotate: -1deg; box-shadow: var(--shadow-pop), 0 18px 40px -12px rgb(40 25 5 / .35); }
+.drag-ghost .grip { opacity: 1; color: var(--accent-text); }
+
 body.dragging-item .next, body.dragging-item .add { opacity: .6; transition: opacity .15s; }
 @media (prefers-reduced-motion: no-preference) {
-  .drop-line { animation: line-in .18s var(--spring); }
-  @keyframes line-in { from { transform: scaleX(.6); opacity: 0; } to { transform: none; opacity: 1; } }
   .row.just-dropped { animation: settle .42s var(--spring); }
-  @keyframes settle { 0% { transform: scale(1.03); background: var(--accent-soft); } 100% { transform: none; background: transparent; } }
+  @keyframes settle { 0% { scale: 1.02; background: var(--accent-soft); } 100% { scale: 1; background: transparent; } }
 }
 
 /* smarter adder */
