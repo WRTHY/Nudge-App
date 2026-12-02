@@ -38,6 +38,7 @@ test.describe('Not this', () => {
 - **Settings** go in with `test.use({ settings: { ... } })`. The default turns the next-up strip off, pins the light theme, and switches off the clock-driven evening cards and nudges (`launch: false, windDown: false, nudgeStyle: 'off'`). Keep those in any settings you pass. To show an evening card regardless of the clock, set its time to `'04:00'`, when the evening day starts.
 - **Restarts:** call `const again = await relaunch()` to quit and reopen on the same data.
 - **Other windows:** `QuickCapture.find(app)` and `Strip.find(app)`.
+- **Window size:** `await nudge.page.setViewportSize({ width, height })`. [`specs/layout.spec.ts`](specs/layout.spec.ts) checks the page at 380, 720, 1280, 1920 and 2560px wide: no sideways scroll, the content reaches the right edge, and sections use enough columns.
 - **AI:** queue replies with `anthropic.replyWithSteps(...)` or `anthropic.replyWithError(401)`; assert on `anthropic.requests`. An unexpected call gets an error reply, so it can't pass silently. Call `useKeyStorage(app)` before saving a key, so it also works on machines without an OS keyring.
 - **Assertions:** use web-first `expect(locator)` assertions (they wait). Use `expect.poll` for values read with `evaluate` or `allInnerTexts`. No fixed sleeps.
 

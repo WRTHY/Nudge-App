@@ -1,0 +1,50 @@
+/* Responsive layout: the window is used edge to edge at every size, from a narrow side panel to
+   an ultrawide monitor. Loaded last, so it has the final say on page structure (not on looks).
+
+   < 640px   one column, the way it has always been
+   640px+    the Sections and Momentum tiles sit side by side; sections and the This week / Trends cards flow into columns
+   900px+    the sidebar appears; Up next and the dashboard stay in a left column that grows with the
+             window, and sections fill the rest in as many columns as fit
+   1600px+   the left column gets roomier */
+
+/* ---------- 640px and up ---------- */
+@media (min-width: 640px) {
+  /* Dashboard: Sections and Momentum sit side by side under Streak and This week. */
+  .pulse > .tile-health, .pulse > .tile-chart { grid-column: auto; }
+
+  /* Sections flow into columns of at least 260px. */
+  #view-today > #sections {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    column-gap: 14px; row-gap: 0; align-items: start;
+  }
+
+  /* This week and Trends: cards in columns instead of one long stack. */
+  #view-week, #view-trends {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    column-gap: 14px; align-items: start;
+  }
+  #view-week > .week-nav, #view-trends > .trend-head { grid-column: 1 / -1; }
+}
+
+/* ---------- 900px and up: sidebar + left column + sections ---------- */
+@media (min-width: 900px) {
+  body { max-width: none; margin: 0; }
+  #view-today { grid-template-columns: clamp(340px, 34%, 480px) minmax(0, 1fr); }
+  /* In the narrower left column, Sections and Momentum take a full row again. */
+  #view-today > .pulse > .tile-health, #view-today > .pulse > .tile-chart { grid-column: 1 / -1; }
+  /* The This week tile is half of that column: ring above the words, as on a phone-width window. */
+  #view-today > .pulse > .tile-ring { flex-direction: column; align-items: flex-start; gap: 10px; }
+  #view-today > .pulse > .tile-ring .ring { width: 62px; }
+  #view-today > .pulse > .tile-ring .ring b { font-size: 17px; }
+  #view-today > #sections > .section:nth-child(-n + 6) { margin-top: 18px; }
+  #view-week, #view-trends { max-width: none; }
+}
+
+/* ---------- 1600px and up ---------- */
+@media (min-width: 1600px) {
+  #view-today { grid-template-columns: clamp(420px, 30%, 560px) minmax(0, 1fr); column-gap: 24px; }
+  #view-today > #sections { column-gap: 18px; }
+  #view-today > .pulse > .tile-ring { flex-direction: row; align-items: center; gap: 12px; }
+  #view-today > .pulse > .tile-ring .ring { width: 74px; }
+  #view-today > .pulse > .tile-ring .ring b { font-size: 20px; }
+}

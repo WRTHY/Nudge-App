@@ -179,7 +179,7 @@ Locator and `data-testid` conventions for new features are in [`e2e/README.md`](
 
 All colours, fonts and corner radii are tokens in [`src/renderer/theme.css`](src/renderer/theme.css). It follows the Windows light or dark setting unless you flip the sun/moon switch in the header, or pick **Light**, **Dark** or **Auto** under **Theme** in the **⋯** menu (or the tray menu). The palette is the "Cream & Violet" theme from the [portfolio](https://github.com/WRTHY/portfolio-usher): cream and violet in light mode, slate and soft violet in dark. Text uses General Sans when it's installed (it isn't bundled), otherwise Segoe UI.
 
-The layout layer is [`src/renderer/zones.css`](src/renderer/zones.css). It puts a soft gradient wash behind everything and a big greeting headline at the top. **Up next** is a violet gradient hero card with a dot texture and a cream pill button, and while a focus session runs it shows a ring timer. Under it is a small dashboard ([`pulse.mjs`](src/renderer/pulse.mjs)): your **streak** as a 7-day segmented bar, a **This week** ring for the share of projects you moved, **Sections** health dots, and a **Momentum** area chart of moves over the last 14 days. Routines, the adder and each section are frosted cards. When the window is wider than 900px, the tabs turn into a left sidebar and Projects splits into a bento of two or three columns.
+The layout layer is [`src/renderer/zones.css`](src/renderer/zones.css). It puts a soft gradient wash behind everything and a big greeting headline at the top. **Up next** is a violet gradient hero card with a dot texture and a cream pill button, and while a focus session runs it shows a ring timer. Under it is a small dashboard ([`pulse.mjs`](src/renderer/pulse.mjs)): your **streak** as a 7-day segmented bar, a **This week** ring for the share of projects you moved, **Sections** health dots, and a **Momentum** area chart of moves over the last 14 days. Routines, the adder and each section are frosted cards. The layout fills the whole window at every size, from a narrow side panel to an ultrawide monitor ([`layout.css`](src/renderer/layout.css)). From 640px the dashboard tiles pair up and sections flow into columns. From 900px the tabs turn into a left sidebar, Up next and the dashboard sit in a left column, and sections fill the rest of the width in as many columns as fit (five on a 2560px screen). This week and Trends lay their cards out in columns too. The e2e suite checks this at five window widths.
 
 ## Project layout
 
@@ -198,6 +198,7 @@ src/renderer/start.css  Styles for the Phase 1 "help with starting" features
 src/renderer/rhythm.mjs Pure logic for evenings, rewards, the weekly review, stuck, nudges and the tray dot
 src/renderer/rhythm-ui.mjs  The evening cards, weekly review and Evenings & rewards panels
 src/renderer/rhythm.css Styles for the Phase 2 "rhythm" features
+src/renderer/layout.css Responsive page layout, loaded last
 src/main/traydot.js     Paints the warmth dot on the tray icon
 src/renderer/stats.mjs  Pure maths for measurements and trends
 test/                   node:test unit suites

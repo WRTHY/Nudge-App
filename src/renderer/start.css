@@ -73,11 +73,11 @@
 
 /* ---------- panels: brain dump, AI helper ---------- */
 .overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: light-dark(rgb(40 25 5 / .35), rgb(0 0 0 / .55)); backdrop-filter: blur(3px); }
-.panel { width: min(520px, 100%); background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-pop); padding: 18px; display: grid; gap: 10px; }
-.panel h2 { margin: 0; font: 650 18px/1.2 var(--font-display); }
+.overlay .panel { width: min(520px, 100%); background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-pop); padding: 18px; display: grid; gap: 10px; }
+.overlay .panel h2 { margin: 0; font: 650 18px/1.2 var(--font-display); }
 .panel-sub { margin: 0; color: var(--mute); font-size: 13px; }
-.panel textarea, .panel input { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; font: 14px/1.5 var(--font); color: var(--ink); resize: vertical; user-select: text; }
-.panel textarea:focus, .panel input:focus { outline: none; border-color: var(--accent); }
+.overlay .panel textarea, .overlay .panel input { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; font: 14px/1.5 var(--font); color: var(--ink); resize: vertical; user-select: text; }
+.overlay .panel textarea:focus, .overlay .panel input:focus { outline: none; border-color: var(--accent); }
 .panel-state { margin: 0; font-size: 13px; min-height: 1em; }
 .panel-actions { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
 .panel-actions .danger { color: var(--stale); margin-right: auto; }
