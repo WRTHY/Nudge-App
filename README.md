@@ -13,8 +13,10 @@ Each item gets a score:
 - **Days since you last touched it** (or since you added it, if you haven't started).
 - **Plus 0.6 × days since anything in its section was touched**, capped at 30. This is what stops a whole area of your life (say, Music) going quiet while work keeps you busy.
 - **Plus 4** if you marked it as a priority (add `!` to the end when you type it).
+- **Plus 50** while it's inside its **if-then cue** window (from the cue time to three hours after), so "After dinner, open the session" really does come first after dinner.
+- **Energy** changes the mix. On a **Low** day, items with a ready first step get +6 and small one-offs +3, and big projects with no first step count half. On a **High** day, priority projects get another +4.
 
-Anything you've already touched today, or skipped with **Not today**, is left out until tomorrow. Finished one-off tasks drop off the list.
+Anything you've already touched today, or skipped with **Not today**, is left out until tomorrow. **Not this** hides a suggestion for three hours and shows the next one. Finished one-off tasks drop off the list.
 
 The weights live in [`src/renderer/scoring.mjs`](src/renderer/scoring.mjs) if you want to tune them.
 
@@ -30,12 +32,33 @@ The weights live in [`src/renderer/scoring.mjs`](src/renderer/scoring.mjs) if yo
 - Closing the window hides it to the system tray. Right-click the tray icon for **Keep on top**, **Start with Windows**, **Open data folder** and **Quit**.
 - `Ctrl+N` jumps to the add box.
 - **Quick capture from anywhere:** press `Ctrl+Shift+Space` in any app to get a one-line box. Enter saves it to an **Inbox** at the top of the Projects tab, where one click files each item into a section. Start with `#music` (or the start of any section name) to file it straight away, and end with `!` for priority. If that shortcut is taken, the app falls back to `Ctrl+Alt+Space`, then `Ctrl+Alt+N`. The tray menu shows which one is active, and you can set your own with `captureShortcut` in `settings.json` in the data folder.
-- **Start 10 min** on the suggestion starts a short timer and counts as working on the project today. When time's up, a notification tells you it counts, and you can keep going or stop.
-- **Next-up strip:** a slim bar that stays on top of every window (top-right of your main screen by default, drag it anywhere). It shows only the one thing to pick up next, or its first tiny step, with ▶ to start 10 minutes and ✓ for done. While a timer runs it shows the countdown. Click the text to open the app. × hides it; turn it back on from the tray (**Show next-up strip**).
+- **Start** on the suggestion starts a short focus timer and counts as working on the project today. Pick **5**, **10** or **25** minutes (it remembers your choice; on a Low energy day it starts at 5). When time's up, a quiet notification tells you it counts, and you can keep going or stop.
+- **Next-up strip:** a slim bar that stays on top of every window (top-right of your main screen by default, drag it anywhere). It shows only the one thing to pick up next, or its first tiny step, with ▶ to start a focus session and ✓ for done. While a timer runs it shows the countdown. Click the text to open the app. × hides it; turn it back on from the tray (**Show next-up strip**).
 - Each project can have a **next tiny step**, shown as "Start with …" on the suggestion.
 - **⋯ → Export backup** saves everything as JSON.
 
 Your data lives in `%APPDATA%\desktop-task-tracker\tracker.sqlite`. The folder keeps its original name from when the app was called Task Tracker, so renaming never moved anyone's data.
+
+## Help with starting
+
+Starting is the hardest part, so the Up next card is built around the first two minutes.
+
+- **Energy:** a Low / OK / High switch above Up next. It changes what gets suggested (see above) and how long a session starts at. It resets each day.
+- **A first step is required:** if a project has no next tiny step, Up next asks for one before showing Start ("What's the first two-minute move?"). Music projects get a ready answer: *Open the session. That's it.*
+- **Guess, then see:** before you start, tap how long you think it'll take (15m, 30m, 1h, 2h+). When you stop, the card shows "You worked X min. You guessed Y." Over time that makes time a little easier to feel.
+- **Next step on stop:** when a session ends, the card asks what the next tiny step is, so tomorrow's start is already written.
+- **If-then cue:** in a project's edit panel, add a cue ("After dinner") and a time. At that time you get one quiet notification (never during a focus session), and the project goes to the top for three hours.
+- **Not this:** shows the next suggestion instead, with undo. Skips are counted, so a project you keep passing on can be spotted later.
+- **Streak freezes:** every 7 days in a row earns a freeze, up to 2. A missed day spends one instead of breaking the streak. Frozen days show as striped segments in the streak bar.
+- **Done today:** a row of chips under Routines for everything you moved today.
+- **Warmth:** projects you haven't touched in a while get a warm glow on their row that grows with time, up to three weeks.
+- **Brain dump** (`Ctrl+D`, or **⋯ → Brain dump**): type or paste everything on your mind, one thing per line, and `Ctrl+Enter` sends it all to the Inbox. Bullets and numbering are stripped.
+
+### AI helper (optional)
+
+**Break it down for me** on the Up next card asks Claude for one first move you could do in under two minutes, plus up to four small next steps. **Use as first step** saves it as the project's next tiny step.
+
+It's off until you add your own Anthropic API key under **⋯ → AI helper**. The key is encrypted with Windows' data protection (Electron `safeStorage`) and stored as `ai-key.bin` in the data folder, never in `settings.json` or the backup. Only the project's title, its section name and its current first step are sent; nothing else leaves your machine. The code is in [`src/main/ai.js`](src/main/ai.js).
 
 ## This week and Trends
 
@@ -99,25 +122,28 @@ Bump `version` in `package.json` before releasing, since that number is what the
 npm test
 ```
 
-Covers the suggestion logic, the measurement maths, the spreadsheet import (on a small made-up workbook) and the database layer (migrations and upgrades, touches, undo, delete and restore, linked measurements).
+Covers the suggestion logic (energy, cues, Not this, streak freezes), the AI request and response handling (with a stand-in client, no network), the measurement maths, the spreadsheet import (on a small made-up workbook) and the database layer (migrations and upgrades, touches, undo, delete and restore, linked measurements).
 
 ## Restyling
 
 All colours, fonts and corner radii are tokens in [`src/renderer/theme.css`](src/renderer/theme.css). It follows the Windows light or dark setting unless you flip the sun/moon switch in the header, or pick **Light**, **Dark** or **Auto** under **Theme** in the **⋯** menu (or the tray menu). The palette is the "Cream & Violet" theme from the [portfolio](https://github.com/WRTHY/portfolio-usher): cream and violet in light mode, slate and soft violet in dark. Text uses General Sans when it's installed (it isn't bundled), otherwise Segoe UI.
 
-The layout layer is [`src/renderer/zones.css`](src/renderer/zones.css). It puts a soft gradient wash behind everything and a big greeting headline at the top. **Up next** is a violet gradient hero card with a dot texture and a cream pill button, and while a 10-minute focus runs it shows a ring timer. Under it is a small dashboard ([`pulse.mjs`](src/renderer/pulse.mjs)): your **streak** as a 7-day segmented bar, a **This week** ring for the share of projects you moved, **Sections** health dots, and a **Momentum** area chart of moves over the last 14 days. Routines, the adder and each section are frosted cards. When the window is wider than 900px, the tabs turn into a left sidebar and Projects splits into a bento of two or three columns.
+The layout layer is [`src/renderer/zones.css`](src/renderer/zones.css). It puts a soft gradient wash behind everything and a big greeting headline at the top. **Up next** is a violet gradient hero card with a dot texture and a cream pill button, and while a focus session runs it shows a ring timer. Under it is a small dashboard ([`pulse.mjs`](src/renderer/pulse.mjs)): your **streak** as a 7-day segmented bar, a **This week** ring for the share of projects you moved, **Sections** health dots, and a **Momentum** area chart of moves over the last 14 days. Routines, the adder and each section are frosted cards. When the window is wider than 900px, the tabs turn into a left sidebar and Projects splits into a bento of two or three columns.
 
 ## Project layout
 
 ```
 src/main/main.js        Electron main process: window, tray, IPC
 src/main/updater.js     Update checks (electron-updater for the installer, a release check for portable)
+src/main/ai.js          Optional AI helper: request, response parsing, encrypted key storage
 src/main/preload.js     The bridge exposed to the window as window.tracker
 src/main/db.js          SQLite (sql.js) database, schema and migrations
 src/renderer/           The UI: index.html, theme.css, styles.css, app.mjs
 src/main/importer.js    Year Calendar .xlsx import (exceljs)
 src/renderer/life.mjs   This week and Trends views
 src/renderer/scoring.mjs  Pure "what's next" logic
+src/renderer/pulse.mjs  Streaks, freezes, done today and the dashboard tiles
+src/renderer/start.css  Styles for the Phase 1 "help with starting" features
 src/renderer/stats.mjs  Pure maths for measurements and trends
 test/                   node:test suites
 ```
