@@ -268,5 +268,61 @@
    ]
   },
   "mutation": null
+ },
+ {
+  "date": "2026-12-02T22:44:06.236Z",
+  "sha": "985872a",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/46986587279",
+  "unit": {
+   "tests": 135,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 94.1,
+   "branches": 83.1
+  },
+  "e2e": {
+   "tests": 135,
+   "passed": 134,
+   "failed": 0,
+   "flaky": 1,
+   "skipped": 0,
+   "minutes": 2.4,
+   "flakyTests": [
+    "drag-drop.spec.ts › drag and drop › moves a row to another section, with undo"
+   ],
+   "slowest": [
+    {
+     "name": "drag and drop › moves a row to another section, with undo",
+     "file": "drag-drop.spec.ts",
+     "seconds": 4.3,
+     "flaky": true
+    },
+    {
+     "name": "drag and drop › reorders rows inside a section, and the order sticks",
+     "file": "drag-drop.spec.ts",
+     "seconds": 3.9,
+     "flaky": false
+    },
+    {
+     "name": "first-run setup › takes a fresh install from empty to projects with a focus",
+     "file": "setup.spec.ts",
+     "seconds": 3.8,
+     "flaky": false
+    },
+    {
+     "name": "AI breakdown (Anthropic API mocked) › with a key saved › breaks a project into a first move, and Use saves it as the first step",
+     "file": "ai.spec.ts",
+     "seconds": 3.7,
+     "flaky": false
+    },
+    {
+     "name": "rewards › the reward menu can be edited and keeps after a restart",
+     "file": "rhythm.spec.ts",
+     "seconds": 3.7,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null
  }
 ]
