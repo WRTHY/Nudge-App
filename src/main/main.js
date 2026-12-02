@@ -413,7 +413,7 @@ function openPlaylist(itemId, force = false) {
 
 function registerIpc() {
   // After any change, tell the other windows (the strip, the main window) to refresh.
-  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown', 'ai:checkIn', 'app:openPlaylist']);
+  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown', 'ai:checkIn', 'ai:review', 'app:openPlaylist']);
   const handle = (name, fn) => ipcMain.handle(name, async (e, ...args) => {
     const res = await fn(...args);
     if (!READS.has(name)) {
@@ -467,6 +467,16 @@ function registerIpc() {
   handle('db:deleteStep', (id) => db.deleteStep(id));
   handle('db:toggleStep', (id, done) => db.toggleStep(id, done));
   handle('db:unlock', (keys) => db.unlock(keys));
+  handle('db:addGoal', (g) => db.addGoal(g));
+  handle('db:updateGoal', (id, f) => db.updateGoal(id, f));
+  handle('db:achieveGoal', (id, done) => db.achieveGoal(id, done));
+  handle('db:deleteGoal', (id) => db.deleteGoal(id));
+  handle('db:addSocial', (platform, name) => db.addSocial(platform, name));
+  handle('db:importSocial', (id, rows) => db.importSocial(id, rows));
+  handle('ai:review', (req) => ai.review(req, {
+    keys: aiKeys,
+    makeClient: (apiKey) => { const A = require('@anthropic-ai/sdk'); return new (A.default || A)({ apiKey }); },
+  }));
   handle('db:setIntent', (text) => (sessionId ? db.setIntent(sessionId, text) : null));
   handle('app:openPlaylist', () => openPlaylist(null, true));
   handle('ai:checkIn', (ctx) => ai.checkIn(ctx, {

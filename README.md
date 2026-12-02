@@ -109,9 +109,14 @@ Projects stay on the first tab. The other two cover the things you measure:
 
 The first column must hold the week's start date as `Jan.5` or `Jan.1 - Jan.4`. Running the import again replaces what the last import brought in for those years, and keeps anything you typed into the app.
 
-## Planned: social media stats
+## Horizon: goals, the year and the weekly AI review
 
-Growing your socials is next on the list. Measurements already record where each value came from (`entries.source`: typed in the app, or `import:2025`), so follower and engagement numbers from Instagram, TikTok or YouTube can arrive as measurements with their own source (for example `social:instagram`). They'll then show up in This week and Trends like everything else, and can count toward a "grow my socials" project. Nothing is connected yet.
+The long view. Everything here lives on the **Year** tab, except social stats (on **This week**) and the AI review (inside the weekly review).
+
+- **Life goals:** tie a measurement, a group of measurements or a project to a date: run 500 miles this year, the 1000 lb club by December, get down to a weight, finish the EP by June. Each goal shows a progress bar with a marker for where an even pace would have you, and says whether you're **ahead**, **on pace** or **behind**, with the time left. A running total also says how much a week gets you there. A group adds up each lift's best, keeping an older best for a lift you haven't re-tested. A project goal follows its steps. Mark a goal achieved yourself, or it happens when you reach the target.
+- **Year view:** the whole year as a calendar, one row per week, in place of the spreadsheet. Each day shows the first thing logged (`3mi`, `182lb`) or a dot for each project that moved, and is shaded by how full it was. The week's milestone or first journal line sits at the end of its row. Click a day to see everything logged and moved, log a value for that day, remove an entry, or write the week's journal. Pick an earlier year from the menu at the top.
+- **Social stats:** on **This week**, add an account (Instagram, TikTok, YouTube, X, Spotify, SoundCloud or other) and log today's number now and then, or **Import CSV** with a date column and a number column (most analytics exports). Each account shows its latest number and its change over 30 days. They're measurements with the source `social:<platform>`, so they also appear on Trends and the Year view and can be goals. Re-importing replaces the last import and never touches numbers you typed. No platform is connected live; that would need each platform's API and sign-in, and can come later.
+- **AI weekly review** (needs the AI helper): **Talk it through with AI** in the weekly review's look-ahead. Claude reads the week and suggests up to three focus projects, each with a two-minute first step. You can reply ("work is slammed, keep it to music") and it adjusts. **Use these** fills in the picks and steps, which you can still change before **Start the week**. It sends the last 7 days' counts, the quiet sections, the week's first journal line, your open goals (title, status, progress), what you've passed on a lot, and your projects' titles, sections, days since touched and first steps.
 
 ## Running it from source
 
@@ -171,7 +176,7 @@ npx playwright show-trace test-results/<test>/trace-run1.zip   # step through a 
 
 No browser download is needed: Playwright launches Electron itself (`_electron.launch`). On Linux, run it under a virtual display: `xvfb-run -a npm run test:e2e`.
 
-**What it covers:** projects and the smart adder, Up next (Start and the focus timer, Not this, Not today, the energy switch, the tiny-step prompt, the remembered session length), quick capture and the Inbox, brain dump, drag and drop (rows, sections, Inbox items, with undo), the theme switch, streaks and freezes, the pulse dashboard, This week and Trends, the next-up strip, and the AI breakdown.
+**What it covers:** projects and the smart adder, Up next (Start and the focus timer, Not this, Not today, the energy switch, the tiny-step prompt, the remembered session length), quick capture and the Inbox, brain dump, drag and drop (rows, sections, Inbox items, with undo), the theme switch, streaks and freezes, the pulse dashboard, This week and Trends, the next-up strip, the AI breakdown, and each roadmap phase's features (rhythm, momentum, and horizon: goals, the year view, social stats and the AI weekly review).
 
 **How it's built** (all in [`e2e/`](e2e)):
 
@@ -214,6 +219,9 @@ src/renderer/rhythm.css Styles for the Phase 2 "rhythm" features
 src/renderer/momentum.mjs  Pure logic for steps, badges and themes, learning, insights and daily variety
 src/renderer/momentum-ui.mjs  Steps editor, celebrations, Badges & themes panel, evening check-in, insights card
 src/renderer/momentum.css  Styles for the Phase 3 "momentum" features and the colour themes
+src/renderer/horizon.mjs   Pure logic for goals and pace, the year grid, social stats and the AI review's context
+src/renderer/horizon-ui.mjs  The Year tab (goals, year grid, day editor), Social on This week, the AI review chat
+src/renderer/horizon.css   Styles for the Phase 4 "horizon" features
 src/renderer/layout.css Responsive page layout, loaded last
 src/main/traydot.js     Paints the warmth dot on the tray icon
 src/renderer/stats.mjs  Pure maths for measurements and trends

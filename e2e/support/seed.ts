@@ -29,6 +29,9 @@ export interface NudgeDb {
   addStep(itemId: number, title: string, milestone?: boolean): number;
   toggleStep(id: number, done?: boolean): unknown;
   setEnergy(level: 'low' | 'ok' | 'high' | null): unknown;
+  addGoal(g: Record<string, unknown>): number;
+  addSocial(platform: string, name: string): number;
+  importSocial(metricId: number, rows: Array<{ day: string; value: number }>): number;
   close(): void;
 }
 
@@ -119,6 +122,35 @@ export class Seeder {
       if (done) this.db.toggleStep(sid, true);
       return sid;
     });
+  }
+
+  /** A measurement (This week): 'sum' adds up, 'latest' keeps the last value, 'best' keeps the highest. */
+  metric(name: string, opts: { unit?: string; kind?: 'sum' | 'latest' | 'best'; grp?: string } = {}) {
+    return this.db.addMetric({ name, unit: opts.unit ?? '', kind: opts.kind ?? 'sum', grp: opts.grp ?? null });
+  }
+
+  /** Log a value for a measurement, `daysAgo` days back (0 = today). */
+  log(metricId: number, value: number, daysAgo = 0) {
+    this.db.logEntry(metricId, value, dayKey(noonDaysAgo(daysAgo)));
+    return this;
+  }
+
+  /**
+   * A life goal running from `startedDaysAgo` days back to `dueInDays` days ahead. With the defaults
+   * today is exactly half way, so half the target is on pace.
+   */
+  goal(title: string, g: { kind?: 'metric' | 'group' | 'project'; metricId?: number; grp?: string; itemId?: number; target?: number; dir?: 'up' | 'down'; startedDaysAgo?: number; dueInDays?: number }) {
+    return this.db.addGoal({
+      title, kind: g.kind ?? 'metric', metricId: g.metricId, grp: g.grp, itemId: g.itemId, target: g.target, dir: g.dir ?? 'up',
+      starts: dayKey(noonDaysAgo(g.startedDaysAgo ?? 50)), due: dayKey(noonDaysAgo(-(g.dueInDays ?? 50))),
+    });
+  }
+
+  /** A social account (a "latest" measurement in the Social group), with optional history: [daysAgo, value]. */
+  social(platform: string, name: string, history: Array<[number, number]> = []) {
+    const id = this.db.addSocial(platform, name);
+    if (history.length) this.db.importSocial(id, history.map(([d, value]) => ({ day: dayKey(noonDaysAgo(d)), value })));
+    return id;
   }
 
   /** Remove the starter "Record a MM" routine so suggestions are predictable. */

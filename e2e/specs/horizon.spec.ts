@@ -1,0 +1,263 @@
+import { test, expect, withData, useKeyStorage } from '../fixtures';
+import { dayKey, noonDaysAgo } from '../support/seed';
+
+// Phase 4 "Horizon": life goals with pace, the Year tab that replaces the spreadsheet calendar,
+// social stats (typed or imported from a CSV) and the AI weekly review chat.
+// Seeded goals run from 50 days ago to 50 days ahead, so today is exactly half way.
+
+const FAKE_KEY = 'sk-ant-e2e-0000000000000000';
+const TODAY = dayKey(Date.now());
+const inDays = (n: number) => dayKey(noonDaysAgo(-n));
+
+test.describe('life goals', () => {
+  test.use(withData((s) => {
+    s.withoutStarterRoutine();
+    const run = s.metric('Run', { unit: 'mi' });
+    s.log(run, 50, 10);
+    s.goal('Run 100 miles', { metricId: run, target: 100 });
+    const swim = s.metric('Swim', { unit: 'laps' });
+    s.log(swim, 5, 10);
+    s.goal('Swim 100 laps', { metricId: swim, target: 100 });
+    for (const [n, v] of [['Squat', 315], ['Bench', 225], ['Deadlift', 405]] as const) s.log(s.metric(n, { unit: 'lb', kind: 'best', grp: '1000 lb club' }), v, 20);
+    s.goal('1000 lb club', { kind: 'group', grp: '1000 lb club', target: 1000 });
+  }));
+
+  test('each goal shows where it stands against an even pace, behind first', async ({ nudge }) => {
+    await nudge.goTo('Year');
+    await expect(nudge.year.goals.getByTestId('goal')).toHaveCount(3);
+    await expect(nudge.year.goals.getByTestId('goal').first()).toContainText('Swim 100 laps');
+    await expect(nudge.year.goalState('Swim 100 laps')).toHaveText('Behind');
+    await expect(nudge.year.goalState('Run 100 miles')).toHaveText('On pace');
+    await expect(nudge.year.goalText('Run 100 miles')).toHaveText('50 of 100 mi');
+    await expect(nudge.year.goal('Run 100 miles')).toContainText(/About 7(\.\d)? mi a week gets you there\./);
+    await expect(nudge.year.goalState('1000 lb club')).toHaveText('Ahead');
+    await expect(nudge.year.goalText('1000 lb club')).toHaveText('945 of 1,000 lb across 3');
+    await expect(nudge.year.goal('Run 100 miles').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
+  });
+
+  test('a new goal counts from today, and logging on the year view moves it', async ({ nudge }) => {
+    await nudge.goTo('Year');
+    await nudge.year.addGoal({ title: 'Run 200 miles', kind: 'A measurement', tracks: 'Run', target: 200, by: inDays(90) });
+    await nudge.toast.expectMessage('Goal set: Run 200 miles');
+    await expect(nudge.year.goalText('Run 200 miles')).toHaveText('0 of 200 mi');
+
+    await nudge.year.openDay(TODAY);
+    await nudge.year.log('Run', 12);
+    await expect(nudge.year.goalText('Run 200 miles')).toHaveText('12 of 200 mi');
+    await expect(nudge.year.goalText('Run 100 miles')).toHaveText('62 of 100 mi');
+  });
+
+  test('the form explains what is missing instead of saving a broken goal', async ({ nudge }) => {
+    await nudge.goTo('Year');
+    await nudge.year.goals.getByRole('button', { name: '+ Goal' }).click();
+    await nudge.year.goalForm.getByLabel('Goal', { exact: true }).fill('Finish later');
+    await nudge.year.goalForm.getByLabel('Target').fill('10');
+    await nudge.year.goalForm.getByLabel('From').fill(inDays(10));
+    await nudge.year.goalForm.getByLabel('By').fill(inDays(5));
+    await nudge.year.goalForm.getByRole('button', { name: 'Add goal' }).click();
+    await nudge.toast.expectMessage("Couldn't save: The date has to be after the start");
+    await expect(nudge.year.goal('Finish later')).toHaveCount(0);
+  });
+
+  test('a goal can be marked achieved, and deleted with undo', async ({ nudge }) => {
+    await nudge.goTo('Year');
+    const swim = nudge.year.goal('Swim 100 laps');
+    await swim.getByRole('button', { name: 'Mark achieved' }).click();
+    await expect(nudge.year.goalState('Swim 100 laps')).toHaveText('Achieved');
+    await expect(nudge.year.goals.getByTestId('goal').last()).toContainText('Swim 100 laps');
+
+    await nudge.year.goal('Run 100 miles').getByRole('button', { name: 'Delete goal Run 100 miles' }).click();
+    await expect(nudge.year.goal('Run 100 miles')).toHaveCount(0);
+    await nudge.toast.expectMessage('Deleted Run 100 miles');
+    await nudge.toast.undo();
+    await expect(nudge.year.goalState('Run 100 miles')).toHaveText('On pace');
+  });
+
+  test('a project goal follows its steps', async ({ nudge }) => {
+    await nudge.add('Finish the EP', { section: 'Music', kind: 'Ongoing' });
+    const steps = await nudge.steps('Finish the EP');
+    await steps.add('Write');
+    await steps.add('Record');
+    await nudge.goTo('Year');
+    await nudge.year.addGoal({ title: 'EP out', kind: 'A project', tracks: 'Finish the EP', by: inDays(60) });
+    await expect(nudge.year.goalText('EP out')).toHaveText('0 of 2 steps');
+
+    await nudge.goTo('Projects');
+    await (await nudge.steps('Finish the EP')).tick('Write');
+    await nudge.goTo('Year');
+    await expect(nudge.year.goalText('EP out')).toHaveText('1 of 2 steps');
+  });
+});
+
+test.describe('year view', () => {
+  test.use(withData((s) => {
+    s.withoutStarterRoutine();
+    const weight = s.metric('Weight', { unit: 'lb', kind: 'latest' });
+    s.log(weight, 182, 3);
+    s.touchOn(s.item('Website', { section: 'Personal' }), [3]);
+  }));
+
+  test('shows the whole year, with what was logged and what moved on each day', async ({ nudge }) => {
+    await nudge.goTo('Year');
+    await expect(nudge.year.yearPick).toHaveValue(TODAY.slice(0, 4));
+    expect(await nudge.year.grid.locator('.yg-row').count()).toBeGreaterThanOrEqual(52);
+    await expect(nudge.year.cell(TODAY)).toHaveClass(/today/);
+
+    const day = dayKey(noonDaysAgo(3));
+    test.skip(day.slice(0, 4) !== TODAY.slice(0, 4), 'three days ago was last year');
+    await expect(nudge.year.cell(day)).toHaveText('182lb');
+    await expect(nudge.year.cell(day)).toHaveAttribute('data-l', '2');
+    await nudge.year.openDay(day);
+    await expect(nudge.year.day).toContainText('Weight 182 lb');
+    await expect(nudge.year.day).toContainText('Moved: Website');
+  });
+
+  test('a day takes a log and the week\'s journal, which show on the grid', async ({ nudge }) => {
+    await nudge.goTo('Year');
+    await nudge.year.openDay(TODAY);
+    await expect(nudge.year.day).toContainText('Nothing logged.');
+    await nudge.year.log('Weight', 180);
+    await expect(nudge.year.cell(TODAY)).toHaveText('180lb');
+
+    const milestone = nudge.year.day.getByLabel('Milestone');
+    await milestone.fill('First 5k');
+    await milestone.blur();
+    await expect(nudge.year.grid.locator('.yg-row.now .yg-note')).toHaveText('First 5k');
+
+    // The same journal shows on This week.
+    await nudge.goTo('This week');
+    await expect(nudge.thisWeek.root.getByTestId('journal').getByLabel('Milestone')).toHaveValue('First 5k');
+
+    // Remove the entry again from the day.
+    await nudge.goTo('Year');
+    await nudge.year.openDay(TODAY);
+    await nudge.year.day.getByRole('button', { name: 'Remove Weight 180' }).click();
+    await expect(nudge.year.day).toContainText('Nothing logged.');
+  });
+});
+
+test.describe('social stats', () => {
+  test.use(withData((s) => {
+    s.withoutStarterRoutine();
+    s.social('youtube', 'YouTube subscribers', [[40, 900], [20, 950], [1, 1000]]);
+  }));
+
+  test('an account shows its number and 30-day growth, and takes today\'s number', async ({ nudge }) => {
+    await nudge.goTo('This week');
+    await expect(nudge.social.value('YouTube subscribers')).toContainText('1,000');
+    await expect(nudge.social.value('YouTube subscribers')).toContainText('+100 in 30 days');
+    await expect(nudge.social.row('YouTube subscribers')).toContainText('YouTube');
+    // Social numbers are kept out of the Measurements card.
+    await expect(nudge.thisWeek.metric('YouTube subscribers')).toHaveCount(0);
+
+    await nudge.social.logToday('YouTube subscribers', 1040);
+    await expect(nudge.social.value('YouTube subscribers')).toContainText('+140 in 30 days');
+  });
+
+  test('add an account and import its history from a CSV', async ({ nudge }) => {
+    await nudge.goTo('This week');
+    await nudge.social.addAccount('Instagram', 'Instagram followers');
+    const d = (n: number) => dayKey(noonDaysAgo(n));
+    await nudge.social.importCsv('Instagram followers', `Date,Followers\n${d(35)},"1,200"\n${d(10)},1300\n${d(2)},1350\nTotal,\n`);
+    await nudge.toast.expectMessage('Imported 3 days (skipped 1 line).');
+    await expect(nudge.social.value('Instagram followers')).toContainText('1,350');
+    await expect(nudge.social.value('Instagram followers')).toContainText('+150 in 30 days');
+
+    // Social numbers can be goals too.
+    await nudge.goTo('Year');
+    await nudge.year.addGoal({ title: '2k followers', kind: 'A measurement', tracks: 'Instagram followers', target: 2000, from: d(35), by: inDays(30) });
+    await expect(nudge.year.goalText('2k followers')).toHaveText('1,350 of 2,000');
+  });
+
+  test('a duplicate name is refused', async ({ nudge }) => {
+    await nudge.goTo('This week');
+    await nudge.social.root.getByRole('button', { name: '+ Account' }).click();
+    await nudge.social.root.getByLabel('What to track').fill('YouTube subscribers');
+    await nudge.social.root.getByRole('button', { name: 'Add', exact: true }).click();
+    await nudge.toast.expectMessage("Couldn't save: There is already a measurement called YouTube subscribers");
+    await expect(nudge.social.root.getByTestId('social-row')).toHaveCount(1);
+  });
+});
+
+test.describe('AI weekly review (Anthropic API mocked)', () => {
+  const ids: Record<string, number> = {};
+  test.use(withData((s) => {
+    s.withoutStarterRoutine();
+    ids.report = s.item('Quarterly report', { section: 'Work' });
+    s.touchOn(ids.report, [2]);
+    ids.song = s.item('Finish the song', { section: 'Music' });
+    s.touchOn(ids.song, [12]);
+    ids.site = s.item('Website', { section: 'Personal' });
+    s.touchOn(ids.site, [9]);
+    const run = s.metric('Run', { unit: 'mi' });
+    s.log(run, 10, 5);
+    s.goal('Run 100 miles', { metricId: run, target: 100 });
+  }));
+
+  test('without a key there is no AI button', async ({ nudge }) => {
+    await nudge.openMenu('Weekly review…');
+    await expect(nudge.review.root).toBeVisible();
+    await expect(nudge.aiReview.start).toHaveCount(0);
+  });
+
+  test('reads the week, talks it through and fills in the focus projects', async ({ app, nudge, anthropic }) => {
+    await useKeyStorage(app);
+    await nudge.openMenu('AI helper…');
+    await nudge.aiHelper.saveKey(FAKE_KEY);
+    await expect(nudge.aiHelper.root).toBeHidden();
+
+    await nudge.openMenu('Weekly review…');
+    anthropic.replyWithReview('Work kept moving. Music went quiet, so let us give it a slot.', [
+      { id: ids.song, step: 'Open the session' }, { id: ids.report, step: 'Outline section 2' }, { id: 999, step: 'not offered' },
+    ]);
+    await nudge.aiReview.start.click();
+    await expect(nudge.aiReview.aiTurns()).toHaveText(['Work kept moving. Music went quiet, so let us give it a slot.']);
+    await expect(nudge.aiReview.picks()).toHaveText(['Finish the song', 'Quarterly report']);
+
+    // What the AI read: the week, the goals and the projects by id, and nothing it shouldn't.
+    const first = anthropic.requests[0].body;
+    expect(first.messages).toHaveLength(1);
+    const context = first.messages[0].content as string;
+    expect(context).toContain('Last 7 days: 1 thing moved');
+    expect(context).toContain('- Run 100 miles: Behind, 10 of 100 mi');
+    expect(context).toContain(`- ${ids.song}: Finish the song | Music | 12 days | Open the file`);
+    expect(context).not.toContain(FAKE_KEY);
+
+    anthropic.replyWithReview('Fair enough. Keep it to music and the site.', [
+      { id: ids.song, step: 'Open the session' }, { id: ids.site, step: 'Sketch the home page' },
+    ]);
+    await nudge.aiReview.send('Work is slammed, keep it to personal stuff');
+    await expect(nudge.aiReview.root.locator('.ar-you')).toHaveText(['Work is slammed, keep it to personal stuff']);
+    await expect(nudge.aiReview.aiTurns()).toHaveCount(2);
+    await expect(nudge.aiReview.picks()).toHaveText(['Finish the song', 'Website']);
+    const second = anthropic.requests[1].body;
+    expect(second.messages.map((m: { role: string }) => m.role)).toEqual(['user', 'assistant', 'user']);
+    expect(second.messages[0].content).toBe(context);
+
+    await nudge.aiReview.usePicks();
+    await expect(nudge.review.pick('Finish the song')).toHaveAttribute('aria-pressed', 'true');
+    await expect(nudge.review.pick('Website')).toHaveAttribute('aria-pressed', 'true');
+    await expect(nudge.review.pick('Quarterly report')).toHaveAttribute('aria-pressed', 'false');
+    await expect(nudge.review.focusRow('Website').getByLabel('First step for Website')).toHaveValue('Sketch the home page');
+
+    await nudge.review.finish();
+    await nudge.toast.expectMessage('Fresh week. 2 focus projects set.');
+    await expect(nudge.sections.row('Website').locator('.tag.focus')).toBeVisible();
+    await expect(nudge.sections.row('Finish the song').locator('.tag.focus')).toBeVisible();
+  });
+
+  test('an API error shows in the chat and the review still works', async ({ app, nudge, anthropic }) => {
+    await useKeyStorage(app);
+    await nudge.openMenu('AI helper…');
+    await nudge.aiHelper.saveKey(FAKE_KEY);
+    await expect(nudge.aiHelper.root).toBeHidden();
+
+    await nudge.openMenu('Weekly review…');
+    anthropic.replyWithError(429, 'rate limited');
+    await nudge.aiReview.start.click();
+    await expect(nudge.aiReview.root.locator('.ai-err')).toBeVisible();
+    await nudge.review.pick('Website').click();
+    await nudge.review.finish();
+    await nudge.toast.expectMessage('Fresh week. 1 focus project set.');
+  });
+});

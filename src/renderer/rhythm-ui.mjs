@@ -165,6 +165,7 @@ export function createRhythm(deps) {
     const live = projects();
     picks = new Set(live.filter((i) => i.focusWeek === week).map((i) => i.id));
     drafts = {};
+    if (deps.onReviewOpen) deps.onReviewOpen();
     $('review').hidden = false;
     renderReview();
   }
@@ -203,6 +204,7 @@ export function createRhythm(deps) {
       <section class="rv-step" data-testid="review-look-ahead">
         <h3><span>3</span>Look ahead</h3>
         <p>Pick up to ${FOCUS_MAX} focus projects for the week of ${esc(weekLabel)}. They get a boost in Up next.</p>
+        ${deps.reviewExtra ? deps.reviewExtra() : ''}
         <div class="rv-picks">${live.map((i) => `<button type="button" class="chip-btn" data-testid="focus-pick" data-pick="${i.id}" aria-pressed="${picks.has(i.id)}">${esc(i.title)}</button>`).join('') || '<span class="tile-sub">Add a project first.</span>'}</div>
         ${[...picks].map((id) => live.find((i) => i.id === id)).filter(Boolean).map((i) => {
           const d = drafts[i.id] || {};
@@ -373,6 +375,16 @@ export function createRhythm(deps) {
     clockKey: (focusing) => `${currentCard(focusing)}|${reviewDue({ now: Date.now(), settings: deps.getSettings(), moments: moments() })}|${eveningDay()}`,
     openReview,
     openSettings,
+    /** The AI weekly review's picks: [{ id, step }] become the focus projects, with their first steps. */
+    applyPicks(list) {
+      const live = new Set(projects().map((i) => i.id));
+      const ok = list.filter((p) => live.has(p.id)).slice(0, FOCUS_MAX);
+      picks = new Set(ok.map((p) => p.id));
+      for (const p of ok) if (p.step) drafts[p.id] = { ...(drafts[p.id] || {}), nextStep: p.step };
+      renderReview();
+    },
+    renderReview: () => renderReview(),
+    reviewCandidates: () => projects(),
     earnedHtml,
     earnedForSession,
     closeAll() { $('review').hidden = true; $('rhythmPanel').hidden = true; },

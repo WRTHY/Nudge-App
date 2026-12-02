@@ -7,6 +7,7 @@ import { createRhythm } from './rhythm-ui.mjs';
 import { isStuck, isWelcomeBack, STUCK_REASONS, NOT_NOW_DAYS } from './rhythm.mjs';
 import { createMomentum } from './momentum-ui.mjs';
 import { suggestOptions, momentumSettings } from './momentum.mjs';
+import { createHorizon } from './horizon-ui.mjs';
 
 const api = window.tracker;
 const $ = (id) => document.getElementById(id);
@@ -40,7 +41,7 @@ let undoFn = null;
 let toastTimer = 0;
 
 let tab = 'today';
-const life = createLife({ api, getProjects: () => state, toast: (m) => toast(m), trendsExtra: () => momentum.insightsHtml() });
+const life = createLife({ api, getProjects: () => state, toast: (m) => toast(m), trendsExtra: () => momentum.insightsHtml(), weekExtra: () => horizon.socialHtml() });
 const rhythm = createRhythm({
   api, act, toast, load, render, askAi, notInbox: (items) => notInbox(items),
   getState: () => state,
@@ -53,12 +54,20 @@ const rhythm = createRhythm({
   clearAi: (item) => { delete aiResult[item.id]; },
   saveStep: (item, text) => act(() => api.updateItem(item.id, { nextStep: text })),
   suggestOpts: () => opts(),
+  reviewExtra: () => horizon.reviewHtml(),
+  onReviewOpen: () => horizon.resetReview(),
 });
 const momentum = createMomentum({
   api, act, toast, load, render, notInbox: (items) => notInbox(items), cleanErr,
   getState: () => state,
   getSettings: () => settings,
   setSetting: async (key, value) => { settings = { ...settings, [key]: await api.setSetting(key, value) }; },
+  aiReady: () => aiReady,
+});
+const horizon = createHorizon({
+  api, life, rhythm, act, load, cleanErr, notInbox: (items) => notInbox(items),
+  toast: (m, undo) => toast(m, undo),
+  getState: () => state,
   aiReady: () => aiReady,
 });
 let stepEditFor = null; // item id: open the "change first step" box on Up next (after "Too big" without AI)
@@ -77,6 +86,7 @@ async function load() {
 function renderTab() {
   if (tab === 'week') life.renderWeek($('view-week'));
   if (tab === 'trends') life.renderTrends($('view-trends'));
+  if (tab === 'year') horizon.renderYear();
 }
 
 document.querySelectorAll('.tabs [data-tab]').forEach((b) => {
@@ -86,6 +96,7 @@ document.querySelectorAll('.tabs [data-tab]').forEach((b) => {
     $('view-today').hidden = tab !== 'today';
     $('view-week').hidden = tab !== 'week';
     $('view-trends').hidden = tab !== 'trends';
+    $('view-year').hidden = tab !== 'year';
     await load();
   };
 });

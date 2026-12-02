@@ -17,7 +17,7 @@ function applyWidths(el) {
 
 const shortDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-export function createLife({ api, getProjects, toast, trendsExtra = () => '' }) {
+export function createLife({ api, getProjects, toast, trendsExtra = () => '', weekExtra = () => '' }) {
   let data = { metrics: [], entries: [], journal: [], touchDays: [] };
   let week = weekOf(dayKey());
   let year = Number(dayKey().slice(0, 4));
@@ -41,7 +41,7 @@ export function createLife({ api, getProjects, toast, trendsExtra = () => '' }) 
     const j = data.journal.find((x) => x.week === week) || { events: '', milestone: '' };
     const items = getProjects().items.filter((i) => !i.doneAt);
 
-    const metricHtml = live().map((m) => {
+    const metricHtml = live().filter((m) => !m.social).map((m) => {
       const es = data.entries.filter((e) => e.metricId === m.id && days.includes(e.day));
       const [cur] = weeklySeries(m, es, [week]).map((x) => x.value);
       let val = '', of = '', progress = null;
@@ -86,6 +86,7 @@ export function createLife({ api, getProjects, toast, trendsExtra = () => '' }) 
         ${editing === 'new' ? metricForm(null, items) : ''}
         ${metricHtml || (editing === 'new' ? '' : '<p class="empty-state">Track anything with a number: miles run, weight, lifts, hours practised. Add one, or import your Year Calendar from the ⋯ menu.</p>')}
       </section>
+      ${weekExtra(week)}
       <section class="panel journal" data-testid="journal">
         <h3>Journal</h3>
         <label for="jEvents">What happened this week</label>
@@ -276,5 +277,5 @@ export function createLife({ api, getProjects, toast, trendsExtra = () => '' }) 
     el.querySelector('#trendYear').onchange = (e) => { year = Number(e.target.value); renderTrends(el); };
   }
 
-  return { load, renderWeek, renderTrends };
+  return { load, renderWeek, renderTrends, data: () => data };
 }

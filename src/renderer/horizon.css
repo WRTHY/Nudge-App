@@ -1,0 +1,78 @@
+/* Phase 4 "Horizon": life goals, the Year tab, Social stats on This week, and the AI weekly
+   review chat. Built on the tokens in theme.css; layout.css (loaded last) places the Year cards. */
+
+/* ---------- goals ---------- */
+.goals .empty-state { margin-top: 8px; }
+.goal { padding: 10px 0; border-top: 1px solid var(--line); }
+.goal:first-of-type { margin-top: 8px; }
+.goal-head { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
+.goal-head b { flex: 1; font-weight: 650; }
+.goal-state { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); color: var(--mute); }
+.goal[data-state="ahead"] .goal-state, .goal[data-state="on-pace"] .goal-state { color: light-dark(#15803d, #4ade80); background: light-dark(#dcfce7, rgb(74 222 128 / .12)); }
+.goal[data-state="behind"] .goal-state { color: light-dark(#b45309, #fbbf24); background: light-dark(#fef3c7, rgb(251 191 36 / .12)); }
+.goal[data-state="missed"] .goal-state { color: var(--stale); }
+.goal[data-state="achieved"] .goal-state { color: #2b1a4f; background: linear-gradient(95deg, #fde68a, #fbcfe8); }
+.goal-bar { position: relative; height: 7px; margin-top: 8px; border-radius: 99px; background: var(--surface-3, var(--surface-2)); }
+.goal-bar i { display: block; height: 100%; width: var(--pct, 0%); border-radius: inherit; background: linear-gradient(90deg, var(--violet-1), var(--violet-2)); transition: width .4s var(--spring, ease); }
+.goal-bar b { position: absolute; top: -3px; bottom: -3px; left: var(--pct, 0%); width: 2px; margin-left: -1px; border-radius: 2px; background: var(--ink); opacity: .35; }
+.goal[data-state="achieved"] .goal-bar b, .goal[data-state="waiting"] .goal-bar b { display: none; }
+.goal-text { margin: 6px 0 0; color: var(--mute); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.goal-text span { color: var(--ink); }
+.goal-pace { margin: 2px 0 0; color: var(--mute); font-size: 12px; }
+.goal-actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; margin-top: 6px; }
+
+.goal-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 10px; padding: 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.goal-form label { display: grid; gap: 4px; color: var(--mute); font-size: 12px; }
+.goal-form .wide, .goal-form .metric-actions { grid-column: 1 / -1; }
+.goal-form .metric-actions { display: flex; justify-content: flex-end; }
+
+/* ---------- the year grid ---------- */
+.year-grid { display: grid; gap: 2px; font-size: 11px; }
+.yg-head, .yg-row { display: grid; grid-template-columns: 52px repeat(7, minmax(22px, 1fr)) minmax(0, 2.4fr); gap: 2px; align-items: center; }
+.yg-head span { color: var(--mute); text-align: center; font-weight: 600; }
+.yg-head span:last-child { text-align: left; padding-left: 6px; }
+.yg-week { color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.yg-row.now .yg-week { color: var(--ink); font-weight: 650; }
+.yg-day { height: 22px; padding: 0 2px; border: 0; border-radius: 4px; font: 600 10px/1 var(--font); color: var(--ink); background: var(--surface-2); cursor: pointer;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.yg-day[data-l="1"] { background: color-mix(in srgb, var(--violet-1) 22%, var(--surface-2)); }
+.yg-day[data-l="2"] { background: color-mix(in srgb, var(--violet-1) 45%, var(--surface-2)); }
+.yg-day[data-l="3"] { background: color-mix(in srgb, var(--violet-1) 70%, var(--surface-2)); color: #fff; }
+.yg-day[data-l="4"] { background: linear-gradient(135deg, var(--violet-1), var(--violet-2)); color: #fff; }
+.yg-day[data-out] { opacity: .35; }
+.yg-day.today { box-shadow: inset 0 0 0 2px var(--ink); }
+.yg-day.on { box-shadow: inset 0 0 0 2px var(--violet-1), 0 0 0 2px color-mix(in srgb, var(--violet-1) 35%, transparent); }
+.yg-day:hover { filter: brightness(1.08); }
+.yg-note { padding-left: 6px; color: var(--mute); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.yg-note.milestone { color: var(--ink); font-weight: 600; }
+.yg-note.milestone::before { content: "★ "; color: light-dark(#b45309, #fbbf24); }
+
+/* ---------- the day editor ---------- */
+.year-day .yd-log { margin-top: 10px; }
+.yd-label { display: block; margin-top: 10px; color: var(--mute); font-size: 12px; }
+.year-day textarea, .year-day input[data-hz-journal] { width: 100%; margin-top: 4px; resize: vertical; }
+
+/* ---------- social stats on This week ---------- */
+.social .empty-state { margin-top: 8px; }
+.social-add { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; margin-top: 10px; }
+.social-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.social-row:first-of-type { margin-top: 8px; }
+.sr-name { display: grid; font-size: 13.5px; }
+.sr-name small, .sr-val small { color: var(--mute); font-size: 11.5px; font-weight: 500; }
+.sr-val { display: grid; justify-items: end; font: 650 18px/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.sr-val small.up { color: light-dark(#15803d, #4ade80); }
+.sr-val small.down { color: var(--stale); }
+.sr-log { display: flex; gap: 6px; }
+.sr-log input { width: 100px; }
+.sr-import { position: relative; justify-self: end; cursor: pointer; overflow: hidden; }
+.sr-import input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+/* ---------- the AI weekly review chat ---------- */
+.ai-review { display: grid; gap: 8px; margin: 10px 0; padding: 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.ai-review p { margin: 0; font-size: 13.5px; line-height: 1.45; }
+.ar-ai { padding-left: 10px; border-left: 2px solid var(--violet-1); }
+.ar-you { justify-self: end; max-width: 85%; padding: 6px 10px; border-radius: 12px 12px 4px 12px; background: var(--surface); }
+.ar-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; color: var(--mute); }
+.ar-picks .btn-sm { margin-left: auto; }
+.ar-reply input { flex: 1; }
+.rv-note { color: var(--mute); font-size: 12px; }
