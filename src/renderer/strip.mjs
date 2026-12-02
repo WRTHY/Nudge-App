@@ -1,5 +1,6 @@
 // The slim always-on-top strip: just the one next pick (or the running 10-minute timer).
 import { suggest, daysSince, freshness, checklist } from './scoring.mjs';
+import { suggestOptions } from './momentum.mjs';
 
 const api = window.tracker;
 const $ = (id) => document.getElementById(id);
@@ -12,13 +13,14 @@ const ICON = {
 };
 
 let state = { sections: [], items: [] };
+let settings = {};
 let focus = null;
 let pick = null;
 
 const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 async function load() {
-  state = await api.snapshot();
+  [state, settings] = await Promise.all([api.snapshot(), api.settings().catch(() => ({}))]);
   render();
 }
 
@@ -43,7 +45,7 @@ function render() {
   }
 
   $('clock').hidden = true;
-  [pick] = suggest(items, state.sections, Date.now(), { energy: state.energy });
+  [pick] = suggest(items, state.sections, Date.now(), suggestOptions(state, settings));
   if (!pick) {
     strip.dataset.f = 'fresh';
     $('label').textContent = '';

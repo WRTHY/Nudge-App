@@ -13,6 +13,7 @@ const { paintDot, DOT_COLORS } = require('./traydot');
 // Pure logic shared with the window (ES modules), loaded once the app is ready.
 let R = null; // rhythm.mjs
 let S = null; // scoring.mjs
+let M = null; // momentum.mjs
 
 const VERSION = app.getVersion();
 
@@ -72,6 +73,12 @@ const WINDOW_SETTINGS = {
   windDownTime: isTime,
   reviewDay: (v) => v === 0 || v === 1,
   nudgeStyle: (v) => ['off', 'gentle', 'firm', 'auto'].includes(v),
+  celebrations: (v) => typeof v === 'boolean',
+  learning: (v) => typeof v === 'boolean',
+  checkIn: (v) => typeof v === 'boolean',
+  novelty: (v) => typeof v === 'boolean',
+  accent: (v) => ['violet', 'sunset', 'ocean', 'forest', 'midnight'].includes(v),
+  playlist: (v) => v === '' || (M ? M.isPlaylistUrl(v) : false),
 };
 
 function readSettings() {
@@ -351,7 +358,7 @@ function checkEvening() {
     const snap = db.snapshot();
     const inbox = snap.sections.find((x) => x.name === 'Inbox');
     const items = inbox ? snap.items.filter((i) => i.sectionId !== inbox.id) : snap.items;
-    const pick = R.launchPick(S.suggest(items, snap.sections, now, { energy: snap.energy }), snap.sections);
+    const pick = R.launchPick(S.suggest(items, snap.sections, now, M.suggestOptions(snap, readSettings(), now)), snap.sections);
     item = pick ? pick.item : null;
   }
   db.logNudge(card, style, item ? item.id : null, day);
@@ -392,9 +399,21 @@ function scheduleUpdateChecks() {
 }
 
 // IPC: every database call from the window goes through here.
+/** Music pairing: an item marked "play music" opens your playlist when its session starts. */
+function openPlaylist(itemId, force = false) {
+  const url = String(readSettings().playlist || '');
+  if (!M || !M.isPlaylistUrl(url)) return false;
+  if (!force) {
+    const item = db.snapshot().items.find((i) => i.id === itemId);
+    if (!item || !item.music) return false;
+  }
+  shell.openExternal(url).catch(() => {});
+  return true;
+}
+
 function registerIpc() {
   // After any change, tell the other windows (the strip, the main window) to refresh.
-  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown']);
+  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown', 'ai:checkIn', 'app:openPlaylist']);
   const handle = (name, fn) => ipcMain.handle(name, async (e, ...args) => {
     const res = await fn(...args);
     if (!READS.has(name)) {
@@ -443,6 +462,17 @@ function registerIpc() {
   handle('db:enjoyReward', (id, on) => db.enjoyReward(id, on));
   handle('db:setFelt', (sessionId, text) => db.setFelt(sessionId, text));
   handle('db:markStuck', (itemId, reason, until) => db.markStuck(itemId, reason, until));
+  handle('db:addStep', (itemId, title, milestone) => db.addStep(itemId, title, milestone));
+  handle('db:updateStep', (id, fields) => db.updateStep(id, fields));
+  handle('db:deleteStep', (id) => db.deleteStep(id));
+  handle('db:toggleStep', (id, done) => db.toggleStep(id, done));
+  handle('db:unlock', (keys) => db.unlock(keys));
+  handle('db:setIntent', (text) => (sessionId ? db.setIntent(sessionId, text) : null));
+  handle('app:openPlaylist', () => openPlaylist(null, true));
+  handle('ai:checkIn', (ctx) => ai.checkIn(ctx, {
+    keys: aiKeys,
+    makeClient: (apiKey) => { const A = require('@anthropic-ai/sdk'); return new (A.default || A)({ apiKey }); },
+  }));
   handle('ai:status', () => ({ hasKey: aiKeys.has(), model: ai.MODEL }));
   handle('ai:setKey', (key) => aiKeys.set(key));
   handle('ai:clearKey', () => aiKeys.clear());
@@ -476,6 +506,7 @@ function registerIpc() {
     const fallback = db.snapshot().energy === 'low' ? 5 : readSettings().focusMinutes || 10;
     const mins = Math.max(1, Math.min(120, Math.round(Number(minutes) || fallback)));
     sessionId = db.startSession(itemId, mins, guessMin);
+    openPlaylist(itemId);
     const t = timer.start(itemId, title, mins);
     broadcast('refresh');
     return t;
@@ -544,7 +575,7 @@ function start() {
     if (readSettings().strip !== false) createStrip();
     if (readSettings().startWithWindows) app.setLoginItemSettings({ openAtLogin: true, path: exePath() });
     scheduleUpdateChecks();
-    [R, S] = await Promise.all([import('../renderer/rhythm.mjs'), import('../renderer/scoring.mjs')]);
+    [R, S, M] = await Promise.all([import('../renderer/rhythm.mjs'), import('../renderer/scoring.mjs'), import('../renderer/momentum.mjs')]);
     updateTrayDot();
     scheduleTicks();
   });

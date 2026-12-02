@@ -1,0 +1,33 @@
+import { type Locator, type Page } from '@playwright/test';
+
+/** The steps list in a project's edit panel: tick, star as milestone, add, remove. */
+export class StepsEditor {
+  constructor(readonly root: Locator) {}
+  row(title: string) { return this.root.getByTestId('step-row').filter({ hasText: title }); }
+  async tick(title: string) { await this.row(title).getByRole('button', { name: `Done: ${title}` }).click(); }
+  async untick(title: string) { await this.row(title).getByRole('button', { name: `Undo: ${title}` }).click(); }
+  milestone(title: string) { return this.row(title).getByRole('button', { name: `Milestone: ${title}` }); }
+  async add(title: string, opts: { milestone?: boolean } = {}) {
+    await this.root.getByLabel('New step', { exact: true }).fill(title);
+    if (opts.milestone) await this.root.getByLabel('New step is a milestone').check();
+    await this.root.getByRole('button', { name: 'Add', exact: true }).click();
+  }
+}
+
+/** ⋯ → Badges & themes…: colour themes, badges, the playlist and the Phase 3 switches. */
+export class MomentumSettings {
+  readonly root: Locator;
+  readonly playlist: Locator;
+  constructor(private readonly page: Page) {
+    this.root = page.getByTestId('momentum-settings');
+    this.playlist = this.root.getByLabel('Playlist link');
+  }
+  theme(label: string) { return this.root.getByTestId('theme-pick').filter({ hasText: label }); }
+  badge(label: string) { return this.root.getByTestId('badge').filter({ has: this.page.locator('b', { hasText: label }) }); }
+  toggle(label: 'Celebrations' | 'Learn from my history' | 'Evening check-in' | 'Daily variety') { return this.root.getByLabel(label, { exact: true }); }
+  async savePlaylist(url: string) {
+    await this.playlist.fill(url);
+    await this.root.getByRole('button', { name: 'Save', exact: true }).click();
+  }
+  async close() { await this.root.getByRole('button', { name: 'Done', exact: true }).click(); }
+}

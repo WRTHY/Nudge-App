@@ -35,11 +35,12 @@ test.describe('Not this', () => {
 
 - **Arrange with `withData`, not the UI.** Seed what the test needs, then only drive the UI for the behaviour under test.
 - **Dates are relative.** `s.on(3)` or `s.touchOn(id, [3])` means three days ago at local noon, so tests never break at midnight or on a particular weekday.
-- **Settings** go in with `test.use({ settings: { ... } })`. The default turns the next-up strip off, pins the light theme, and switches off the clock-driven evening cards and nudges (`launch: false, windDown: false, nudgeStyle: 'off'`). Keep those in any settings you pass. To show an evening card regardless of the clock, set its time to `'04:00'`, when the evening day starts.
+- **Settings** go in with `test.use({ settings: { ... } })`, on top of `E2E_SETTINGS` in `fixtures.ts`. Those turn the next-up strip off, pin the light theme, and switch off everything that follows the clock, rotates by day or depends on past data: evening cards and nudges, daily variety, learned suggestions, celebrations (and the badge banner) and the evening check-in. Pass only what your test turns on, e.g. `{ learning: true }`. To show an evening card regardless of the clock, set its time to `'04:00'`, when the evening day starts.
 - **Restarts:** call `const again = await relaunch()` to quit and reopen on the same data.
 - **Other windows:** `QuickCapture.find(app)` and `Strip.find(app)`.
 - **Window size:** `await nudge.page.setViewportSize({ width, height })`. [`specs/layout.spec.ts`](specs/layout.spec.ts) checks the page at 380, 720, 1280, 1920 and 2560px wide: no sideways scroll, the content reaches the right edge, and sections use enough columns.
-- **AI:** queue replies with `anthropic.replyWithSteps(...)` or `anthropic.replyWithError(401)`; assert on `anthropic.requests`. An unexpected call gets an error reply, so it can't pass silently. Call `useKeyStorage(app)` before saving a key, so it also works on machines without an OS keyring.
+- **Steps and history:** `s.steps(id, ['x Done one', '*A milestone', 'Next'])` adds steps (`x ` = done, `*` = milestone). `s.touchAtHour(id, [2, 3, 4], 23)` logs work at a given hour, for learning and insights.
+- **AI:** queue replies with `anthropic.replyWithSteps(...)`, `anthropic.replyWithCheckIn(message, step)` or `anthropic.replyWithError(401)`; assert on `anthropic.requests`. An unexpected call gets an error reply, so it can't pass silently. Call `useKeyStorage(app)` before saving a key, so it also works on machines without an OS keyring.
 - **Assertions:** use web-first `expect(locator)` assertions (they wait). Use `expect.poll` for values read with `evaluate` or `allInnerTexts`. No fixed sleeps.
 
 ## Locators and `data-testid` conventions
@@ -55,12 +56,12 @@ Current testids:
 | Area | testid |
 |---|---|
 | Header | `theme-switch`, `menu-button`, `menu` |
-| Up next | `up-next`, `energy`, `focus-clock`, `next-step-form`, `ai-steps` |
+| Up next | `up-next`, `energy`, `focus-clock`, `next-step-form`, `ai-steps`, `up-next-progress`, `check-in`, `music-on` |
 | Dashboard | `pulse`, `streak`, `streak-freezes`, `streak-days`, `week-coverage`, `section-health`, `momentum` |
-| Lists | `routines`, `routine`, `done-today`, `done-chip`, `inbox`, `inbox-row`, `add-form`, `sections`, `section`, `item-row` |
+| Lists | `routines`, `routine`, `done-today`, `done-chip`, `inbox`, `inbox-row`, `add-form`, `sections`, `section`, `item-row`, `item-progress`, `steps`, `step-row` |
 | Evenings | `evening-launch`, `wind-down`, `review-prompt`, `session-reward`, `earned-reward` (with `data-id`) |
-| Overlays | `brain-dump`, `ai-helper`, `weekly-review` (`review-look-back`, `review-clear`, `park-row`, `review-look-ahead`, `focus-pick`, `focus-row`), `rhythm-settings` (`reward-row`), `toast` |
-| Tabs | `view-week`, `metric`, `metric-form`, `journal`, `view-trends`, `trend-card` |
+| Overlays | `brain-dump`, `ai-helper`, `weekly-review` (`review-look-back`, `review-clear`, `park-row`, `review-look-ahead`, `focus-pick`, `focus-row`), `rhythm-settings` (`reward-row`), `momentum-settings` (`theme-pick`, `badge`), `unlock`, `celebration`, `toast` |
+| Tabs | `view-week`, `metric`, `metric-form`, `journal`, `view-trends`, `trend-card`, `insights`, `insight` |
 | Other windows | `quick-capture`, `next-up-strip` |
 
 ## Adding coverage for a new feature

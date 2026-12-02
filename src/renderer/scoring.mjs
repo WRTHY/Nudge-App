@@ -57,7 +57,7 @@ export function idleDays(item, now = Date.now()) {
   return d ?? daysSince(item.createdAt, now) + 1;
 }
 
-export function score(item, quiet, now = Date.now(), { energy = null } = {}) {
+export function score(item, quiet, now = Date.now(), { energy = null, learned = null } = {}) {
   const own = idleDays(item, now);
   const sec = quiet[item.sectionId] ?? own;
   let s = own + WEIGHTS.section * sec + (item.priority ? WEIGHTS.priority : 0);
@@ -69,6 +69,7 @@ export function score(item, quiet, now = Date.now(), { energy = null } = {}) {
   if (energy === 'high' && item.kind !== 'task' && item.priority) s += WEIGHTS.priority; // charged: go for the big ones
   if (inCueWindow(item, now)) s += WEIGHTS.cue;
   if (isFocus(item, now)) s += WEIGHTS.focus;
+  if (learned) s += learned(item).boost; // what your history says about this time of day and energy
   return s;
 }
 
@@ -127,11 +128,13 @@ export function suggest(items, sections, now = Date.now(), opts = {}) {
     .sort((a, b) => b.score - a.score || a.item.createdAt - b.item.createdAt);
 }
 
-export function reason(item, quiet, names, now = Date.now(), { energy = null } = {}) {
+export function reason(item, quiet, names, now = Date.now(), { energy = null, learned = null } = {}) {
   if (inCueWindow(item, now)) return `It's ${timeLabel(item.cueTime)}: the time you picked for this${item.cue ? ` (${item.cue})` : ''}.`;
   if (isFocus(item, now)) return `One of this week's focus projects.${item.nextStep ? '' : ' Give it a first step.'}`;
   if (energy === 'low' && item.nextStep) return 'Low energy, so here is one with a small first step ready.';
   if (energy === 'low' && item.kind === 'task') return 'Low energy, so here is a small one.';
+  const learnt = learned && learned(item).reason;
+  if (learnt) return learnt;
   const d = daysSince(item.lastTouched, now);
   const q = quiet[item.sectionId];
   if (d == null) return `Added ${ago(daysSince(item.createdAt, now))}, not started yet.`;

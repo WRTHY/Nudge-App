@@ -37,7 +37,7 @@ export function createRhythm(deps) {
     el.hidden = !show;
     if (!show) return false;
     const { sections, items, sessions, energy } = state();
-    const pick = launchPick(suggest(deps.notInbox(items), sections, Date.now(), { energy }), sections);
+    const pick = launchPick(suggest(deps.notInbox(items), sections, Date.now(), deps.suggestOpts()), sections);
     const item = pick && pick.item;
     const sec = item && sections.find((s) => s.id === item.sectionId);
     const felt = item ? lastFelt(item, sessions, items) : null;
@@ -103,7 +103,7 @@ export function createRhythm(deps) {
     const { sections, items, energy } = state();
     const listed = deps.notInbox(items);
     const moved = doneToday(listed);
-    const pick = launchPick(suggest(listed, sections, Date.now(), { energy }), sections);
+    const pick = launchPick(suggest(listed, sections, Date.now(), deps.suggestOpts()), sections);
     const next = windDownItem(listed, moved, pick);
     el.innerHTML = `
       <div class="ev-head"><span class="ev-kicker">Wind down</span><button type="button" class="link" data-wd="dismiss">Skip tonight</button></div>

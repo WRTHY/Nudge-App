@@ -26,6 +26,9 @@ export interface NudgeDb {
   endSession(id: number): { earned: Array<{ label: string; size: string }> };
   setFelt(sessionId: number, text: string): void;
   markMoment(kind: 'launch' | 'winddown' | 'review', day: string): void;
+  addStep(itemId: number, title: string, milestone?: boolean): number;
+  toggleStep(id: number, done?: boolean): unknown;
+  setEnergy(level: 'low' | 'ok' | 'high' | null): unknown;
   close(): void;
 }
 
@@ -97,6 +100,25 @@ export class Seeder {
     for (const d of daysAgo) { this.on(d); this.db.touch(id); }
     this.clock = keep;
     return this;
+  }
+
+  /** Log work on `id` at this hour of the day (0-23), on each of these days back. For learning and insights. */
+  touchAtHour(id: number, daysAgo: number[], hour: number) {
+    const keep = this.clock;
+    for (const d of daysAgo) { this.on(d); this.clock += (hour - 12) * 3_600_000; this.db.touch(id); }
+    this.clock = keep;
+    return this;
+  }
+
+  /** Add steps to a project. A title starting with "*" is a milestone; "x " in front means already done. */
+  steps(id: number, titles: string[]): number[] {
+    return titles.map((raw) => {
+      const done = raw.startsWith('x ');
+      const t = raw.replace(/^x /, '');
+      const sid = this.db.addStep(id, t.replace(/^\*/, ''), t.startsWith('*'));
+      if (done) this.db.toggleStep(sid, true);
+      return sid;
+    });
   }
 
   /** Remove the starter "Record a MM" routine so suggestions are predictable. */

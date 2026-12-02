@@ -4,9 +4,10 @@ import { Sections } from './Sections';
 import { AiHelper, BrainDump, Pulse, Toast } from './Panels';
 import { EveningLaunch, WindDown, WeeklyReview, RhythmSettings } from './Rhythm';
 import { ThisWeek, Trends } from './LifeViews';
+import { MomentumSettings, StepsEditor } from './Momentum';
 import { dragAndDrop } from '../support/drag';
 
-type MenuItem = 'Quick capture…' | 'Brain dump…' | 'New section' | 'Export backup…' | 'AI helper…' | 'Weekly review…' | 'Evenings & rewards…';
+type MenuItem = 'Quick capture…' | 'Brain dump…' | 'New section' | 'Export backup…' | 'AI helper…' | 'Weekly review…' | 'Evenings & rewards…' | 'Badges & themes…';
 type Tab = 'Projects' | 'This week' | 'Trends';
 type Kind = 'Ongoing' | 'One-off' | 'Repeats';
 
@@ -27,6 +28,9 @@ export class NudgePage {
   readonly windDown: WindDown;
   readonly review: WeeklyReview;
   readonly rhythmSettings: RhythmSettings;
+  readonly momentum: MomentumSettings;
+  readonly unlock: Locator;
+  readonly insights: Locator;
 
   readonly energy: Locator;
   readonly inbox: Locator;
@@ -49,6 +53,9 @@ export class NudgePage {
     this.windDown = new WindDown(page);
     this.review = new WeeklyReview(page);
     this.rhythmSettings = new RhythmSettings(page);
+    this.momentum = new MomentumSettings(page);
+    this.unlock = page.getByTestId('unlock');
+    this.insights = page.getByTestId('insights');
     this.energy = page.getByTestId('energy');
     this.inbox = page.getByTestId('inbox');
     this.doneToday = page.getByTestId('done-today');
@@ -97,6 +104,13 @@ export class NudgePage {
     if (opts.section) await this.page.getByTestId('add-form').getByRole('combobox', { name: 'Section' }).selectOption({ label: opts.section });
     if (opts.kind) await this.page.getByTestId('add-form').getByRole('button', { name: opts.kind, exact: true }).click();
     await this.page.getByTestId('add-form').getByRole('button', { name: 'Add', exact: true }).click();
+  }
+
+  /** The steps editor in a project's edit panel (opens the row first). */
+  async steps(title: string) {
+    const row = this.sections.row(title);
+    if (!(await row.getByTestId('steps').isVisible())) await this.sections.open(title);
+    return new StepsEditor(row.getByTestId('steps'));
   }
 
   inboxRow(title: string) { return this.inbox.getByTestId('inbox-row').filter({ hasText: title }); }
