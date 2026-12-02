@@ -378,5 +378,59 @@
    ]
   },
   "mutation": null
+ },
+ {
+  "date": "2026-12-02T23:39:49.338Z",
+  "sha": "e3392cc",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/46995174748",
+  "unit": {
+   "tests": 143,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 94.2,
+   "branches": 82.9
+  },
+  "e2e": {
+   "tests": 142,
+   "passed": 142,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 4.2,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "stuck › Boring turns it into a 5-minute race",
+     "file": "rhythm.spec.ts",
+     "seconds": 15.4,
+     "flaky": false
+    },
+    {
+     "name": "welcome back › a dropped project comes back as a fresh start, not a guilt count",
+     "file": "rhythm.spec.ts",
+     "seconds": 15,
+     "flaky": false
+    },
+    {
+     "name": "first-run setup › Skip leaves everything as it was and stays skipped",
+     "file": "setup.spec.ts",
+     "seconds": 14.8,
+     "flaky": false
+    },
+    {
+     "name": "first-run setup › takes a fresh install from empty to projects with a focus",
+     "file": "setup.spec.ts",
+     "seconds": 14,
+     "flaky": false
+    },
+    {
+     "name": "settings › Today extras › the energy check and time guesses are off until switched on, and stay on after a restart",
+     "file": "settings.spec.ts",
+     "seconds": 7.4,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null
  }
 ]
