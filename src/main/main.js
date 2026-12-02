@@ -395,8 +395,13 @@ function updateTrayDot() {
   if (!timer.get()) tray.setToolTip(baseTip());
 }
 
+/** Weekly templates (the Monday mix) make their project on the day, once. */
+function makeDueTemplates() {
+  try { if (db && db.makeDueTemplates().length) broadcast('refresh'); } catch (e) { console.error('templates', e); }
+}
+
 function tick() {
-  try { checkCues(); checkEvening(); updateTrayDot(); } catch (e) { console.error('tick', e); }
+  try { makeDueTemplates(); checkCues(); checkEvening(); updateTrayDot(); } catch (e) { console.error('tick', e); }
 }
 function scheduleTicks() {
   // Line up with the top of each minute, then check once a minute.
@@ -521,6 +526,10 @@ function registerIpc() {
   handle('db:logEntry', (id, value, day, note) => db.logEntry(id, value, day, note));
   handle('db:deleteEntry', (id) => db.deleteEntry(id));
   handle('db:setJournal', (week, f) => db.setJournal(week, f));
+  handle('db:addTemplate', (t) => db.addTemplate(t));
+  handle('db:updateTemplate', (id, f) => db.updateTemplate(id, f));
+  handle('db:deleteTemplate', (id) => db.deleteTemplate(id));
+  handle('db:useTemplate', (id, arg) => db.useTemplate(id, arg));
   handle('app:pickWork', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'What should Start open?', properties: ['openFile'] });
     return canceled || !filePaths[0] ? null : filePaths[0];
@@ -618,6 +627,7 @@ function start() {
     nativeTheme.themeSource = currentTheme();
     db = await openDatabase(path.join(app.getPath('userData'), 'tracker.sqlite'), { wasmPath: wasmPath() });
     aiKeys = ai.createKeyStore(app.getPath('userData'), safeStorage);
+    makeDueTemplates();
     registerIpc();
     createWindow();
     registerCaptureKey();

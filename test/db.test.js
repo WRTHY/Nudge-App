@@ -315,3 +315,58 @@ test('Phase 2: rewards, moments, felt notes, nudges, stuck, focus and parking', 
   assert.ok(Array.isArray(backup.rewards) && Array.isArray(backup.nudges) && Array.isArray(backup.moments));
   db.close();
 });
+
+/* ---------- templates ---------- */
+
+test('starter templates: a ticket review and the weekly mix with its steps', async () => {
+  const db = await openDatabase(tmpFile());
+  const t = db.templates();
+  assert.deepEqual(t.map((x) => x.trigger), ['mix', 'review']);
+  const review = t.find((x) => x.trigger === 'review');
+  assert.equal(review.kind, 'task');
+  assert.equal(review.tickets, true);
+  assert.equal(db.snapshot().sections.find((s) => s.id === review.sectionId).name, 'Work');
+  assert.deepEqual(t.find((x) => x.trigger === 'mix').steps, ['Record', 'Mix down', 'Master', 'Release']);
+});
+
+test('using a template fills {} and {date}, files it, and adds its steps with the first as Start with', async () => {
+  const db = await openDatabase(tmpFile());
+  const [review, mix] = ['review', 'mix'].map((k) => db.templates().find((x) => x.trigger === k));
+  const a = find(db, db.useTemplate(review.id, 'QA-1423'));
+  assert.equal(a.title, 'Review QA-1423');
+  assert.equal(a.kind, 'task');
+  const monday = new Date('2026-12-07T09:00:00').getTime();
+  const id = db.useTemplate(mix.id, '', monday);
+  const b = find(db, id);
+  assert.equal(b.title, 'Mix Monday · Dec 7');
+  assert.equal(b.kind, 'project');
+  assert.equal(b.nextStep, 'Record');
+  assert.deepEqual(db.snapshot().steps.filter((s) => s.itemId === id).map((s) => s.title), ['Record', 'Mix down', 'Master', 'Release']);
+  // No {} in the title: what you typed goes on the end.
+  const plain = db.addTemplate({ trigger: 'Stand up!', title: 'Standup notes', kind: 'task' });
+  assert.equal(db.templates().find((x) => x.id === plain).trigger, 'standup');
+  assert.equal(find(db, db.useTemplate(plain, 'Tue')).title, 'Standup notes Tue');
+  assert.throws(() => db.useTemplate(review.id, '  '), /needs something after it/);
+});
+
+test('a repeating template makes its project once on its days', async () => {
+  const db = await openDatabase(tmpFile());
+  const mix = db.templates().find((x) => x.trigger === 'mix');
+  db.updateTemplate(mix.id, { repeatDays: [1] });
+  const monday = new Date('2026-12-07T09:00:00').getTime();
+  assert.deepEqual(db.makeDueTemplates(monday - 86400000), []); // Sunday: nothing
+  const made = db.makeDueTemplates(monday);
+  assert.equal(made.length, 1);
+  assert.deepEqual(db.makeDueTemplates(monday + 3600000), []); // later the same Monday: already made
+  assert.equal(db.makeDueTemplates(monday + 7 * 86400000).length, 1); // next Monday
+});
+
+test('template triggers are one clean word, unique; only one template takes bare ticket numbers', async () => {
+  const db = await openDatabase(tmpFile());
+  assert.throws(() => db.addTemplate({ trigger: 'Review', title: 'x' }), /already a template/);
+  assert.throws(() => db.addTemplate({ trigger: '!!', title: 'x' }), /short word/);
+  const bug = db.addTemplate({ trigger: 'bug', title: 'Retest {}', tickets: true });
+  assert.deepEqual(db.templates().filter((t) => t.tickets).map((t) => t.id), [bug]);
+  db.deleteTemplate(bug);
+  assert.equal(db.templates().some((t) => t.trigger === 'bug'), false);
+});

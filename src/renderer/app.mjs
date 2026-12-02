@@ -6,6 +6,8 @@ import { createSortable } from './sortable.mjs';
 import { parseSmart, guessSection, completions, suggestedTasks, parseLog } from './smart.mjs';
 import { createRhythm } from './rhythm-ui.mjs';
 import { createOnboarding } from './onboarding.mjs';
+import { matchTemplate, describeTemplate } from './templates.mjs';
+import { createTemplatesUi } from './templates-ui.mjs';
 import { isStuck, isWelcomeBack, STUCK_REASONS, NOT_NOW_DAYS } from './rhythm.mjs';
 import { createMomentum } from './momentum-ui.mjs';
 import { suggestOptions, momentumSettings } from './momentum.mjs';
@@ -658,6 +660,7 @@ function rowHtml(i, sections) {
           ${project && !hasSteps ? momentum.stepsEditHtml(i) : ''}
           ${i.kind !== 'task' ? `<label class="music-pick"><input type="checkbox" data-f="music"${i.music ? ' checked' : ''}> Play my playlist when I start this${momentumSettings(settings).playlist ? '' : ' (add one in Settings → General → Look &amp; badges)'}</label>` : ''}
           <button class="small" data-a="priority">${i.priority ? 'Remove priority' : 'Mark priority'}</button>
+          ${!rs ? '<button class="small" data-a="saveTemplate" title="Make this again by typing a word in the add box">Save as template</button>' : ''}
           ${project ? `<button class="small" data-a="park" title="Parked projects stay on the list but are never suggested">${i.parked ? 'Unpark' : 'Park'}</button>` : ''}
         </div>
       </details>
@@ -766,6 +769,8 @@ function touch(item, anchor = null) {
 
 $('add').addEventListener('submit', (e) => {
   e.preventDefault();
+  const tpl = matchTemplate($('addText').value, state.templates);
+  if (tpl) { useTemplate(tpl); return; }
   const log = parseLog($('addText').value, metricList);
   if (log) { quickLog(log); return; }
   const parsed = parseSmart($('addText').value, state.sections);
@@ -778,6 +783,20 @@ $('add').addEventListener('submit', (e) => {
   resetSmart();
   act(() => api.addItem(item));
 });
+
+/* ---------- templates from the add box: "review QA-1423", a bare "QA-1423", "mix" ---------- */
+
+async function useTemplate({ template, arg, missing }) {
+  if (missing) { toast(`Type something after "${template.trigger}", like a ticket number`); return; }
+  $('addText').value = '';
+  resetSmart();
+  try {
+    const id = await api.templates.use(template.id, arg);
+    await load();
+    const it = state.items.find((i) => i.id === id);
+    toast(`Added ${it ? it.title : 'it'}`, () => api.deleteItem(id));
+  } catch (err) { toast(`Couldn't add: ${cleanErr(err)}`); }
+}
 
 /* ---------- quick logging from the add box: "ran 3 mi" right after the gym ---------- */
 
@@ -835,6 +854,17 @@ function resetSmart() {
 }
 
 function onAddInput() {
+  const tpl = matchTemplate(addText.value, state.templates);
+  if (tpl) {
+    $('addGo').textContent = 'Add';
+    $('addHint').hidden = false;
+    $('addHint').textContent = tpl.missing
+      ? `"${tpl.template.trigger}" is a template: add what it's for, like a ticket number`
+      : `Template: makes "${tpl.title}" · ${describeTemplate(tpl.template, state.sections)}`;
+    closeAc();
+    $('addSuggest').hidden = true;
+    return;
+  }
   const log = parseLog(addText.value, metricList);
   $('addGo').textContent = log ? 'Log' : 'Add';
   if (log) {
@@ -992,6 +1022,7 @@ $('sections').addEventListener('click', (e) => {
     case 'open': openItem = openItem === item.id ? null : item.id; render(); break;
     case 'priority': act(() => api.updateItem(item.id, { priority: item.priority ? 0 : 1 })); break;
     case 'finish': finish(item); break;
+    case 'saveTemplate': templatesUi.saveFrom(item); break;
     case 'pickWork': api.pickWork().then((w) => { if (w) act(() => api.updateItem(item.id, { work: w })); }); break;
     case 'park': act(() => api.updateItem(item.id, { parked: !item.parked })); toast(item.parked ? `Unparked ${item.title}` : `Parked ${item.title}. It won't be suggested.`); break;
     case 'delete': deleteItem(item); break;
@@ -1053,14 +1084,14 @@ $('sections').addEventListener('focusout', (e) => {
 
 const PANES = ['general', 'evenings', 'data'];
 // Look & badges and the AI helper live on General now; the old names jump to their part of it.
-const SUB = { look: 'momentumPanel', ai: 'aiPanel' };
+const SUB = { look: 'momentumPanel', ai: 'aiPanel', templates: 'templatesPanel' };
 function showSettings(pane = 'general') {
   const sub = SUB[pane];
   if (!PANES.includes(pane)) pane = 'general';
   $('settings').hidden = false;
   for (const t of document.querySelectorAll('[data-st]')) t.setAttribute('aria-selected', String(t.dataset.st === pane));
   for (const p of document.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== pane;
-  if (pane === 'general') { renderGeneral(); momentum.renderPanel(); renderAi(sub === 'aiPanel'); }
+  if (pane === 'general') { renderGeneral(); templatesUi.render(); momentum.renderPanel(); renderAi(sub === 'aiPanel'); }
   if (pane === 'evenings') rhythm.renderSettings();
   if (sub) $(sub).scrollIntoView({ block: 'start' });
   else $('stPanes').scrollTop = 0;
@@ -1245,6 +1276,11 @@ startup.push(api.settings().then((s) => {
   if (FOCUS_LENGTHS.includes(s.focusMinutes)) { focusMinutes = s.focusMinutes; render(); }
 }));
 startup.push(load(), refreshMetrics());
+const templatesUi = createTemplatesUi({
+  api, $, esc, toast, load, cleanErr,
+  getState: () => state,
+  showSettings: (pane) => showSettings(pane),
+});
 const onboarding = createOnboarding({
   api, $, esc, toast, load,
   getState: () => state,
