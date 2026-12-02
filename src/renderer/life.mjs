@@ -61,7 +61,7 @@ export function createLife({ api, getProjects, toast }) {
       const defaultDay = isThisWeek ? today : days[0];
       const chips = es.map((e) => `<span class="chip-e" title="${esc(e.note || '')}">${DAYS[days.indexOf(e.day)]} ${fmt(e.value)}<button data-del-entry="${e.id}" aria-label="Remove">×</button></span>`).join('');
       if (editing === m.id) return metricForm(m, items);
-      return `<div class="metric" data-metric="${m.id}">
+      return `<div class="metric" data-testid="metric" data-metric="${m.id}">
         <div class="metric-head"><b>${esc(m.name)}</b><span class="val">${val}</span><span class="of">${esc(of)}</span>
           <button class="icon-btn" data-edit-metric="${m.id}" title="Edit" aria-label="Edit ${esc(m.name)}"><svg viewBox="0 0 24 24"><path d="M4 17.5V20h2.5L17 9.5 14.5 7zM19.7 6.8a1 1 0 0 0 0-1.4l-1.1-1.1a1 1 0 0 0-1.4 0l-1 1 2.5 2.5z"/></svg></button></div>
         ${progress != null ? `<div class="bar${progress >= 1 ? ' done' : ''}"><i data-w="${Math.round(progress * 100)}"></i></div>` : ''}
@@ -86,7 +86,7 @@ export function createLife({ api, getProjects, toast }) {
         ${editing === 'new' ? metricForm(null, items) : ''}
         ${metricHtml || (editing === 'new' ? '' : '<p class="empty-state">Track anything with a number: miles run, weight, lifts, hours practised. Add one, or import your Year Calendar from the ⋯ menu.</p>')}
       </section>
-      <section class="panel journal">
+      <section class="panel journal" data-testid="journal">
         <h3>Journal</h3>
         <label for="jEvents">What happened this week</label>
         <textarea class="field" id="jEvents" data-journal="events" placeholder="Trips, people, work news…">${esc(j.events)}</textarea>
@@ -136,7 +136,7 @@ export function createLife({ api, getProjects, toast }) {
 
   function metricForm(m, items) {
     const v = m || { name: '', unit: '', kind: 'sum', goal: null, goalDir: 'up', itemId: null, grp: '', grpGoal: null };
-    return `<form class="metric-form" data-metric-form="${m ? m.id : ''}">
+    return `<form class="metric-form" data-testid="metric-form" data-metric-form="${m ? m.id : ''}">
       <label>Name<input class="field" name="mname" value="${esc(v.name)}" required placeholder="Running"></label>
       <label>Unit<input class="field" name="unit" value="${esc(v.unit)}" placeholder="mi"></label>
       <label class="wide">How it counts<select class="field" name="kind">${Object.entries(KIND_LABEL).map(([k, l]) => `<option value="${k}"${v.kind === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -233,7 +233,7 @@ export function createLife({ api, getProjects, toast }) {
         big = `${fmt(s.best)}<small>${esc(m.unit)} best</small>`;
         d = delta(pctChange(s.best, p && p.best));
       }
-      return `<section class="panel"><div class="card-head"><h3>${esc(m.name)}</h3>${d}</div>
+      return `<section class="panel" data-testid="trend-card"><div class="card-head"><h3>${esc(m.name)}</h3>${d}</div>
         <div class="big">${big}</div>
         ${chart(series.map((x) => (x.week > until ? { ...x, value: null } : x)), prevSeries, m.kind, m.kind === 'sum' ? m.goal : m.goal)}
         ${facts ? `<div class="facts">${facts}</div>` : ''}</section>`;

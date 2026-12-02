@@ -1,0 +1,61 @@
+import { test, expect } from '../fixtures';
+import { QuickCapture } from '../pages/QuickCapture';
+
+test.describe('quick capture', () => {
+  test('captures into the Inbox, and one click files it into a section', async ({ app, nudge }) => {
+    await nudge.openMenu('Quick capture…');
+    const capture = await QuickCapture.find(app);
+    await expect(capture.input).toBeFocused();
+    await capture.capture('Email the venue !');
+    await expect(capture.hint).toHaveText('Saved to Inbox.');
+
+    const row = nudge.inboxRow('Email the venue');
+    await expect(row).toBeVisible();
+    await expect(row.locator('.tag.pri')).toHaveText('priority');
+    await expect(nudge.inbox).toContainText('1 to sort');
+
+    await nudge.fileInboxItem('Email the venue', 'Personal');
+    await expect(nudge.inbox).toBeHidden();
+    await nudge.sections.expectRowIn('Email the venue', 'Personal');
+  });
+
+  test('a #tag files it straight into that section', async ({ app, nudge }) => {
+    await nudge.openMenu('Quick capture…');
+    const capture = await QuickCapture.find(app);
+    await capture.capture('#music try the new vocal chain');
+    await expect(capture.hint).toHaveText('Saved to Music.');
+    await nudge.sections.expectRowIn('try the new vocal chain', 'Music');
+    await expect(nudge.inbox).toBeHidden();
+  });
+
+  test('Inbox items can be deleted with undo', async ({ app, nudge }) => {
+    await nudge.openMenu('Quick capture…');
+    await (await QuickCapture.find(app)).capture('Buy dog food');
+    await nudge.inboxRow('Buy dog food').getByRole('button', { name: 'Delete Buy dog food' }).click();
+    await nudge.toast.expectMessage('Deleted Buy dog food');
+    await expect(nudge.inbox).toBeHidden();
+    await nudge.toast.undo();
+    await expect(nudge.inboxRow('Buy dog food')).toBeVisible();
+  });
+});
+
+test.describe('brain dump', () => {
+  test('Ctrl+D takes many lines at once, strips bullets, and honours #tags', async ({ nudge }) => {
+    await nudge.brainDump.openWithShortcut();
+    await expect(nudge.brainDump.text).toBeFocused();
+    await nudge.brainDump.dump(['- Email the venue', '2. Book the dentist', '', '#music try the new vocal chain']);
+
+    await nudge.toast.expectMessage('Saved 3 thoughts, 2 in the Inbox to sort.');
+    await expect(nudge.inbox.getByTestId('inbox-row').locator('.title')).toHaveText(['Email the venue', 'Book the dentist']);
+    await nudge.sections.expectRowIn('try the new vocal chain', 'Music');
+  });
+
+  test('opens from the menu and Cancel saves nothing', async ({ nudge }) => {
+    await nudge.openMenu('Brain dump…');
+    await expect(nudge.brainDump.root).toBeVisible();
+    await nudge.brainDump.text.fill('Something');
+    await nudge.brainDump.root.getByRole('button', { name: 'Cancel' }).click();
+    await expect(nudge.brainDump.root).toBeHidden();
+    await expect(nudge.inbox).toBeHidden();
+  });
+});

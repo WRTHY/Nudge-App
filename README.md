@@ -118,11 +118,47 @@ Bump `version` in `package.json` before releasing, since that number is what the
 
 ## Tests
 
+[![CI](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/ci.yml)
+
+There are two layers: fast unit tests for the logic, and end-to-end tests that drive the real app.
+
+### Unit tests
+
 ```powershell
 npm test
 ```
 
 Covers the suggestion logic (energy, cues, Not this, streak freezes), the AI request and response handling (with a stand-in client, no network), the measurement maths, the spreadsheet import (on a small made-up workbook) and the database layer (migrations and upgrades, touches, undo, delete and restore, linked measurements).
+
+### End-to-end tests (Playwright + Electron)
+
+```powershell
+npm install
+npm run test:e2e            # run the whole suite (each test opens its own Nudge window)
+npx playwright test up-next # run one spec file
+npx playwright test -g "Not this"   # run tests whose name matches
+npm run test:e2e:report     # open the HTML report from the last run
+npx playwright show-trace test-results/<test>/trace-run1.zip   # step through a failure
+```
+
+No browser download is needed: Playwright launches Electron itself (`_electron.launch`). On Linux, run it under a virtual display: `xvfb-run -a npm run test:e2e`.
+
+**What it covers:** projects and the smart adder, Up next (Start and the focus timer, Not this, Not today, the energy switch, the tiny-step prompt, the remembered session length), quick capture and the Inbox, brain dump, drag and drop (rows, sections, Inbox items, with undo), the theme switch, streaks and freezes, the pulse dashboard, This week and Trends, the next-up strip, and the AI breakdown.
+
+**How it's built** (all in [`e2e/`](e2e)):
+
+- **A fresh data folder per test.** The app reads `NUDGE_DATA_DIR`, and every test gets its own temp folder, so tests never share state, never touch your real data, and run in parallel.
+- **Seeded data with time travel.** [`support/seed.ts`](e2e/support/seed.ts) builds the database with the app's own data layer before launch, and can log work "3 days ago", so streaks, freezes and stale projects are tested without waiting or faking the clock inside the app:
+  ```ts
+  test.use(withData((s) => s.touchOn(s.item('Run'), [7, 6, 5, 4, 3, 2, 1])));
+  ```
+- **Page objects.** [`e2e/pages`](e2e/pages) has one class per area of the screen (`UpNextCard`, `Sections`, `BrainDump`, `QuickCapture`, `Strip`…), composed into `NudgePage`, so specs read like what a person does: `await nudge.upNext.start()`.
+- **The AI is never called for real.** The app's Anthropic client honours `ANTHROPIC_BASE_URL`, and every test points it at a local mock server ([`support/mock-anthropic.ts`](e2e/support/mock-anthropic.ts)) that returns canned replies and records what was sent, so a test can check that only the project's name, section and step leave the machine. The key used is a fake.
+- **Restarts.** A `relaunch()` fixture quits and reopens the app on the same data, to prove settings and orderings persist.
+- **Evidence on failure.** Each run records a Playwright trace (DOM snapshots, screenshots, actions). It's kept when a test fails, together with a screenshot of every open window. `E2E_TRACE=on` keeps traces for passing tests too.
+- **CI.** The `e2e` job in [`ci.yml`](.github/workflows/ci.yml) runs the suite on `windows-latest` on every push and pull request, with one retry, and uploads the HTML report and (on failure) the traces as build artifacts. The Windows build only runs once both test jobs pass.
+
+Locator and `data-testid` conventions for new features are in [`e2e/README.md`](e2e/README.md).
 
 ## Restyling
 
@@ -145,5 +181,10 @@ src/renderer/scoring.mjs  Pure "what's next" logic
 src/renderer/pulse.mjs  Streaks, freezes, done today and the dashboard tiles
 src/renderer/start.css  Styles for the Phase 1 "help with starting" features
 src/renderer/stats.mjs  Pure maths for measurements and trends
-test/                   node:test suites
+test/                   node:test unit suites
+e2e/specs/              Playwright end-to-end specs, one file per feature
+e2e/pages/              Page objects for the main window, the strip and the capture box
+e2e/support/            Database seeding, the Anthropic API mock, drag and drop
+e2e/fixtures.ts         Launches Nudge per test with its own data folder, traces, relaunch
+playwright.config.ts    Playwright settings (parallelism, retries, reporters)
 ```
