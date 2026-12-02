@@ -29,6 +29,14 @@ export class Sections {
   doneRow(title: string, section: string) {
     return this.doneList(section).getByTestId('done-row').filter({ hasText: title });
   }
+  /** Open a row's edit panel and its More fold (kind, cue, steps, playlist, priority, park). */
+  async more(title: string) {
+    const row = this.row(title);
+    if (!(await row.getByTestId('edit-more').isVisible())) await this.open(title);
+    const more = row.getByTestId('edit-more');
+    if ((await more.getAttribute('open')) === null) await more.locator('summary').click();
+    return more;
+  }
   async finish(title: string) {
     await this.open(title);
     await this.row(title).getByRole('button', { name: 'Mark finished' }).click();

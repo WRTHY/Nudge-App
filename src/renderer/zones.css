@@ -338,3 +338,13 @@ h1 {
 .done-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 0; font-size: 13px; color: var(--mute); }
 .done-row .title { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--mute) 60%, transparent); overflow-wrap: anywhere; }
 .done-row .age { font-size: 12px; }
+
+/* Slim edit panel: everyday fields, then More */
+.edit-more { flex-basis: 100%; }
+.edit-more summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mute); padding: 2px 0; }
+.edit-more summary::-webkit-details-marker { display: none; }
+.edit-more summary::before { content: ''; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .2s var(--spring, ease); }
+.edit-more[open] summary::before { transform: rotate(45deg); }
+.edit-more-body { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 6px; }
+.edit-more-body .cue-edit, .edit-more-body .steps-edit, .edit-more-body .music-pick { flex-basis: 100%; }
+.edit-actions { flex-basis: 100%; display: flex; gap: 6px; justify-content: flex-end; }

@@ -90,6 +90,7 @@ const WINDOW_SETTINGS = {
   showEnergy: (v) => typeof v === 'boolean',
   showGuess: (v) => typeof v === 'boolean',
   pomodoro: (v) => typeof v === 'boolean',
+  onboarded: (v) => typeof v === 'boolean',
 };
 
 function readSettings() {

@@ -58,7 +58,12 @@ test.describe('projects and the smart adder', () => {
       await expect(nudge.sections.row('Write the December newsletter')).toBeVisible();
 
       const edited = nudge.sections.row('Write the December newsletter');
+      // Only the everyday fields show at first; the rest is under More.
+      await expect(edited.getByRole('button', { name: 'Mark priority' })).toBeHidden();
+      await nudge.sections.more('Write the December newsletter');
       await edited.getByRole('button', { name: 'Mark priority' }).click();
+      // More stays open while you work in the panel.
+      await expect(edited.getByTestId('edit-more')).toHaveAttribute('open', '');
       await expect(edited.locator('.tag.pri')).toBeVisible();
       await edited.getByRole('combobox', { name: 'Section' }).selectOption({ label: 'Personal' });
       await nudge.sections.expectRowIn('Write the December newsletter', 'Personal');

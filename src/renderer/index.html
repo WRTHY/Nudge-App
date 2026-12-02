@@ -110,6 +110,20 @@
     </form>
   </div>
 
+  <div class="overlay" id="setup" data-testid="setup" hidden>
+    <form class="panel panel-wide setup-panel" id="setupForm" autocomplete="off" role="dialog" aria-labelledby="setupTitle">
+      <h2 id="setupTitle">Welcome to Nudge</h2>
+      <ol class="ob-steps" id="setupSteps" aria-label="Setup steps"></ol>
+      <div id="setupBody" class="ob-body"></div>
+      <div class="panel-actions">
+        <button type="button" class="ghost" id="setupSkip">Skip setup</button>
+        <span class="ob-gap"></span>
+        <button type="button" class="ghost" id="setupBack">Back</button>
+        <button class="primary" id="setupNext">Next</button>
+      </div>
+    </form>
+  </div>
+
   <div class="overlay" id="settings" data-testid="settings" hidden>
     <div class="panel panel-wide settings-panel" role="dialog" aria-labelledby="settingsTitle">
       <div class="st-head"><h2 id="settingsTitle">Settings</h2><button type="button" class="primary" id="settingsClose">Done</button></div>
@@ -177,6 +191,7 @@
           <div class="st-actions">
             <button type="button" class="btn-sm" id="stImport">Import Year Calendar (.xlsx)…</button>
             <button type="button" class="btn-sm" id="stExport">Export backup…</button>
+            <button type="button" class="btn-sm" id="stSetup">Run first-time setup again…</button>
           </div>
         </section>
       </div>
