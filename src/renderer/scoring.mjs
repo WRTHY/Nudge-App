@@ -22,7 +22,15 @@ export const WEIGHTS = {
   section: 0.6,   // how much a quiet section pulls its items up
   priority: 4,    // flat boost, in "days", for priority items
   sectionCap: 30, // a long-dead section shouldn't drown everything else
+  cue: 50,        // inside its if-then window, a cued item goes to the top
+  lowStep: 6,     // low energy: items with a ready first step are easier to start
+  lowTask: 3,     // low energy: small one-offs too
 };
+
+/** "Not this" hides a suggestion for this long, then it can come back. */
+export const PASS_MS = 3 * 60 * 60 * 1000;
+/** How long after its cue time an item stays boosted. */
+export const CUE_WINDOW_MIN = 180;
 
 /** Items still in play (one-off tasks drop out once done). */
 export function active(items) {
@@ -48,28 +56,68 @@ export function idleDays(item, now = Date.now()) {
   return d ?? daysSince(item.createdAt, now) + 1;
 }
 
-export function score(item, quiet, now = Date.now()) {
+export function score(item, quiet, now = Date.now(), { energy = null } = {}) {
   const own = idleDays(item, now);
   const sec = quiet[item.sectionId] ?? own;
-  return own + WEIGHTS.section * sec + (item.priority ? WEIGHTS.priority : 0);
+  let s = own + WEIGHTS.section * sec + (item.priority ? WEIGHTS.priority : 0);
+  if (energy === 'low') {
+    if (item.nextStep) s += WEIGHTS.lowStep;
+    else if (item.kind !== 'task') s *= 0.5; // a big project with no first move is the worst pick on a tired night
+    if (item.kind === 'task') s += WEIGHTS.lowTask;
+  }
+  if (energy === 'high' && item.kind !== 'task' && item.priority) s += WEIGHTS.priority; // charged: go for the big ones
+  if (inCueWindow(item, now)) s += WEIGHTS.cue;
+  return s;
+}
+
+/** Minutes since midnight for "21:30". */
+const minutesOf = (hhmm) => { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + m; };
+
+/** Is it now between the item's cue time and a few hours after? */
+export function inCueWindow(item, now = Date.now()) {
+  if (!item.cueTime) return false;
+  const d = new Date(now);
+  const mins = d.getHours() * 60 + d.getMinutes();
+  const from = minutesOf(item.cueTime);
+  return mins >= from && mins < from + CUE_WINDOW_MIN;
+}
+
+/** Passed on with "Not this" recently? */
+export const passed = (item, now = Date.now()) => item.lastSkipped != null && now - item.lastSkipped < PASS_MS;
+
+/** 12-hour label for "21:30": "9:30 pm". */
+export function timeLabel(hhmm) {
+  if (!hhmm) return '';
+  const [h, m] = String(hhmm).split(':').map(Number);
+  return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`;
+}
+
+/** 0 (just touched) to 1 (three weeks or more): how warm an item has gone from neglect. */
+export function warmth(item, now = Date.now()) {
+  const d = idleDays(item, now);
+  return Math.max(0, Math.min(1, d / 21));
 }
 
 /**
  * Ranked suggestions. Skips anything touched or snoozed today.
  * Returns [{ item, score, reason }] best first.
  */
-export function suggest(items, sections, now = Date.now()) {
+export function suggest(items, sections, now = Date.now(), opts = {}) {
   const today = dayKey(now);
   const quiet = sectionQuiet(items, sections, now);
   const names = Object.fromEntries(sections.map((s) => [s.id, s.name]));
   return active(items)
     .filter((i) => !i.repeatDays) // routines have their own checklist
     .filter((i) => i.snoozedUntil !== today && daysSince(i.lastTouched, now) !== 0)
-    .map((item) => ({ item, score: score(item, quiet, now), reason: reason(item, quiet, names, now) }))
+    .filter((i) => !passed(i, now))
+    .map((item) => ({ item, score: score(item, quiet, now, opts), reason: reason(item, quiet, names, now, opts) }))
     .sort((a, b) => b.score - a.score || a.item.createdAt - b.item.createdAt);
 }
 
-export function reason(item, quiet, names, now = Date.now()) {
+export function reason(item, quiet, names, now = Date.now(), { energy = null } = {}) {
+  if (inCueWindow(item, now)) return `It's ${timeLabel(item.cueTime)}: the time you picked for this${item.cue ? ` (${item.cue})` : ''}.`;
+  if (energy === 'low' && item.nextStep) return 'Low energy, so here is one with a small first step ready.';
+  if (energy === 'low' && item.kind === 'task') return 'Low energy, so here is a small one.';
   const d = daysSince(item.lastTouched, now);
   const q = quiet[item.sectionId];
   if (d == null) return `Added ${ago(daysSince(item.createdAt, now))}, not started yet.`;

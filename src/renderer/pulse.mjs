@@ -23,6 +23,51 @@ export function streak(items, now = Date.now()) {
   return n;
 }
 
+/** Streak freezes: one is earned for every 7 active days in a run, and up to this many are banked. */
+export const FREEZE_EVERY = 7;
+export const FREEZE_MAX = 2;
+
+/**
+ * Streak with Duolingo-style freezes. Walks every day from the first one with a move up to
+ * yesterday: an active day extends the run (and every 7th earns a freeze); a day with nothing
+ * moved spends a freeze if one is banked, otherwise the run resets. Today counts once it has a move
+ * and never breaks anything while it's still going.
+ * Returns { days, freezes, frozen: [YYYY-MM-DD...], earnIn } where earnIn is active days until the next freeze.
+ */
+export function streakInfo(items, now = Date.now()) {
+  const active = new Set(items.flatMap((i) => i.recentDays || []));
+  const today = dayKey(now);
+  const sorted = [...active].filter((d) => d < today).sort();
+  let days = 0, freezes = 0, sinceEarn = 0;
+  let frozen = [];
+  if (sorted.length) {
+    const start = new Date(`${sorted[0]}T12:00:00`);
+    for (let d = new Date(start); dayKey(d.getTime()) < today; d.setDate(d.getDate() + 1)) {
+      const key = dayKey(d.getTime());
+      if (active.has(key)) {
+        days++; sinceEarn++;
+        if (sinceEarn >= FREEZE_EVERY) { sinceEarn = 0; freezes = Math.min(FREEZE_MAX, freezes + 1); }
+      } else if (days > 0 && freezes > 0) {
+        freezes--; frozen.push(key);
+      } else {
+        days = 0; sinceEarn = 0; frozen = [];
+      }
+    }
+  }
+  if (active.has(today)) {
+    days++; sinceEarn++;
+    if (sinceEarn >= FREEZE_EVERY) { sinceEarn = 0; freezes = Math.min(FREEZE_MAX, freezes + 1); }
+  }
+  return { days, freezes, frozen, earnIn: FREEZE_EVERY - sinceEarn };
+}
+
+/** What got done today: items touched today, finished one-offs included. */
+export function doneToday(items, now = Date.now()) {
+  const today = dayKey(now);
+  return items.filter((i) => (i.recentDays || []).includes(today))
+    .sort((a, b) => (a.lastTouched ?? 0) - (b.lastTouched ?? 0));
+}
+
 /** Share of live projects and tasks touched in the last 7 days. */
 export function weekCoverage(items, now = Date.now()) {
   const live = items.filter((i) => !i.doneAt && !isRecurring(i));
