@@ -52,5 +52,59 @@
    ]
   },
   "mutation": null
+ },
+ {
+  "date": "2026-12-02T21:28:07.683Z",
+  "sha": "8694e8b",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/46972845734",
+  "unit": {
+   "tests": 132,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 97.6,
+   "branches": 82.9
+  },
+  "e2e": {
+   "tests": 127,
+   "passed": 127,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 3.8,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "drag and drop › reorders rows inside a section, and the order sticks",
+     "file": "drag-drop.spec.ts",
+     "seconds": 6.8,
+     "flaky": false
+    },
+    {
+     "name": "quick capture › Esc, or Enter on an empty box, closes it without saving",
+     "file": "capture.spec.ts",
+     "seconds": 6.5,
+     "flaky": false
+    },
+    {
+     "name": "settings › Today extras › the energy check and time guesses are off until switched on, and stay on after a restart",
+     "file": "settings.spec.ts",
+     "seconds": 6.5,
+     "flaky": false
+    },
+    {
+     "name": "themes › a 7-day streak unlocks Sunset; Ocean stays locked; the pick survives a restart",
+     "file": "momentum.spec.ts",
+     "seconds": 6.1,
+     "flaky": false
+    },
+    {
+     "name": "AI breakdown (Anthropic API mocked) › with a key saved › breaks a project into a first move, and Use saves it as the first step",
+     "file": "ai.spec.ts",
+     "seconds": 6,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null
  }
 ]
