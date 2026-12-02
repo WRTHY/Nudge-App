@@ -1,6 +1,6 @@
 // Electron main process: one small window, a tray icon, and the local database.
 
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, shell, Notification, globalShortcut, screen, nativeTheme, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, shell, Notification, globalShortcut, screen, nativeTheme, safeStorage, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { openDatabase, localDay } = require('./db');
@@ -8,6 +8,11 @@ const { readWorkbookFile } = require('./importer');
 const { FocusTimer } = require('./timer');
 const { createUpdates, fetchLatestTag, isNewer, RELEASES_URL } = require('./updater');
 const ai = require('./ai');
+const { paintDot, DOT_COLORS } = require('./traydot');
+
+// Pure logic shared with the window (ES modules), loaded once the app is ready.
+let R = null; // rhythm.mjs
+let S = null; // scoring.mjs
 
 const VERSION = app.getVersion();
 
@@ -24,7 +29,7 @@ const VERSION = app.getVersion();
 // The portable .exe unpacks to a temp folder; this is the real file the user double-clicked.
 const PORTABLE_EXE = process.env.PORTABLE_EXECUTABLE_FILE || null;
 const exePath = () => PORTABLE_EXE || process.execPath;
-const baseTip = () => `Nudge ${VERSION}`;
+const baseTip = () => `Nudge ${VERSION}${trayTip}`;
 
 let win = null;
 let sessionId = null; // the focus session being timed, in the database
@@ -57,8 +62,17 @@ const ICON = path.join(__dirname, '..', '..', 'build', 'icon.png');
 const TRAY_ICON = path.join(__dirname, '..', '..', 'build', 'tray.png');
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 
-// Settings the window may change directly. Anything else goes through its own IPC call.
-const WINDOW_SETTINGS = new Set(['focusMinutes']);
+// Settings the window may change directly, each with a check. Anything else goes through its own IPC call.
+const isTime = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v));
+const WINDOW_SETTINGS = {
+  focusMinutes: (v) => [5, 10, 25].includes(v),
+  launch: (v) => typeof v === 'boolean',
+  projectTime: isTime,
+  windDown: (v) => typeof v === 'boolean',
+  windDownTime: isTime,
+  reviewDay: (v) => v === 0 || v === 1,
+  nudgeStyle: (v) => ['off', 'gentle', 'firm', 'auto'].includes(v),
+};
 
 function readSettings() {
   try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; }
@@ -209,9 +223,12 @@ function setStrip(on) {
   else if (stripWin) stripWin.close();
 }
 
+let trayBase = null; // the plain 16 px tray icon, before any warmth dot
+let trayTip = '';   // extra tooltip text from the warmth dot
+
 function createTray() {
-  const img = nativeImage.createFromPath(TRAY_ICON).resize({ width: 16, height: 16, quality: 'best' });
-  tray = new Tray(img);
+  trayBase = nativeImage.createFromPath(TRAY_ICON).resize({ width: 16, height: 16, quality: 'best' });
+  tray = new Tray(trayBase);
   tray.setToolTip(baseTip());
   const build = () => Menu.buildFromTemplate([
     { label: 'Show / hide', click: toggleWindow },
@@ -286,27 +303,86 @@ function updateMenuItem() {
   return { label: s.status === 'checking' ? 'Checking for updates…' : 'Check for updates', enabled: s.status !== 'checking', click: () => updates.check() };
 }
 
-/* ---------- if-then cues: a gentle reminder at the time you picked ---------- */
+/* ---------- nudges: if-then cues, the evening launch and the wind-down ----------
+   Every nudge is a quiet notification, never sent during a focus session, and each one is logged
+   with its style (gentle or firm) so the two can be compared. Nudges can be switched off. */
 
 const hhmm = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const showMain = () => { if (win) { win.show(); win.focus(); } };
+
+function notify({ title, body }) {
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title, body, icon: ICON, silent: true });
+  n.on('click', showMain);
+  n.show();
+}
+
+function todaysStyle(now = Date.now()) {
+  return R ? R.nudgeStyleFor(R.rhythmSettings(readSettings()).nudgeStyle, R.eveningDay(now)) : 'gentle';
+}
 
 function checkCues() {
   if (!db || timer.get()) return; // never interrupt a focus session
+  const style = todaysStyle();
+  if (!style) return;
   for (const it of db.cuesDue(hhmm())) {
-    if (!Notification.isSupported()) return;
-    const n = new Notification({
-      title: it.cue ? `${it.cue}: time for ${it.title}` : `Time for ${it.title}`,
-      body: it.nextStep ? `Start with: ${it.nextStep}` : 'Open Nudge and start 10 minutes. Starting is the win.',
-      icon: ICON,
-      silent: true,
-    });
-    n.on('click', () => { if (win) { win.show(); win.focus(); } });
-    n.show();
+    notify(R ? R.nudgeCopy('cue', style, { title: it.title, step: it.nextStep, cue: it.cue }) : { title: `Time for ${it.title}`, body: '' });
+    db.logNudge('cue', style, it.id, R ? R.eveningDay() : localDay(Date.now()));
   }
 }
-function scheduleCues() {
+
+// Seconds of no keyboard or mouse input before we treat the PC as unattended and hold the evening nudge.
+const AWAY_SECONDS = 120;
+
+/** Project time and wind-down: once an evening, when you're at the PC and not mid-session. */
+function checkEvening() {
+  if (!db || !R || !S || timer.get()) return;
+  const now = Date.now();
+  const settings = R.rhythmSettings(readSettings());
+  const day = R.eveningDay(now);
+  const card = R.eveningCard({ now, settings, moments: db.rhythm().moments, focusing: false });
+  if (!card || db.nudgeSent(card, day)) return;
+  const style = R.nudgeStyleFor(settings.nudgeStyle, day);
+  if (!style) return;
+  // Wait until you're back: a nudge into an empty room is wasted, and coming back is a natural start.
+  try { if (powerMonitor.getSystemIdleTime() > AWAY_SECONDS) return; } catch { /* not available: carry on */ }
+  let item = null;
+  if (card === 'launch') {
+    const snap = db.snapshot();
+    const inbox = snap.sections.find((x) => x.name === 'Inbox');
+    const items = inbox ? snap.items.filter((i) => i.sectionId !== inbox.id) : snap.items;
+    const pick = R.launchPick(S.suggest(items, snap.sections, now, { energy: snap.energy }), snap.sections);
+    item = pick ? pick.item : null;
+  }
+  db.logNudge(card, style, item ? item.id : null, day);
+  notify(R.nudgeCopy(card, style, { title: item ? item.title : '', step: item ? item.nextStep : '' }));
+  // Bring the window up without stealing focus from whatever you're doing.
+  if (win && !win.isVisible()) win.showInactive();
+  broadcast('refresh');
+}
+
+/** The tray icon gets a dot that warms up as your personal projects go quiet. */
+function updateTrayDot() {
+  if (!tray || !db || !R || !trayBase) return;
+  const snap = db.snapshot();
+  const w = R.trayWarmth(snap.items, snap.sections);
+  const { width, height } = trayBase.getSize();
+  const img = w.level
+    ? nativeImage.createFromBitmap(paintDot(trayBase.toBitmap(), width, height, DOT_COLORS[w.level]), { width, height })
+    : trayBase;
+  tray.setImage(img);
+  trayTip = w.level && w.item ? ` · ${w.item.title} quiet ${w.days} days` : '';
+  if (!timer.get()) tray.setToolTip(baseTip());
+}
+
+function tick() {
+  try { checkCues(); checkEvening(); updateTrayDot(); } catch (e) { console.error('tick', e); }
+}
+function scheduleTicks() {
   // Line up with the top of each minute, then check once a minute.
-  setTimeout(() => { checkCues(); setInterval(checkCues, 60 * 1000); }, (60 - new Date().getSeconds()) * 1000 + 500);
+  setTimeout(() => { tick(); setInterval(tick, 60 * 1000); }, (60 - new Date().getSeconds()) * 1000 + 500);
+  // Coming back to the PC after a break is a good moment for the evening launch.
+  try { powerMonitor.on('unlock-screen', () => setTimeout(tick, 2000)); powerMonitor.on('resume', () => setTimeout(tick, 5000)); } catch { /* fine */ }
 }
 
 function scheduleUpdateChecks() {
@@ -323,6 +399,7 @@ function registerIpc() {
     const res = await fn(...args);
     if (!READS.has(name)) {
       for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed() && w.webContents !== e.sender) w.webContents.send('refresh');
+      updateTrayDot();
     }
     return res;
   });
@@ -353,9 +430,19 @@ function registerIpc() {
     return saved;
   });
   handle('app:setSetting', (key, value) => {
-    if (!WINDOW_SETTINGS.has(key)) throw new Error(`Unknown setting ${key}`);
+    const ok = WINDOW_SETTINGS[key];
+    if (!ok) throw new Error(`Unknown setting ${key}`);
+    if (!ok(value)) throw new Error(`That isn't a valid value for ${key}`);
     return writeSettings({ [key]: value })[key];
   });
+  handle('db:markMoment', (kind, day) => db.markMoment(kind, day));
+  handle('db:unmarkMoment', (kind, day) => db.unmarkMoment(kind, day));
+  handle('db:addReward', (label, size) => db.addReward(label, size));
+  handle('db:updateReward', (id, fields) => db.updateReward(id, fields));
+  handle('db:deleteReward', (id) => db.deleteReward(id));
+  handle('db:enjoyReward', (id, on) => db.enjoyReward(id, on));
+  handle('db:setFelt', (sessionId, text) => db.setFelt(sessionId, text));
+  handle('db:markStuck', (itemId, reason, until) => db.markStuck(itemId, reason, until));
   handle('ai:status', () => ({ hasKey: aiKeys.has(), model: ai.MODEL }));
   handle('ai:setKey', (key) => aiKeys.set(key));
   handle('ai:clearKey', () => aiKeys.clear());
@@ -457,7 +544,9 @@ function start() {
     if (readSettings().strip !== false) createStrip();
     if (readSettings().startWithWindows) app.setLoginItemSettings({ openAtLogin: true, path: exePath() });
     scheduleUpdateChecks();
-    scheduleCues();
+    [R, S] = await Promise.all([import('../renderer/rhythm.mjs'), import('../renderer/scoring.mjs')]);
+    updateTrayDot();
+    scheduleTicks();
   });
   app.on('will-quit', () => globalShortcut.unregisterAll());
   app.on('before-quit', () => { quitting = true; if (sessionId && db) { db.endSession(sessionId); sessionId = null; } });
