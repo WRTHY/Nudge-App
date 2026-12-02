@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="zones.css">
   <link rel="stylesheet" href="start.css">
   <link rel="stylesheet" href="rhythm.css">
+  <link rel="stylesheet" href="momentum.css">
 </head>
 <body>
   <header class="top">
@@ -41,6 +42,7 @@
         <button data-m="export">Export backup…</button>
         <button data-m="review">Weekly review…</button>
         <button data-m="rhythm">Evenings &amp; rewards…</button>
+        <button data-m="momentum">Badges &amp; themes…</button>
         <button data-m="ai">AI helper…</button>
         <div class="menu-theme" role="radiogroup" aria-label="Theme">
           <span>Theme</span>
@@ -144,6 +146,16 @@
     </div>
   </div>
 
+  <div class="overlay" id="momentumPanel" data-testid="momentum-settings" hidden>
+    <div class="panel panel-wide">
+      <h2>Badges &amp; themes</h2>
+      <div id="momentumBody" class="mx-body"></div>
+      <div class="panel-actions"><button type="button" class="primary" id="momentumClose">Done</button></div>
+    </div>
+  </div>
+
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+  <button type="button" class="unlock" id="unlock" data-testid="unlock" role="status" hidden></button>
   <div class="toast" id="toast" data-testid="toast" hidden><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
   <script type="module" src="app.mjs"></script>
 </body>

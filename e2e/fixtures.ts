@@ -18,6 +18,16 @@ import { NudgePage } from './pages/NudgePage';
 
 const ROOT = path.resolve(__dirname, '..');
 
+/**
+ * Settings every test starts from. Anything that follows the clock, rotates by day or depends on
+ * past data is off: evening cards and nudges, daily variety, learned suggestions, celebrations
+ * (and the badge banner) and the evening AI check-in. A test turns on what it covers.
+ */
+export const E2E_SETTINGS = {
+  strip: false, theme: 'light', launch: false, windDown: false, nudgeStyle: 'off',
+  novelty: false, learning: false, celebrations: false, checkIn: false,
+};
+
 type Fixtures = {
   /** Wrapped in an object: Playwright would treat a bare function option as a fixture. Use `withData`. */
   seed: { build: SeedFn } | undefined;
@@ -76,11 +86,12 @@ async function finishRun(run: Run, failed: boolean, testInfo: TestInfo, label: s
 export const test = base.extend<Fixtures>({
   seed: [undefined, { option: true }],
   // Evening cards and nudges follow the real clock, so they're off unless a test turns them on.
-  settings: [{ strip: false, theme: 'light', launch: false, windDown: false, nudgeStyle: 'off' }, { option: true }],
+  settings: [{ ...E2E_SETTINGS }, { option: true }],
 
   dataDir: async ({ seed, settings }, use) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nudge-e2e-'));
-    fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(settings, null, 2));
+    // A test's settings go on top of the defaults, so turning one thing on keeps the rest steady.
+    fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ ...E2E_SETTINGS, ...settings }, null, 2));
     if (seed) await seedDatabase(dir, seed.build);
     await use(dir);
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

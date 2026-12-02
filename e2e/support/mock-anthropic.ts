@@ -38,6 +38,20 @@ export class MockAnthropic {
     });
   }
 
+  /** Reply to the next call with an evening check-in: a line, and (at the end) a next step. */
+  replyWithCheckIn(message: string, step = '', opts: { delayMs?: number } = {}) {
+    this.queue.push({
+      status: 200,
+      delayMs: opts.delayMs,
+      body: {
+        id: 'msg_mock', type: 'message', role: 'assistant', model: 'mock',
+        content: [{ type: 'text', text: JSON.stringify({ message, step }) }],
+        stop_reason: 'end_turn', stop_sequence: null,
+        usage: { input_tokens: 10, output_tokens: 10 },
+      },
+    });
+  }
+
   /** Reply to the next call with an API error (e.g. 401 bad key, 429 rate limit). */
   replyWithError(status: number, message = 'mock error') {
     this.queue.push({ status, body: { type: 'error', error: { type: 'api_error', message } } });

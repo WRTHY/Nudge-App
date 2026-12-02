@@ -59,7 +59,7 @@ Starting is the hardest part, so the Up next card is built around the first two 
 
 **Break it down for me** on the Up next card asks Claude for one first move you could do in under two minutes, plus up to four small next steps. **Use as first step** saves it as the project's next tiny step.
 
-It's off until you add your own Anthropic API key under **⋯ → AI helper**. The key is encrypted with Windows' data protection (Electron `safeStorage`) and stored as `ai-key.bin` in the data folder, never in `settings.json` or the backup. Only the project's title, its section name and its current first step are sent; nothing else leaves your machine. The code is in [`src/main/ai.js`](src/main/ai.js).
+It's off until you add your own Anthropic API key under **⋯ → AI helper**. The key is encrypted with Windows' data protection (Electron `safeStorage`) and stored as `ai-key.bin` in the data folder, never in `settings.json` or the backup. Only the project's title, its section name and its current first step are sent; nothing else leaves your machine. The evening check-in (below) sends a little more, listed there. The code is in [`src/main/ai.js`](src/main/ai.js).
 
 ## Evenings, rewards and the week
 
@@ -74,6 +74,19 @@ The daily and weekly loop around the work. Times, nudges and the reward menu are
 - **Welcome back:** a project you dropped two weeks or more ago comes back as a **fresh start**, with no day count, and asks for the smallest way back in.
 - **Warming tray dot:** the tray icon gets a dot that turns amber, orange, then red as your quietest personal project goes 3, 7 and 14 days untouched. Hover the icon to see which one.
 - **Nudges:** quiet notifications at project time, wind-down and your if-then cues. The evening ones wait until you're at the PC, and none are sent during a focus session. Choose **Off**, **Gentle**, **Firm** or **Compare both**, which alternates by day and logs whether a session started within the hour. After two weeks the weekly review says which style gets you started more.
+
+## Momentum: steps, badges and patterns
+
+The things that keep a project moving once it has started. Themes, badges, the playlist and the switches for this section are under **⋯ → Badges & themes**.
+
+- **Steps and milestones:** open a project to split it into small steps, and star the big moments as milestones. The row and Up next show a progress bar, and Up next names the next milestone. The first open step becomes the project's "Start with" step, and ticking it (from the edit panel, or **Done** next to it on Up next) moves on to the next one. Ticking a step counts as working on the project that day. A milestone goes into the week's journal, so it shows up in **This week** and on the Trends timeline.
+- **Celebrations:** a short burst of colour when you tick something, finish a session or reach a milestone. No sounds. It follows Windows' reduce-motion setting.
+- **Badges and themes:** eleven badges for things like your first focus session, a 7-day streak, five milestones or an hour of focus in a day, each with its progress. A new one is announced once. Some unlock a colour theme (Sunset, Ocean, Forest, Midnight) to swap the violet for.
+- **Music for dull tasks:** paste a playlist link (Spotify, Apple Music, YouTube). Mark a project **Play my playlist when I start this** and the playlist opens when its session starts. Answering **Boring** on the stuck card marks it for you.
+- **Evening check-in** (needs the AI helper): after project time, a session starts with one line from Claude built on your first step (and how last time felt), plus a box for what you want done by the bell. When it ends, a line on what you did and a suggested next step you can use. It sends the project's title, section and first step, today's energy, the session length, your aim for it and your last "how did it feel" line.
+- **Learning:** Nudge looks at the last three months: when each section usually moves, on which energy levels, and what you pass on at this time of day. A section with a clear pattern gets a nudge up at its usual time ("Music usually moves after 10 pm"), and something you keep passing on at this hour drops. It needs at least eight moves in a section before it counts. Turn it off under **Extras**.
+- **Insights:** on Trends, a few plain findings, like when each section moves, your busiest weekday, whether you keep going past the timer, and how your guesses compare with how long things take.
+- **Daily variety:** the Up next label, the word shown while focusing, the focus timer's look (ring, bar or big digits) and the hero card's texture rotate from day to day, so the app doesn't go stale. The layout and buttons stay where they are. Turn it off under **Extras**.
 
 ## This week and Trends
 
@@ -198,6 +211,9 @@ src/renderer/start.css  Styles for the Phase 1 "help with starting" features
 src/renderer/rhythm.mjs Pure logic for evenings, rewards, the weekly review, stuck, nudges and the tray dot
 src/renderer/rhythm-ui.mjs  The evening cards, weekly review and Evenings & rewards panels
 src/renderer/rhythm.css Styles for the Phase 2 "rhythm" features
+src/renderer/momentum.mjs  Pure logic for steps, badges and themes, learning, insights and daily variety
+src/renderer/momentum-ui.mjs  Steps editor, celebrations, Badges & themes panel, evening check-in, insights card
+src/renderer/momentum.css  Styles for the Phase 3 "momentum" features and the colour themes
 src/main/traydot.js     Paints the warmth dot on the tray icon
 src/renderer/stats.mjs  Pure maths for measurements and trends
 test/                   node:test unit suites

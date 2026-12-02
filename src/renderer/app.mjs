@@ -5,13 +5,15 @@ import { sectionRows, isManual, moveId } from './order.mjs';
 import { parseSmart, guessSection, completions, suggestedTasks } from './smart.mjs';
 import { createRhythm } from './rhythm-ui.mjs';
 import { isStuck, isWelcomeBack, STUCK_REASONS, NOT_NOW_DAYS } from './rhythm.mjs';
+import { createMomentum } from './momentum-ui.mjs';
+import { suggestOptions, momentumSettings } from './momentum.mjs';
 
 const api = window.tracker;
 const $ = (id) => document.getElementById(id);
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-let state = { sections: [], items: [], energy: null, sessions: [], rhythm: { moments: [], rewards: [], earned: [], nudges: [] } };
+let state = { sections: [], items: [], energy: null, sessions: [], steps: [], rhythm: { moments: [], rewards: [], earned: [], nudges: [] }, momentum: { touches: [], skips: [], energy: [], unlocks: [], totals: {} } };
 let settings = {};         // settings.json, as the main process last gave it
 let focusMinutes = 10;     // last length you picked for a focus session
 let chosenLength = null;   // a length picked on the card wins over the energy default for that start
@@ -21,7 +23,7 @@ const aiResult = {};       // item id -> { first, next } | { loading } | { error
 const FOCUS_LENGTHS = [5, 10, 25];
 const GUESSES = [[15, '15m'], [30, '30m'], [60, '1h'], [120, '2h+']];
 const ENERGY = [['low', 'Low'], ['ok', 'OK'], ['high', 'Charged']];
-const opts = () => ({ energy: state.energy });
+const opts = () => suggestOptions(state, settings);
 /** Low energy defaults to the shortest session; otherwise the last length you used. */
 const sessionLength = () => (state.energy === 'low' ? 5 : focusMinutes);
 const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
@@ -38,7 +40,7 @@ let undoFn = null;
 let toastTimer = 0;
 
 let tab = 'today';
-const life = createLife({ api, getProjects: () => state, toast: (m) => toast(m) });
+const life = createLife({ api, getProjects: () => state, toast: (m) => toast(m), trendsExtra: () => momentum.insightsHtml() });
 const rhythm = createRhythm({
   api, act, toast, load, render, askAi, notInbox: (items) => notInbox(items),
   getState: () => state,
@@ -50,13 +52,23 @@ const rhythm = createRhythm({
   aiHtml: (item) => (aiResult[item.id] ? aiHtml(aiResult[item.id]) : ''),
   clearAi: (item) => { delete aiResult[item.id]; },
   saveStep: (item, text) => act(() => api.updateItem(item.id, { nextStep: text })),
+  suggestOpts: () => opts(),
+});
+const momentum = createMomentum({
+  api, act, toast, load, render, notInbox: (items) => notInbox(items), cleanErr,
+  getState: () => state,
+  getSettings: () => settings,
+  setSetting: async (key, value) => { settings = { ...settings, [key]: await api.setSetting(key, value) }; },
+  aiReady: () => aiReady,
 });
 let stepEditFor = null; // item id: open the "change first step" box on Up next (after "Too big" without AI)
 
 async function load() {
   state = await api.snapshot();
+  momentum.applyLook();
   render();
   if (tab !== 'today') { await life.load(); renderTab(); }
+  momentum.checkBadges();
 }
 
 function renderTab() {
@@ -195,10 +207,12 @@ const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 
 
 function renderFocus(el, item) {
   const done = focus.finished;
-  el.className = `next focus${done ? ' fresh' : ''}`;
-  el.innerHTML = `<div class="next-label"><span>${done ? `${focus.minutes} minutes done. That's a win.` : 'Focusing'}</span><span class="chip">${done ? 'Logged for today' : 'Counts already'}</span></div>
+  const look = momentum.look();
+  el.className = `next focus mode-${look.mode}${done ? ' fresh' : ''}`;
+  el.innerHTML = `<div class="next-label"><span>${done ? `${focus.minutes} minutes done. That's a win.` : look.focusLabel}</span><span class="chip">${done ? 'Logged for today' : 'Counts already'}</span></div>
     <p class="next-title"></p>
     ${item && item.nextStep ? '<div class="step"><span class="step-label">Start with</span><span class="step-text"></span></div>' : ''}
+    ${momentum.focusCheckInHtml(focus.itemId)}
     <div class="clock" id="clockRing" data-testid="focus-clock"><span class="clock-face"><span class="clock-label">Focus</span><b id="clock">${done ? 'Done' : mmss(focus.remainingMs)}</b></span><div class="clock-bar"><i id="clockBar"></i></div></div>
     <div class="next-actions">
       ${done
@@ -207,14 +221,17 @@ function renderFocus(el, item) {
     </div>`;
   el.querySelector('.next-title').textContent = focus.title;
   if (item && item.nextStep) el.querySelector('.step-text').textContent = item.nextStep;
+  momentum.wireFocusCheckIn(el);
   tickClock();
   el.querySelector('[data-f=extend]').onclick = () => api.timer.extend(10);
   el.querySelector('[data-f=stop]').onclick = async () => {
     const id = focus.itemId;
     focus = null;
     askStep = id; // leave yourself a step for next time
-    await api.timer.stop();
-    load();
+    const ended = await api.timer.stop();
+    momentum.celebrate('session', el);
+    await load();
+    if (ended) momentum.endCheckIn(id, ended.workedMin);
   };
 }
 
@@ -243,6 +260,7 @@ function renderNext(sections, items) {
       <p class="next-title"></p>
       ${worked ? `<p class="next-why worked">You worked ${fmtMin(worked)}.${vs}</p>` : ''}
       ${earned.length ? `<p class="earned-now" data-testid="session-reward">You earned ${earned.map((r) => `<b>${esc(r.label)}</b>`).join(' and ')}. Go enjoy it.</p>` : ''}
+      ${momentum.afterCheckInHtml(asked.id)}
       <form class="step-form" id="stepForm" data-testid="next-step-form">
         <label for="stepInput">What's the next tiny step? Make it something you could start in two minutes.</label>
         <input id="stepInput" maxlength="140" placeholder="e.g. Open the session and listen to the chorus once">
@@ -251,20 +269,25 @@ function renderNext(sections, items) {
       </form>`;
     el.querySelector('.next-title').textContent = asked.title;
     const input = el.querySelector('#stepInput');
-    input.value = asked.nextStep || '';
+    const typed = renderNext.draft && renderNext.draft.id === asked.id ? renderNext.draft.value : null;
+    input.value = typed ?? asked.nextStep ?? '';
+    input.oninput = () => { renderNext.draft = { id: asked.id, value: input.value }; };
+    momentum.wireAfterCheckIn(el, input);
     input.focus();
-    input.select();
+    if (typed == null) input.select();
     el.querySelector('#stepForm').onsubmit = (e) => {
       e.preventDefault();
       const v = input.value;
       const felt = el.querySelector('#feltInput')?.value.trim();
       askStep = null;
+      renderNext.draft = null;
+      momentum.clearCheckIn();
       act(async () => {
         await api.updateItem(asked.id, { nextStep: v });
         if (felt && last) await api.setFelt(last.id, felt);
       });
     };
-    el.querySelector('#stepSkip').onclick = () => { askStep = null; render(); };
+    el.querySelector('#stepSkip').onclick = () => { askStep = null; renderNext.draft = null; momentum.clearCheckIn(); render(); };
     return;
   }
   const [top] = suggest(notInbox(items), sections, Date.now(), opts());
@@ -288,12 +311,13 @@ function renderNext(sections, items) {
   const ai = aiResult[item.id];
   const cueLine = item.cue || item.cueTime ? '<p class="cue-line">When: <span class="cue-text"></span></p>' : '';
   el.className = `next ${welcome ? 'welcome' : freshness(item)}`;
-  el.innerHTML = `<div class="next-label"><span>${welcome ? 'Welcome back' : 'Up next'}</span><span class="chip"></span></div>
+  const cur = momentum.currentStep(item);
+  el.innerHTML = `<div class="next-label"><span>${welcome ? 'Welcome back' : momentum.look().label}</span>${item.music && momentumSettings(settings).playlist ? '<span class="music-on" title="Your playlist opens when you start" data-testid="music-on">♪ Playlist</span>' : ''}<span class="chip"></span></div>
     <p class="next-title"></p>
     <p class="next-why"></p>
     ${cueLine}
     <div class="step${needsStep ? ' ask' : ''}" data-step>${item.nextStep
-      ? '<span class="step-label">Start with</span><span class="step-text"></span><button class="link" data-a="editStep">Change</button>'
+      ? `<span class="step-label">Start with</span><span class="step-text"></span>${cur ? '<button class="link" data-a="tickStep" aria-label="Tick off this step">Done</button>' : ''}<button class="link" data-a="editStep">Change</button>`
       : needsStep
         ? `<form class="step-ask"><label for="firstStep">${welcome ? "What's the smallest way back in?" : "First, what's a 2-minute first move?"}</label>
             <div class="step-inline"><input id="firstStep" maxlength="140" placeholder="${music ? 'e.g. Open the session. That&#39;s it.' : 'Something you could start in two minutes'}"><button class="btn-sm primary">Save</button></div>
@@ -301,6 +325,7 @@ function renderNext(sections, items) {
         : '<button class="link" data-a="editStep">+ Add a tiny first step</button>'}
       ${aiReady && item.kind !== 'task' ? '<button type="button" class="link ai-link" data-a="ai">Break it down for me</button>' : ''}</div>
     ${ai ? aiHtml(ai) : ''}
+    ${momentum.upNextProgressHtml(item)}
     <div class="next-meter">${welcome ? '<span class="fresh-start">Fresh start</span>' : `<b>${d ?? daysSince(item.createdAt)}</b><span>${d == null ? 'days since you added it' : d === 1 ? 'day since you touched it' : 'days since you touched it'}</span>`}
       <span class="guess" role="group" aria-label="Optional: guess how long this takes"><span>Guess</span>${GUESSES.map(([m, l]) => `<button type="button" class="chip-btn" data-guess="${m}" aria-pressed="${guess === m}">${l}</button>`).join('')}</span></div>
     <div class="next-actions">
@@ -328,6 +353,8 @@ function renderNext(sections, items) {
     inp.onkeydown = (e) => { if (e.key === 'Escape') render(); };
   };
   el.querySelector('[data-a=editStep]')?.addEventListener('click', editStep);
+  el.querySelector('[data-a=tickStep]')?.addEventListener('click', (e) => momentum.toggleStep(cur.id, true, e.currentTarget));
+  momentum.sizeBars(el);
   if (stepEditFor === item.id) { stepEditFor = null; if (item.nextStep) editStep(); }
   el.querySelector('[data-a=ai]')?.addEventListener('click', () => askAi(item, sec));
   el.querySelectorAll('[data-use-step]').forEach((b) => { b.onclick = () => { delete aiResult[item.id]; saveStep(b.dataset.useStep); }; });
@@ -340,7 +367,7 @@ function renderNext(sections, items) {
       render();
     };
   });
-  el.querySelector('[data-a=touch]').onclick = () => { if (item.kind !== 'task') askStep = item.id; touch(item); };
+  el.querySelector('[data-a=touch]').onclick = (e) => { if (item.kind !== 'task') askStep = item.id; touch(item, e.currentTarget); };
   el.querySelector('[data-a=start]').onclick = () => startFocus(item, mins, guess);
   el.querySelector('[data-a=pass]').onclick = async () => {
     const skipId = await api.skip(item.id);
@@ -359,7 +386,8 @@ async function startFocus(item, mins, g = null) {
   guess = null;
   chosenLength = null;
   focus = await api.timer.start(item.id, item.title, mins, g);
-  load();
+  await load();
+  momentum.beginCheckIn(item, mins);
 }
 
 /** Passed on three times: ask once what's in the way, and offer a fix for each answer. */
@@ -387,7 +415,13 @@ function renderStuck(el, item, sec) {
         if (aiReady && item.kind !== 'task') { askAi(item, sec); toast('Asking for a smaller first move.'); }
         else { stepEditFor = item.id; render(); toast('Make the first step so small it feels silly.'); }
       }
-      if (why === 'boring') { chosenLength = 5; render(); toast('Make it a race: 5 minutes, then you are free to stop.'); }
+      if (why === 'boring') {
+        chosenLength = 5;
+        // Music pairing: a dull one gets your playlist when it starts.
+        if (momentumSettings(settings).playlist && !item.music) await act(() => api.updateItem(item.id, { music: true }));
+        else render();
+        toast(`Make it a race: 5 minutes${momentumSettings(settings).playlist ? ' with your playlist on' : ''}, then you are free to stop.`);
+      }
     };
   });
 }
@@ -428,7 +462,7 @@ $('routines').addEventListener('click', (e) => {
   const row = e.target.closest('.routine');
   if (!a || !row) return;
   const item = state.items.find((i) => i.id === Number(row.dataset.id));
-  if (item) touch(item);
+  if (item) touch(item, a);
 });
 
 const inboxId = () => state.sections.find((s) => s.name === 'Inbox')?.id;
@@ -478,6 +512,7 @@ function renderSections(sections, items) {
   }).join('');
   // Warmth goes through the CSSOM: the page's CSP doesn't allow inline style attributes.
   for (const row of document.querySelectorAll('#sections .row[data-warm]')) row.style.setProperty('--warm', row.dataset.warm);
+  momentum.sizeBars($('sections'));
   const r = document.querySelector('[data-rename]');
   if (r) { r.focus(); r.select(); }
   markDropped();
@@ -492,7 +527,7 @@ function rowHtml(i, sections) {
   const cue = i.cue || i.cueTime ? `<span class="row-cue">When: ${esc([i.cue, timeLabel(i.cueTime)].filter(Boolean).join(' · '))}</span>` : '';
   let h = `<div class="row" data-testid="item-row" draggable="${openItem === i.id ? 'false' : 'true'}" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}" data-warm="${warm.toFixed(2)}">
     <span class="dot"></span>
-    <span class="title" data-a="open">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}${i.kind === 'task' ? '<span class="tag">one-off</span>' : ''}${rs ? `<span class="tag rep">${esc(repeatLabel(i))}</span>` : ''}${i.parked ? '<span class="tag parked">parked</span>' : ''}${isFocus(i) ? '<span class="tag focus">focus</span>' : ''}${i.nextStep ? `<span class="row-step">${esc(i.nextStep)}</span>` : ''}${cue}</span>
+    <span class="title" data-a="open">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}${i.kind === 'task' ? '<span class="tag">one-off</span>' : ''}${rs ? `<span class="tag rep">${esc(repeatLabel(i))}</span>` : ''}${i.parked ? '<span class="tag parked">parked</span>' : ''}${isFocus(i) ? '<span class="tag focus">focus</span>' : ''}${i.nextStep ? `<span class="row-step">${esc(i.nextStep)}</span>` : ''}${cue}${momentum.rowProgressHtml(i)}</span>
     <span class="age" title="${i.touches30} days worked in the last 30">${age}</span>
     <button class="check${on ? ' on' : ''}" data-a="touch" aria-label="${i.kind === 'task' ? 'Mark done' : 'Did it today'}" title="${i.kind === 'task' ? 'Done' : d === 0 ? 'Undo today' : 'Did it today'}">${CHECK}</button>`;
   if (openItem === i.id) {
@@ -503,6 +538,8 @@ function rowHtml(i, sections) {
       <select data-f="sectionId" aria-label="Section">${sections.map((s) => `<option value="${s.id}"${s.id === i.sectionId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
       <select data-f="kind" aria-label="Kind"><option value="project"${i.kind !== 'task' && !rs ? ' selected' : ''}>Ongoing</option><option value="task"${i.kind === 'task' ? ' selected' : ''}>One-off</option><option value="repeat"${rs ? ' selected' : ''}>Repeats</option></select>
       ${rs ? `<div class="days" role="group" aria-label="Repeat on">${daysHtml(repeatDays(i))}</div>` : ''}
+      ${i.kind !== 'task' && !rs ? momentum.stepsEditHtml(i) : ''}
+      ${i.kind !== 'task' ? `<label class="music-pick"><input type="checkbox" data-f="music"${i.music ? ' checked' : ''}> Play my playlist when I start this${momentumSettings(settings).playlist ? '' : ' (add one under ⋯ → Badges &amp; themes)'}</label>` : ''}
       <button class="small" data-a="priority">${i.priority ? 'Remove priority' : 'Mark priority'}</button>
       ${i.kind !== 'task' && !rs ? `<button class="small" data-a="park" title="Parked projects stay on the list but are never suggested">${i.parked ? 'Unpark' : 'Park'}</button>` : ''}
       <button class="small danger" data-a="delete">Delete</button>
@@ -609,10 +646,11 @@ function markDropped() {
 
 /* ---------- actions ---------- */
 
-function touch(item) {
+function touch(item, anchor = null) {
   if (isRecurring(item)) {
     const st = routineStatus(item);
     if (st && st.done && daysSince(item.lastTouched) === 0) { act(() => api.untouchToday(item.id)); return; }
+    momentum.celebrate('touch', anchor);
     act(() => api.touch(item.id));
     toast(`Done: ${item.title}`, () => api.untouchToday(item.id));
     return;
@@ -621,6 +659,7 @@ function touch(item) {
     act(() => api.untouchToday(item.id));
     return;
   }
+  momentum.celebrate('touch', anchor);
   act(() => api.touch(item.id));
   toast(item.kind === 'task' ? `Done: ${item.title}` : `Logged: ${item.title}`, () => api.untouchToday(item.id));
 }
@@ -806,7 +845,7 @@ $('sections').addEventListener('click', (e) => {
   const item = state.items.find((i) => i.id === Number(row.dataset.id));
   if (!item) return;
   switch (a.dataset.a) {
-    case 'touch': touch(item); break;
+    case 'touch': touch(item, a); break;
     case 'open': openItem = openItem === item.id ? null : item.id; render(); break;
     case 'priority': act(() => api.updateItem(item.id, { priority: item.priority ? 0 : 1 })); break;
     case 'park': act(() => api.updateItem(item.id, { parked: !item.parked })); toast(item.parked ? `Unparked ${item.title}` : `Parked ${item.title}. It won't be suggested.`); break;
@@ -816,15 +855,17 @@ $('sections').addEventListener('click', (e) => {
 
 async function deleteItem(item) {
   const touches = await api.touchesFor(item.id);
+  const steps = (state.steps || []).filter((s) => s.itemId === item.id);
   openItem = null;
   act(() => api.deleteItem(item.id));
-  toast(`Deleted ${item.title}`, () => api.restoreItem(item, touches));
+  toast(`Deleted ${item.title}`, () => api.restoreItem(item, touches, steps));
 }
 
 $('sections').addEventListener('change', (e) => {
   const f = e.target.dataset.f;
   const row = e.target.closest('.row');
   if (!f || !row) return;
+  if (f === 'music') { act(() => api.updateItem(Number(row.dataset.id), { music: e.target.checked })); return; }
   let v = e.target.value.trim();
   if (f === 'nextStep' || f === 'cue' || f === 'cueTime') { act(() => api.updateItem(Number(row.dataset.id), { [f]: v })); return; }
   if (!v) return;
@@ -863,6 +904,7 @@ $('menu').addEventListener('click', async (e) => {
   if (m === 'ai') openAi();
   if (m === 'review') rhythm.openReview();
   if (m === 'rhythm') rhythm.openSettings();
+  if (m === 'momentum') momentum.openPanel();
   if (m === 'import') {
     try {
       const res = await api.importCalendar();
@@ -951,7 +993,7 @@ $('pin').onclick = async () => {
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') { e.preventDefault(); $('addText').focus(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); openDump(); }
-  if (e.key === 'Escape') { $('dump').hidden = true; $('aiPanel').hidden = true; rhythm.closeAll(); }
+  if (e.key === 'Escape') { $('dump').hidden = true; $('aiPanel').hidden = true; rhythm.closeAll(); momentum.closeAll(); }
 });
 
 /* ---------- brain dump: empty your head, sort it later ---------- */
@@ -1013,6 +1055,7 @@ let clockKey = '';
 setInterval(() => { const k = rhythm.clockKey(!!focus); if (k !== clockKey) { clockKey = k; load(); } }, 60 * 1000);
 startup.push(api.settings().then((s) => {
   settings = s || {};
+  momentum.applyLook();
   $('pin').setAttribute('aria-pressed', String(!!s.alwaysOnTop));
   if (FOCUS_LENGTHS.includes(s.focusMinutes)) { focusMinutes = s.focusMinutes; render(); }
 }));

@@ -17,7 +17,7 @@ function applyWidths(el) {
 
 const shortDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-export function createLife({ api, getProjects, toast }) {
+export function createLife({ api, getProjects, toast, trendsExtra = () => '' }) {
   let data = { metrics: [], entries: [], journal: [], touchDays: [] };
   let week = weekOf(dayKey());
   let year = Number(dayKey().slice(0, 4));
@@ -270,7 +270,7 @@ export function createLife({ api, getProjects, toast }) {
     el.innerHTML = `
       <div class="trend-head"><h2>Trends</h2>
         <select class="field" id="trendYear" aria-label="Year">${years.map((y) => `<option${y === year ? ' selected' : ''}>${y}</option>`).join('')}</select></div>
-      ${routineCard}${groupCards}${cards || '<section class="panel"><p class="empty-state">Add a measurement on This week, or import your Year Calendar from the ⋯ menu, and your trends will show up here.</p></section>'}
+      ${trendsExtra()}${routineCard}${groupCards}${cards || '<section class="panel"><p class="empty-state">Add a measurement on This week, or import your Year Calendar from the ⋯ menu, and your trends will show up here.</p></section>'}
       ${heat}${timeline}`;
     applyWidths(el);
     el.querySelector('#trendYear').onchange = (e) => { year = Number(e.target.value); renderTrends(el); };

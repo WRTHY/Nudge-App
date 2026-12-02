@@ -136,6 +136,24 @@ const MIGRATIONS = [
    ALTER TABLE sessions ADD COLUMN felt TEXT;
    ALTER TABLE items ADD COLUMN focus_week TEXT;
    ALTER TABLE items ADD COLUMN parked INTEGER NOT NULL DEFAULT 0;`,
+  // 8: Phase 3 "Momentum". Projects split into small steps (some of them milestones), badges you've
+  // unlocked, what you meant to do in a session (for the AI check-in), and a "play music" flag on items.
+  `CREATE TABLE steps (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+     title TEXT NOT NULL,
+     milestone INTEGER NOT NULL DEFAULT 0,
+     position INTEGER NOT NULL DEFAULT 0,
+     done_at INTEGER,
+     created_at INTEGER NOT NULL
+   );
+   CREATE INDEX steps_item ON steps(item_id, position);
+   CREATE TABLE unlocks (
+     key TEXT PRIMARY KEY,
+     at INTEGER NOT NULL
+   );
+   ALTER TABLE sessions ADD COLUMN intent TEXT;
+   ALTER TABLE items ADD COLUMN music INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 /** Starter reward menu, so the idea is visible from day one. Rename or delete them in Evenings & rewards. */
@@ -277,7 +295,7 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         SELECT i.id, i.section_id AS sectionId, i.title, i.kind, i.priority,
                i.created_at AS createdAt, i.done_at AS doneAt, i.snoozed_until AS snoozedUntil,
                i.repeat_days AS repeatDays, i.next_step AS nextStep, i.position,
-               i.cue, i.cue_time AS cueTime, i.focus_week AS focusWeek, i.parked,
+               i.cue, i.cue_time AS cueTime, i.focus_week AS focusWeek, i.parked, i.music,
                (SELECT MAX(at) FROM skips k WHERE k.item_id = i.id) AS lastSkipped,
                (SELECT MAX(at) FROM stuck k WHERE k.item_id = i.id) AS lastStuck,
                (SELECT COUNT(*) FROM skips k WHERE k.item_id = i.id AND k.at > ?) AS skips14,
@@ -289,9 +307,116 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       const today = localDay(now());
       const energy = one('SELECT level FROM energy WHERE day = ?', [today])?.level || null;
       const sessions = all(`SELECT id, item_id AS itemId, started_at AS startedAt, ended_at AS endedAt,
-                                   planned_min AS plannedMin, guess_min AS guessMin, energy, felt
+                                   planned_min AS plannedMin, guess_min AS guessMin, energy, felt, intent
                             FROM sessions WHERE ended_at IS NOT NULL AND started_at > ? ORDER BY started_at DESC LIMIT 300`, [now() - 60 * 86400000]);
-      return { sections, items, energy, sessions, rhythm: api.rhythm() };
+      const steps = all(`SELECT id, item_id AS itemId, title, milestone, position, done_at AS doneAt
+                         FROM steps ORDER BY item_id, position, id`);
+      return { sections, items, energy, sessions, steps, rhythm: api.rhythm(), momentum: api.momentum() };
+    },
+
+    /* ---------- Phase 3: momentum ---------- */
+
+    /** What the insights, learned suggestions and badges need: when things moved, skips, energy, unlocks. */
+    momentum() {
+      const since = now() - 120 * 86400000;
+      return {
+        touches: all(`SELECT t.item_id AS itemId, i.section_id AS sectionId, t.day, t.at
+                      FROM touches t JOIN items i ON i.id = t.item_id WHERE t.at > ? ORDER BY t.at`, [since]),
+        skips: all('SELECT item_id AS itemId, day, at, energy FROM skips WHERE at > ? ORDER BY at', [since]),
+        energy: all('SELECT day, level FROM energy WHERE day >= ? ORDER BY day', [localDay(since)]),
+        unlocks: all('SELECT key, at FROM unlocks ORDER BY at'),
+        totals: {
+          sessions: one('SELECT COUNT(*) AS n FROM sessions WHERE ended_at IS NOT NULL').n,
+          lateSessions: all('SELECT started_at AS s FROM sessions WHERE ended_at IS NOT NULL')
+            .filter((x) => { const h = new Date(x.s).getHours(); return h >= 22 || h < 4; }).length,
+          milestones: one('SELECT COUNT(*) AS n FROM steps WHERE milestone = 1 AND done_at IS NOT NULL').n,
+          steps: one('SELECT COUNT(*) AS n FROM steps WHERE done_at IS NOT NULL').n,
+          reviews: one("SELECT COUNT(*) AS n FROM moments WHERE kind = 'review'").n,
+          bestDayMin: Math.max(0, ...Object.values(all('SELECT started_at AS s, ended_at AS e FROM sessions WHERE ended_at IS NOT NULL')
+            .reduce((m, x) => { const d = localDay(x.s); m[d] = (m[d] || 0) + Math.round((x.e - x.s) / 60000); return m; }, {}))),
+        },
+      };
+    },
+
+    /** Add a step to a project. The first open step becomes its "start with" step if it has none. */
+    addStep(itemId, title, milestone = false) {
+      title = String(title || '').trim().slice(0, 140);
+      if (!title) throw new Error('Name the step');
+      return tx(() => {
+        const pos = one('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM steps WHERE item_id = ?', [itemId]).p;
+        run('INSERT INTO steps (item_id, title, milestone, position, created_at) VALUES (?, ?, ?, ?, ?)', [itemId, title, milestone ? 1 : 0, pos, now()]);
+        const id = lastId();
+        if (!milestone) run('UPDATE items SET next_step = ? WHERE id = ? AND next_step IS NULL', [title, itemId]);
+        return id;
+      });
+    },
+    updateStep(id, fields) {
+      const sets = [], vals = [];
+      if ('title' in fields) {
+        const t = String(fields.title || '').trim().slice(0, 140);
+        if (!t) throw new Error('Name the step');
+        sets.push('title = ?'); vals.push(t);
+      }
+      if ('milestone' in fields) { sets.push('milestone = ?'); vals.push(fields.milestone ? 1 : 0); }
+      if (sets.length) tx(() => run(`UPDATE steps SET ${sets.join(', ')} WHERE id = ?`, [...vals, id]));
+    },
+    deleteStep(id) {
+      tx(() => run('DELETE FROM steps WHERE id = ?', [id]));
+    },
+    /**
+     * Tick a step (or untick it). Ticking counts as working on the project today, moves its
+     * "start with" step on to the next open one, and a milestone goes into this week's journal.
+     * Returns { milestone, itemTitle, done, left } so the window can celebrate.
+     */
+    toggleStep(id, done = true) {
+      const st = one('SELECT s.id, s.item_id AS itemId, s.title, s.milestone, s.done_at AS doneAt, i.title AS itemTitle, i.next_step AS nextStep FROM steps s JOIN items i ON i.id = s.item_id WHERE s.id = ?', [id]);
+      if (!st) throw new Error('No such step');
+      return tx(() => {
+        const t = now();
+        const day = localDay(t);
+        if (!done) {
+          run('UPDATE steps SET done_at = NULL WHERE id = ?', [id]);
+        } else if (st.doneAt == null) {
+          run('UPDATE steps SET done_at = ? WHERE id = ?', [t, id]);
+          if (!one('SELECT 1 AS x FROM touches WHERE item_id = ? AND day = ?', [st.itemId, day])) {
+            run('INSERT INTO touches (item_id, day, at) VALUES (?, ?, ?)', [st.itemId, day, t]);
+          }
+          if (st.milestone) {
+            const week = weekOf(day);
+            run('INSERT OR IGNORE INTO journal (week) VALUES (?)', [week]);
+            const cur = one('SELECT milestone FROM journal WHERE week = ?', [week]).milestone || '';
+            const line = `${st.title} (${st.itemTitle})`;
+            run('UPDATE journal SET milestone = ?, source = NULL WHERE week = ?', [(cur ? `${cur}\n${line}` : line).slice(0, 500), week]);
+          }
+          if (st.nextStep == null || st.nextStep === st.title) {
+            const next = one('SELECT title FROM steps WHERE item_id = ? AND done_at IS NULL AND milestone = 0 ORDER BY position, id LIMIT 1', [st.itemId]);
+            run('UPDATE items SET next_step = ? WHERE id = ?', [next ? next.title : null, st.itemId]);
+          }
+        }
+        const left = one('SELECT COUNT(*) AS n FROM steps WHERE item_id = ? AND done_at IS NULL', [st.itemId]).n;
+        return { milestone: !!st.milestone, itemTitle: st.itemTitle, title: st.title, done: !!done, left };
+      });
+    },
+
+    /** Record badges the first time they're earned. Returns the keys that are new. */
+    unlock(keys) {
+      const fresh = [];
+      const list = (Array.isArray(keys) ? keys : []).map(String).filter((k) => /^[a-z0-9-]{1,40}$/.test(k));
+      if (!list.length) return fresh;
+      tx(() => {
+        for (const k of list) {
+          if (one('SELECT 1 AS x FROM unlocks WHERE key = ?', [k])) continue;
+          run('INSERT INTO unlocks (key, at) VALUES (?, ?)', [k, now()]);
+          fresh.push(k);
+        }
+      });
+      return fresh;
+    },
+
+    /** What you meant to get done in a session, said at the start check-in. */
+    setIntent(sessionId, text) {
+      const t = String(text ?? '').trim().slice(0, 140);
+      tx(() => run('UPDATE sessions SET intent = ? WHERE id = ?', [t || null, sessionId]));
     },
 
     /* ---------- Phase 2: rhythm ---------- */
@@ -410,8 +535,9 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       });
     },
     updateItem(id, fields) {
-      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at', repeatDays: 'repeat_days', nextStep: 'next_step', cue: 'cue', cueTime: 'cue_time', focusWeek: 'focus_week', parked: 'parked' };
+      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at', repeatDays: 'repeat_days', nextStep: 'next_step', cue: 'cue', cueTime: 'cue_time', focusWeek: 'focus_week', parked: 'parked', music: 'music' };
       if ('parked' in fields) fields = { ...fields, parked: fields.parked ? 1 : 0 };
+      if ('music' in fields) fields = { ...fields, music: fields.music ? 1 : 0 };
       if ('focusWeek' in fields) fields = { ...fields, focusWeek: /^\d{4}-\d{2}-\d{2}$/.test(String(fields.focusWeek)) ? fields.focusWeek : null };
       if ('cue' in fields) fields = { ...fields, cue: strOrNull(String(fields.cue ?? '').slice(0, 80)) };
       if ('cueTime' in fields) fields = { ...fields, cueTime: cleanTime(fields.cueTime) };
@@ -452,13 +578,17 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
     deleteItem(id) {
       tx(() => run('DELETE FROM items WHERE id = ?', [id]));
     },
-    restoreItem(item, touches) {
+    restoreItem(item, touches, steps) {
       // used by Undo after a delete
       tx(() => {
-        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days, next_step, cue, cue_time, focus_week, parked)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null, item.nextStep ?? null, item.cue ?? null, item.cueTime ?? null, item.focusWeek ?? null, item.parked ? 1 : 0]);
+        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days, next_step, cue, cue_time, focus_week, parked, music)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null, item.nextStep ?? null, item.cue ?? null, item.cueTime ?? null, item.focusWeek ?? null, item.parked ? 1 : 0, item.music ? 1 : 0]);
         for (const t of touches || []) run('INSERT INTO touches (item_id, day, at) VALUES (?, ?, ?)', [item.id, t.day, t.at]);
+        for (const st of steps || []) {
+          run('INSERT INTO steps (id, item_id, title, milestone, position, done_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [st.id, item.id, String(st.title).slice(0, 140), st.milestone ? 1 : 0, st.position ?? 0, st.doneAt ?? null, now()]);
+        }
       });
     },
     touchesFor(id) {
@@ -723,6 +853,8 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         moments: all('SELECT * FROM moments'),
         nudges: all('SELECT * FROM nudges'),
         stuck: all('SELECT * FROM stuck'),
+        steps: all('SELECT * FROM steps'),
+        unlocks: all('SELECT * FROM unlocks'),
       };
     },
 
