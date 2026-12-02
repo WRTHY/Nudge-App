@@ -21,6 +21,11 @@ export interface NudgeDb {
   deleteItem(id: number): void;
   addMetric(m: Record<string, unknown>): number;
   logEntry(metricId: number, value: number, day: string, note?: string): number;
+  skip(id: number): number;
+  startSession(itemId: number, plannedMin: number, guessMin?: number): number;
+  endSession(id: number): { earned: Array<{ label: string; size: string }> };
+  setFelt(sessionId: number, text: string): void;
+  markMoment(kind: 'launch' | 'winddown' | 'review', day: string): void;
   close(): void;
 }
 
@@ -40,6 +45,24 @@ export class Seeder {
   private clock = Date.now();
   constructor(readonly db: NudgeDb) {}
   get now() { return this.clock; }
+
+  /** Run the next writes as if it were `minutes` minutes ago. Chainable; `on(0)` comes back to now. */
+  minutesAgo(minutes: number) { this.clock = Date.now() - minutes * 60_000; return this; }
+
+  /** A finished focus session on `id` that ran `minutes` long and ended just now. Returns its id. */
+  session(id: number, minutes: number, felt?: string) {
+    const keep = this.clock;
+    this.minutesAgo(minutes);
+    const sid = this.db.startSession(id, 10);
+    this.on(0);
+    this.db.endSession(sid);
+    if (felt) this.db.setFelt(sid, felt);
+    this.clock = keep;
+    return sid;
+  }
+
+  /** Pass on an item with "Not this" `times` times today. */
+  skip(id: number, times = 1) { for (let i = 0; i < times; i++) this.db.skip(id); return this; }
 
   /** Run the next writes as if it were `daysAgo` days ago (0 = right now). Chainable. */
   on(daysAgo: number) { this.clock = daysAgo === 0 ? Date.now() : noonDaysAgo(daysAgo); return this; }

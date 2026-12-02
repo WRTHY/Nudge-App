@@ -56,7 +56,7 @@ export class UpNextCard {
   async stop() { await this.button('Stop (still counts)').click(); await expect(this.nextStepForm).toBeVisible(); }
 
   async saveNextStep(text: string) {
-    await this.nextStepForm.getByRole('textbox').fill(text);
+    await this.nextStepForm.getByLabel(/next tiny step/).fill(text);
     await this.nextStepForm.getByRole('button', { name: 'Save step' }).click();
   }
 
