@@ -66,6 +66,9 @@ let stepEditFor = null; // item id: open the "change first step" box on Up next 
 async function load() {
   state = await api.snapshot();
   momentum.applyLook();
+  // Re-rendering mid-drag would replace the row being dragged, and Chromium cancels the drag.
+  // A refresh (window focus, the strip, the 30-minute tick) waits until the drop instead.
+  if (drag) { renderAfterDrag = true; return; }
   render();
   if (tab !== 'today') { await life.load(); renderTab(); }
   momentum.checkBadges();
@@ -553,6 +556,7 @@ function rowHtml(i, sections) {
    Drag a section's header to reorder sections. Undo is on the toast. */
 
 let drag = null; // { kind: 'item' | 'section', id, el }
+let renderAfterDrag = false;
 const dropLine = document.createElement('div');
 dropLine.className = 'drop-line';
 const placement = (items) => items.map((i) => ({ id: i.id, sectionId: i.sectionId, position: i.position ?? null }));
@@ -633,6 +637,7 @@ function endDrag() {
   dropLine.remove();
   document.body.classList.remove('dragging-item', 'dragging-section');
   for (const s of document.querySelectorAll('.drop-into')) s.classList.remove('drop-into');
+  if (renderAfterDrag) { renderAfterDrag = false; load(); }
 }
 document.addEventListener('dragend', endDrag);
 

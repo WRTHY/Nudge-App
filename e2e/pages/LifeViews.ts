@@ -18,10 +18,14 @@ export class ThisWeek {
     await expect(this.metric(m.name)).toBeVisible();
   }
 
+  /** Log a value and wait for it to land: the view re-renders after each save, which would wipe a value typed meanwhile. */
   async log(name: string, value: number) {
     const card = this.metric(name);
+    const entries = card.locator('.chip-e');
+    const before = await entries.count();
     await card.getByLabel(`Value for ${name}`).fill(String(value));
     await card.getByRole('button', { name: 'Log' }).click();
+    await expect(entries).toHaveCount(before + 1);
   }
 
   async setMilestone(text: string) {
