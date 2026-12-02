@@ -354,3 +354,4 @@ h1 {
 .music-on + .work-on { margin-left: 0; }
 .work-edit { display: flex; gap: 6px; flex: 1 1 100%; }
 .work-edit input { flex: 1 1 auto; min-width: 0; }
+.work-edit .small { white-space: nowrap; flex: none; }

@@ -185,7 +185,7 @@ export function createMomentum(deps) {
     const th = themes(unlockedKeys());
     const earned = list.filter((b) => b.earned).length;
     $('momentumBody').innerHTML = `
-      <h3 class="rs-h">Theme</h3>
+      <h3 class="rs-h">Accent colour</h3>
       <div class="theme-picks" role="radiogroup" aria-label="Colour theme">${th.map((t) => `<button type="button" class="theme-pick" data-accent="${t.key}" data-testid="theme-pick" aria-pressed="${s.accent === t.key}"${t.unlocked ? '' : ' disabled'} title="${t.unlocked ? t.label : `Unlock with the ${esc(t.needs)} badge`}"><i></i><span>${t.label}</span>${t.unlocked ? '' : `<small>${esc(t.needs)}</small>`}</button>`).join('')}</div>
       <h3 class="rs-h">Badges <span class="muted">${earned} of ${list.length}</span></h3>
       <div class="badge-grid">${list.map((b) => `<div class="badge${b.earned ? ' earned' : ''}" data-testid="badge" data-key="${b.key}" aria-label="${esc(b.label)}${b.earned ? ', earned' : `, ${b.have} of ${b.need}`}">

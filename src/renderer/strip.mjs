@@ -10,6 +10,7 @@ const ICON = {
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   stop: '<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>',
   close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  skip: '<svg viewBox="0 0 24 24"><path d="M6 6l7 6-7 6M14 6v12"/></svg>',
 };
 
 let state = { sections: [], items: [] };
@@ -61,6 +62,7 @@ function render() {
     $('what').title = `${it.title}\n${pick.reason}\nClick to open Nudge`;
     $('acts').innerHTML = `<button class="go" data-a="start" title="Start a focus session" aria-label="Start a focus session on ${it.title.replace(/"/g, '')}">${ICON.play}</button>`
       + `<button data-a="touch" title="${it.kind === 'task' ? 'Done' : 'Did it today'}" aria-label="Did it today">${ICON.check}</button>`
+      + `<button data-a="pass" title="Not now: show the next one (back in a few hours)" aria-label="Not now">${ICON.skip}</button>`
       + `<button data-a="hide" title="Hide strip (turn it back on from the tray)" aria-label="Hide strip">${ICON.close}</button>`;
     void d;
   }
@@ -84,6 +86,8 @@ $('acts').addEventListener('click', async (e) => {
   strip.classList.remove('ping'); void strip.offsetWidth; strip.classList.add('ping');
   if (a === 'start' && pick) { focus = await api.timer.start(pick.item.id, pick.item.title); render(); }
   if (a === 'touch' && pick) { await api.touch(pick.item.id); load(); }
+  // Same as Not now on Up next: a pass for a few hours, and the next pick slides in. The main window refreshes too.
+  if (a === 'pass' && pick) { await api.skip(pick.item.id); load(); }
   if (a === 'extend') api.timer.extend(10);
   if (a === 'stop') { await api.timer.stop(); api.openMain(); }
   if (a === 'hide') api.hideStrip();

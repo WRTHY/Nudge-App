@@ -647,7 +647,7 @@ function rowHtml(i, sections) {
       <input data-f="title" value="${esc(i.title)}" aria-label="Title">
       <input data-f="nextStep" value="${esc(i.nextStep || '')}" aria-label="Next tiny step" placeholder="Next tiny step (optional)">
       <select data-f="sectionId" aria-label="Section">${sections.map((s) => `<option value="${s.id}"${s.id === i.sectionId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
-      ${i.kind !== 'task' ? `<div class="work-edit"><input data-f="work" value="${esc(i.work || '')}" aria-label="Open when I start" placeholder="Start opens… a file, folder or link (optional)"><button class="small" data-a="pickWork">Choose file…</button></div>` : ''}
+      ${i.kind !== 'task' ? `<div class="work-edit"><input data-f="work" value="${esc(i.work || '')}" aria-label="Open when I start" placeholder="Start opens… a file, folder or link (optional)"><button class="small" data-a="pickWork" title="Choose a file">Choose…</button></div>` : ''}
       ${hasSteps ? momentum.stepsEditHtml(i) : ''}
       <details class="edit-more" data-testid="edit-more"${openMore.has(i.id) ? ' open' : ''}>
         <summary>More</summary>
