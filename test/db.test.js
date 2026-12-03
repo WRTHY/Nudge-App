@@ -318,45 +318,107 @@ test('Phase 2: rewards, moments, felt notes, nudges, stuck, focus and parking', 
 
 /* ---------- templates ---------- */
 
-test('starter templates: a ticket review and the weekly mix with its steps', async () => {
+test('starter template: a ticket review; the weekly mix lives on the Monday routine', async () => {
   const db = await openDatabase(tmpFile());
   const t = db.templates();
-  assert.deepEqual(t.map((x) => x.trigger), ['mix', 'review']);
-  const review = t.find((x) => x.trigger === 'review');
+  assert.deepEqual(t.map((x) => x.trigger), ['review']);
+  const review = t[0];
   assert.equal(review.kind, 'task');
   assert.equal(review.tickets, true);
   assert.equal(db.snapshot().sections.find((s) => s.id === review.sectionId).name, 'Work');
-  assert.deepEqual(t.find((x) => x.trigger === 'mix').steps, ['Record', 'Mix down', 'Master', 'Release']);
+  const mm = db.snapshot().items.find((i) => i.title === 'Record a MM');
+  assert.equal(mm.nextStep, 'Record');
+  assert.deepEqual(db.snapshot().steps.filter((s) => s.itemId === mm.id).map((s) => s.title), ['Record', 'Mix down', 'Master', 'Release']);
 });
 
-test('using a template fills {} and {date}, files it, and adds its steps with the first as Start with', async () => {
+test('upgrading folds the starter mix template into the routine, keeping its history', async () => {
+  const initSqlJs = require('sql.js');
+  const SQL = await initSqlJs();
+  // A 0.15 database: the routine with a streak, and the starter "mix" template.
+  const file = tmpFile();
+  const first = await openDatabase(file);
+  const mm = first.snapshot().items.find((i) => i.title === 'Record a MM');
+  first.touch(mm.id);
+  first.close();
+  const old = new SQL.Database(fs.readFileSync(file));
+  old.run('DELETE FROM steps');
+  old.run("UPDATE items SET next_step = NULL");
+  old.run(`INSERT INTO templates (trigger, title, section_id, kind, steps, tickets, created_at) VALUES ('mix', 'Mix Monday · {date}', NULL, 'project', 'Record', 0, 1)`);
+  old.run(`INSERT INTO templates (trigger, title, section_id, kind, steps, tickets, created_at) VALUES ('gig', 'Gig {}', NULL, 'project', NULL, 0, 1)`);
+  old.run('ALTER TABLE items DROP COLUMN template_id');
+  old.run('PRAGMA user_version = 11');
+  fs.writeFileSync(file, Buffer.from(old.export()));
+  const db = await openDatabase(file);
+  assert.deepEqual(db.templates().map((x) => x.trigger), ['gig', 'review'], 'your own templates stay');
+  const after = db.snapshot().items.find((i) => i.id === mm.id);
+  assert.equal(after.recentDays.length, 1, 'the routine keeps its history');
+  assert.equal(after.nextStep, 'Record');
+  assert.equal(db.snapshot().steps.filter((s) => s.itemId === mm.id).length, 4);
+});
+
+test("a routine's steps reopen when it's due again, not before", async () => {
+  let clock = new Date('2026-12-07T09:00:00').getTime(); // a Monday
+  const db = await openDatabase(tmpFile(), { now: () => clock });
+  const mm = db.snapshot().items.find((i) => i.title === 'Record a MM');
+  const steps = () => db.snapshot().steps.filter((s) => s.itemId === mm.id);
+  db.toggleStep(steps()[0].id, true);
+  clock += 2 * 86400000; // Wednesday
+  db.toggleStep(steps()[1].id, true);
+  assert.equal(find(db, mm.id).nextStep, 'Master');
+  assert.deepEqual(db.resetRoutineSteps(clock), [], 'same week: nothing reopens');
+  clock = new Date('2026-12-14T08:00:00').getTime(); // next Monday
+  assert.deepEqual(db.resetRoutineSteps(clock), [mm.id]);
+  assert.equal(steps().filter((s) => s.doneAt != null).length, 0);
+  assert.equal(find(db, mm.id).nextStep, 'Record');
+  assert.deepEqual(db.resetRoutineSteps(clock + 3600000), [], 'once per week');
+});
+
+test('using a template fills {} and {date}, files it, adds its steps, and remembers where it came from', async () => {
   const db = await openDatabase(tmpFile());
-  const [review, mix] = ['review', 'mix'].map((k) => db.templates().find((x) => x.trigger === k));
+  const review = db.templates().find((x) => x.trigger === 'review');
   const a = find(db, db.useTemplate(review.id, 'QA-1423'));
   assert.equal(a.title, 'Review QA-1423');
   assert.equal(a.kind, 'task');
+  assert.equal(a.templateId, review.id);
+  const mix = db.addTemplate({ trigger: 'mix', title: 'Mix · {date}', kind: 'project', steps: 'Record\nMix down' });
   const monday = new Date('2026-12-07T09:00:00').getTime();
-  const id = db.useTemplate(mix.id, '', monday);
+  const id = db.useTemplate(mix, '', monday);
   const b = find(db, id);
-  assert.equal(b.title, 'Mix Monday · Dec 7');
+  assert.equal(b.title, 'Mix · Dec 7');
   assert.equal(b.kind, 'project');
   assert.equal(b.nextStep, 'Record');
-  assert.deepEqual(db.snapshot().steps.filter((s) => s.itemId === id).map((s) => s.title), ['Record', 'Mix down', 'Master', 'Release']);
+  assert.deepEqual(db.snapshot().steps.filter((s) => s.itemId === id).map((s) => s.title), ['Record', 'Mix down']);
   // No {} in the title: what you typed goes on the end.
   const plain = db.addTemplate({ trigger: 'Stand up!', title: 'Standup notes', kind: 'task' });
   assert.equal(db.templates().find((x) => x.id === plain).trigger, 'standup');
   assert.equal(find(db, db.useTemplate(plain, 'Tue')).title, 'Standup notes Tue');
   assert.throws(() => db.useTemplate(review.id, '  '), /needs something after it/);
+  // Several at once, in one go.
+  const ids = db.useTemplate(review.id, ['QA-1', 'QA-2']);
+  assert.deepEqual(ids.map((x) => find(db, x).title), ['Review QA-1', 'Review QA-2']);
+});
+
+test('quick capture understands template words and ticket numbers', async () => {
+  const db = await openDatabase(tmpFile());
+  const one = db.capture('QA-1423');
+  assert.equal(one.title, 'Review QA-1423');
+  assert.equal(one.section, 'Work');
+  assert.equal(one.template, 'review');
+  const many = db.capture('review QA-1, QA-2 QA-2 QA-3');
+  assert.deepEqual(many.titles, ['Review QA-1', 'Review QA-2', 'Review QA-3']);
+  assert.equal(db.capture('review').section, 'Inbox', 'a bare word is just a note');
+  assert.equal(db.capture('#work QA-9').title, 'QA-9', 'a #section tag files it as typed');
+  assert.equal(db.capture('Email the venue').section, 'Inbox');
 });
 
 test('a repeating template makes its project once on its days', async () => {
   const db = await openDatabase(tmpFile());
-  const mix = db.templates().find((x) => x.trigger === 'mix');
-  db.updateTemplate(mix.id, { repeatDays: [1] });
+  const mix = db.addTemplate({ trigger: 'mix', title: 'Mix · {date}', kind: 'project', repeatDays: [1] });
   const monday = new Date('2026-12-07T09:00:00').getTime();
   assert.deepEqual(db.makeDueTemplates(monday - 86400000), []); // Sunday: nothing
   const made = db.makeDueTemplates(monday);
   assert.equal(made.length, 1);
+  assert.equal(find(db, made[0]).templateId, mix);
   assert.deepEqual(db.makeDueTemplates(monday + 3600000), []); // later the same Monday: already made
   assert.equal(db.makeDueTemplates(monday + 7 * 86400000).length, 1); // next Monday
 });

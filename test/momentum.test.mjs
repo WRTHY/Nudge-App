@@ -186,9 +186,10 @@ test('db: steps move the project, advance its first step, and milestones reach t
   const steps = db.snapshot().steps.filter((s) => s.itemId === id);
   const snapItem = item();
   db.deleteItem(id);
-  assert.equal(db.snapshot().steps.length, 0);
+  const mine = () => db.snapshot().steps.filter((s) => s.itemId === id).length;
+  assert.equal(mine(), 0);
   db.restoreItem(snapItem, [], steps);
-  assert.equal(db.snapshot().steps.length, 3);
+  assert.equal(mine(), 3);
 });
 
 test('db: badges are recorded once', async () => {

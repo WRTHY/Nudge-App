@@ -11,7 +11,7 @@ export function createTemplatesUi(deps) {
   function render() {
     const { templates = [], sections = [] } = deps.getState();
     const secs = sections.filter((s) => s.name !== 'Inbox');
-    body().innerHTML = `<p class="panel-sub">Type a template's word in the add box to make it, like <b>review QA-1423</b> or <b>mix</b>. In the title, <b>{}</b> is what you type after the word and <b>{date}</b> is the day.</p>
+    body().innerHTML = `<p class="panel-sub">Type a template's word in the add box to make it, like <b>review QA-1423</b>, or several tickets at once: <b>QA-1, QA-2</b>. Quick capture knows them too. In the title, <b>{}</b> is what you type after the word and <b>{date}</b> is the day.</p>
       ${templates.map((t) => `<div class="tp" data-testid="template" data-tp="${t.id}">
         <div class="tp-row">
           <input data-tf="trigger" value="${esc(t.trigger)}" aria-label="Word to type" class="tp-word" maxlength="24">

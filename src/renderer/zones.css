@@ -239,6 +239,7 @@ h1 {
 .area .now { fill: var(--orchid); stroke: light-dark(#fffaf0, #1d1f29); stroke-width: 2; vector-effect: non-scaling-stroke; }
 
 .tile-streak, .tile-ring { min-height: 118px; }
+.tile-count b { margin-top: 0; }
 .tile-health, .tile-chart { grid-column: 1 / -1; }
 
 /* ---------- other zones ---------- */

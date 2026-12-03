@@ -34,6 +34,16 @@ test.describe('quick capture', () => {
     await nudge.sections.expectRowIn('Email the venue', 'Personal');
   });
 
+  test('ticket numbers and template words make what the add box would', async ({ app, nudge }) => {
+    await nudge.openQuickCapture();
+    const capture = await QuickCapture.find(app);
+    await capture.capture('QA-1423, QA-1430');
+    await expect(capture.hint).toHaveText('Made 2 in Work: Review QA-1423, Review QA-1430.');
+    await nudge.sections.expectRowIn('Review QA-1423', 'Work');
+    await nudge.sections.expectRowIn('Review QA-1430', 'Work');
+    await expect(nudge.inbox).toBeHidden();
+  });
+
   test('a #tag files it straight into that section', async ({ app, nudge }) => {
     await nudge.openQuickCapture();
     const capture = await QuickCapture.find(app);

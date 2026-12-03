@@ -34,6 +34,8 @@ export interface NudgeDb {
   importSocial(metricId: number, rows: Array<{ day: string; value: number }>): number;
   templates(): Array<{ id: number; trigger: string }>;
   updateTemplate(id: number, fields: Record<string, unknown>): void;
+  addTemplate(t: Record<string, unknown>): number;
+  useTemplate(id: number, arg?: string | string[]): number | number[];
   close(): void;
 }
 

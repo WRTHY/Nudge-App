@@ -18,11 +18,13 @@ form.addEventListener('submit', async (e) => {
   if (!text) { api.closeCapture(); return; }
   try {
     const res = await api.capture(text);
-    hint.textContent = `Saved to ${res.section}.`;
+    hint.textContent = res.template
+      ? (res.titles.length > 1 ? `Made ${res.titles.length} in ${res.section}: ${res.titles.join(', ')}.` : `Made "${res.title}" in ${res.section}.`)
+      : `Saved to ${res.section}.`;
     hint.className = 'cap-hint ok';
     form.classList.remove('saved'); void form.offsetWidth; form.classList.add('saved');
     input.value = '';
-    setTimeout(() => api.closeCapture(), 450);
+    setTimeout(() => api.closeCapture(), res.template ? 900 : 450);
   } catch (err) {
     hint.textContent = `Couldn't save: ${err.message || err}`;
     hint.className = 'cap-hint err';
