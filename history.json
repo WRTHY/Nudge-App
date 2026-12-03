@@ -825,5 +825,60 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-03T20:17:59.061Z",
+  "sha": "c274b93",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/47192921111",
+  "unit": {
+   "tests": 170,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 94.4,
+   "branches": 84.7
+  },
+  "e2e": {
+   "tests": 150,
+   "passed": 150,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 2.8,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 6.4,
+     "flaky": false
+    },
+    {
+     "name": "rewards › the reward menu can be edited and keeps after a restart",
+     "file": "rhythm.spec.ts",
+     "seconds": 4.1,
+     "flaky": false
+    },
+    {
+     "name": "drag and drop › reorders rows inside a section, and the order sticks",
+     "file": "drag-drop.spec.ts",
+     "seconds": 4,
+     "flaky": false
+    },
+    {
+     "name": "life goals › a project goal follows its steps",
+     "file": "horizon.spec.ts",
+     "seconds": 3.9,
+     "flaky": false
+    },
+    {
+     "name": "year view › a day takes a log and the week's journal, which show on the grid",
+     "file": "horizon.spec.ts",
+     "seconds": 3.7,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
