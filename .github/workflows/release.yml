@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag like v0.2.0 (or run this by hand with a tag name) to build the Windows
-# installer and portable .exe and publish them as the latest GitHub Release.
+# installer and portable .exe and the Mac app, and publish them as the latest GitHub Release.
 on:
   push:
     tags: ['v*']
@@ -40,3 +40,11 @@ jobs:
             dist/latest.yml
             dist/*.blockmap
           fail_on_unmatched_files: true
+
+  # The Mac app (see mac.yml), added to the same release once Windows has published. If the macOS
+  # queue is busy this can fail on its own without touching the Windows release; re-run Mac build by hand.
+  mac:
+    needs: release
+    uses: ./.github/workflows/mac.yml
+    with:
+      tag: ${{ github.event.inputs.tag || github.ref_name }}

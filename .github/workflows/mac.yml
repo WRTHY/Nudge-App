@@ -1,0 +1,69 @@
+name: Mac build
+
+# Builds the universal Mac app (Apple silicon and Intel) on GitHub's free macOS runner. Ad-hoc signed,
+# not notarized (that needs a paid Apple account). Given a tag, it adds the .dmg and .zip to that release.
+#
+# Its own workflow so a busy macOS queue never holds up a pull request or the Windows release:
+# release.yml calls it after Windows has published, and it can be re-run by hand (Actions > Mac build >
+# Run workflow) with the tag, on the Intel runner too if the Apple silicon queue is jammed.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the Mac app to (e.g. v0.19.0). Leave empty to only build and check.
+        required: false
+        default: ''
+      runner:
+        description: macOS runner. macos-15-intel also builds the universal app if Apple silicon runners are busy.
+        required: false
+        default: macos-latest
+  push:
+    branches: [main]
+  # Also on pull requests that change how the Mac app is built.
+  pull_request:
+    paths: ['.github/workflows/mac.yml', 'package.json', 'build/**']
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:mac
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          # electron-builder skips signing for pull-request builds; the ad-hoc signature uses no secrets,
+          # and an unsigned Apple silicon app won't open at all.
+          CSC_FOR_PULL_REQUEST: "true"
+      - name: The app is signed well enough to open
+        run: codesign --verify --deep --strict --verbose=2 dist/mac-universal/Nudge.app
+      - name: The app launches and stays up
+        run: |
+          dist/mac-universal/Nudge.app/Contents/MacOS/Nudge & pid=$!
+          sleep 15
+          kill -0 $pid
+          kill $pid
+      - if: ${{ inputs.tag != '' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          files: |
+            dist/*.dmg
+            dist/*-mac.zip
+          fail_on_unmatched_files: true

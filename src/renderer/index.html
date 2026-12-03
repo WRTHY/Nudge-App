@@ -142,7 +142,7 @@
           <div class="rs-row" role="radiogroup" aria-label="Theme">
             <span class="rs-label">Theme</span>
             <div class="seg seg-sm">
-              <button type="button" data-theme-pick="system" aria-pressed="false" title="Follow Windows">Auto</button>
+              <button type="button" data-theme-pick="system" aria-pressed="false" title="Follow your system">Auto</button>
               <button type="button" data-theme-pick="light" aria-pressed="false">Light</button>
               <button type="button" data-theme-pick="dark" aria-pressed="false">Dark</button>
             </div>
@@ -165,7 +165,7 @@
             <label for="stGuess">Time guesses</label><span class="rs-inline"><input id="stGuess" type="checkbox"><span class="muted">Guess how long something takes before you start, and see how close you were</span></span>
           </div>
           <h3 class="rs-h">Shortcuts</h3>
-          <p class="panel-sub"><span id="stCaptureKey">Ctrl + Shift + Space</span> captures a thought from anywhere in Windows. Ctrl + N jumps to the add box, where you can also paste a whole list. Ctrl + D opens a bigger box for typing one.</p>
+          <p class="panel-sub"><span id="stCaptureKey">Ctrl + Shift + Space</span> captures a thought from any app. Ctrl + N jumps to the add box, where you can also paste a whole list. Ctrl + D opens a bigger box for typing one.</p>
           <p><button type="button" class="btn-sm" id="stCapture">Open quick capture</button></p>
         </section>
 
@@ -187,7 +187,7 @@
           <h3 class="rs-h">AI helper</h3>
           <form id="aiForm" autocomplete="off">
             <p class="panel-sub">"Break it down for me" asks Claude for a first move you could start in two minutes, plus a few next steps. It's optional and off until you add your own Anthropic API key (console.anthropic.com). You pay for what you use; each breakdown costs a fraction of a cent to a few cents.</p>
-            <p class="panel-sub">Only the project's name, its section name and its current first step are sent. The key is encrypted with Windows' data protection and stays on this PC.</p>
+            <p class="panel-sub">Only the project's name, its section name and its current first step are sent. The key is encrypted by your system (Windows data protection, or the Keychain on a Mac) and stays on this computer.</p>
             <input id="aiKey" type="password" placeholder="sk-ant-…" aria-label="Anthropic API key" spellcheck="false">
             <p class="panel-state" id="aiState" role="status"></p>
             <div class="panel-actions"><button type="button" class="ghost danger" id="aiClear" hidden>Remove key</button><button class="primary">Save key</button></div>
@@ -195,7 +195,19 @@
         </section>
 
         <section class="st-pane" data-pane="data" data-testid="data-settings" aria-label="Data" hidden>
-          <p class="panel-sub">Everything lives in a database on this PC. Nothing is uploaded.</p>
+          <p class="panel-sub">Everything lives in a database on this PC. Nothing is uploaded to us.</p>
+          <div class="st-sync" data-testid="sync-settings">
+            <h3 class="rs-h">Sync between PCs</h3>
+            <p class="panel-sub" id="syncText">Keep Nudge the same on each of your PCs through a folder they all share, like OneDrive or Dropbox. It's free, works offline, and edits made on two PCs at once are merged, not overwritten.</p>
+            <ul class="sync-devices" id="syncDevices" hidden></ul>
+            <p class="panel-state" id="syncState" role="status"></p>
+            <div class="st-actions">
+              <button type="button" class="btn-sm" id="syncChoose" data-testid="sync-choose">Choose sync folder…</button>
+              <button type="button" class="btn-sm" id="syncNow" hidden>Sync now</button>
+              <button type="button" class="btn-sm ghost danger" id="syncStop" hidden>Stop syncing</button>
+            </div>
+          </div>
+          <h3 class="rs-h">Backup and import</h3>
           <div class="st-actions">
             <button type="button" class="btn-sm" id="stImport">Import Year Calendar (.xlsx)…</button>
             <button type="button" class="btn-sm" id="stExport">Export backup…</button>

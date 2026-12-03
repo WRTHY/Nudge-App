@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/ci.yml) [![E2E tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWRTHY%2Fdesktop-task-tracker%2Fhealth%2Fbadges%2Fe2e.json)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md) [![E2E mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWRTHY%2Fdesktop-task-tracker%2Fhealth%2Fbadges%2Fmutation.json)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md) [![Test health](https://img.shields.io/badge/test%20health-dashboard-8b5cf6)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md)
 
-A small Windows desktop app that helps you *start*. It's built around how ADHD brains work: time is hard to feel, starting is the hardest step, and rewards that are weeks away barely register. Nudge keeps one next thing in view, makes the first step tiny, and makes progress feel good the same minute.
+A small desktop app for Windows and Mac that helps you *start*. It's built around how ADHD brains work: time is hard to feel, starting is the hardest step, and rewards that are weeks away barely register. Nudge keeps one next thing in view, makes the first step tiny, and makes progress feel good the same minute.
 
 It's also a plain task and project tracker. Add things as they come up, grouped into sections you name (Work, Personal, Music…). It tracks how long since you last touched each one and suggests what to pick up next, so the projects you care about don't quietly slip out of mind.
 
@@ -46,6 +46,16 @@ The weights live in [`src/renderer/scoring.mjs`](src/renderer/scoring.mjs) if yo
 - **Next-up strip:** a slim bar that stays on top of every window (top-right of your main screen by default, drag it anywhere). It shows only the one thing to pick up next, or its first tiny step, with ▶ to start a focus session, ✓ for done, and ⏭ for Not now (it rests for a few hours and the next pick slides in). While a timer runs it shows the countdown. Click the text to open the app. × hides it; turn it back on from Settings → General or the tray (**Show next-up strip**).
 - Each project can have a **next tiny step**, shown as "Start with …" on the suggestion.
 - **Settings → Data → Export backup** saves everything as JSON.
+
+## Sync between PCs
+
+**Settings → Data → Choose sync folder…** keeps Nudge the same on each of your PCs through a folder they all share: OneDrive (Windows' default), Dropbox, Google Drive, a network drive. It's free; nothing goes to any server of ours. Pick the same folder on each PC. A fresh install takes the synced copy straight away; a PC that already has its own history asks whether to **merge both** or **use the synced copy** (a backup of the PC's database goes to `backups\` in the data folder first).
+
+- Nudge keeps a `Nudge Sync` folder inside the one you pick, with one file per PC in `devices\`. Each PC only ever writes its own file, so the cloud drive never sees two PCs writing the same file and never makes "conflicted copy" files.
+- It works offline. Changes go out a couple of seconds after you make them and come in when the cloud drive drops another PC's file in (and at least once a minute, and when you open the window).
+- Edits made on two PCs while apart are merged field by field: rename a project on one and tick it done on the other and both stick. If the same field changed on both, the later change wins. Deleting wins over editing. Two PCs that both made a section with the same name end up with one, holding both PCs' projects. A template's project made on two PCs the same day becomes one.
+- Window size, theme and other per-PC settings don't sync; projects, steps, touches, sessions, rewards, measurements, goals, the journal and templates do.
+- The files are plain JSON keyed by ids that are the same on every PC, so a phone app can join the same folder later. The engine is [`src/main/sync.js`](src/main/sync.js).
 
 Your data lives in `%APPDATA%\desktop-task-tracker\tracker.sqlite`. The folder keeps its original name from when the app was called Task Tracker, so renaming never moved anyone's data.
 
@@ -144,9 +154,19 @@ npm run dist
 
 This writes an installer and a portable `.exe` to `dist/`. GitHub Actions also builds both on every push to `main`; download them from the run's **Artifacts**. The builds aren't code-signed, so Windows SmartScreen will warn the first time you run one ("More info → Run anyway").
 
+## Building the Mac app
+
+```sh
+npm run dist:mac
+```
+
+On a Mac this writes `Nudge-X-mac.dmg` and a `.zip` to `dist/`: one universal app for Apple silicon and Intel. The **Mac build** workflow builds it on GitHub's free macOS runner on every push to `main` and checks it launches; if the macOS queue is busy, re-run it from the Actions tab (it can use the Intel runner too). It's ad-hoc signed but not notarized (that needs a paid Apple developer account), so the first time, right-click Nudge in Applications and choose **Open** (or System Settings → Privacy & Security → **Open Anyway**). After that it opens normally. The Mac app checks for new versions and links to the download, like the portable `.exe`; it can't replace itself without a paid signature.
+
+On a Mac the data folder is `~/Library/Application Support/desktop-task-tracker`, quick capture is `Cmd+Shift+Space`, and **Open at login** is in the menu bar icon's menu. To keep it in step with a Windows PC, use [Sync between PCs](#sync-between-pcs) with a folder both can reach: OneDrive, Dropbox and Google Drive all work on both (on the Mac they live under `~/Library/CloudStorage`). iCloud Drive works too if it's installed on the Windows PC.
+
 ## Releases
 
-The latest installer and portable `.exe` are always on the repo's **Releases** page. To publish a new one, push a tag like `v0.3.0`, or run the **Release** workflow from the Actions tab with a tag name. It runs the tests, builds on Windows, and attaches both `.exe` files to a release marked as latest.
+The latest installer and portable `.exe` are always on the repo's **Releases** page. To publish a new one, push a tag like `v0.3.0`, or run the **Release** workflow from the Actions tab with a tag name. It runs the tests, builds on Windows and attaches both `.exe` files to a release marked as latest, then builds the Mac app on macOS and adds the `.dmg` and `.zip` to the same release.
 
 Bump `version` in `package.json` before releasing, since that number is what the app shows and what the updater compares.
 
@@ -248,6 +268,7 @@ src/main/updater.js     Update checks (electron-updater for the installer, a rel
 src/main/ai.js          Optional AI helper: request, response parsing, encrypted key storage
 src/main/preload.js     The bridge exposed to the window as window.tracker
 src/main/db.js          SQLite (sql.js) database, schema and migrations
+src/main/sync.js        Sync between PCs through a shared folder (per-field newest-wins merge)
 src/renderer/           The UI: index.html, theme.css, styles.css, app.mjs
 src/main/importer.js    Year Calendar .xlsx import (exceljs)
 src/renderer/templates.mjs  Templates in the add box: matching "review QA-1423", filling titles

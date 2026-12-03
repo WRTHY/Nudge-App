@@ -88,6 +88,13 @@ contextBridge.exposeInMainWorld('tracker', {
     use: call('db:useTemplate'),
   },
   settings: call('app:settings'),
+  sync: {
+    status: call('sync:status'),
+    choose: call('sync:choose'),
+    now: call('sync:now'),
+    stop: call('sync:stop'),
+  },
+  onSync: (fn) => ipcRenderer.on('sync', (_e, s) => fn(s)),
   setAlwaysOnTop: call('app:setAlwaysOnTop'),
   exportJson: call('app:exportJson'),
   onRefresh: (fn) => ipcRenderer.on('refresh', () => fn()),
