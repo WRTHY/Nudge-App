@@ -65,3 +65,14 @@ test.describe('settings', () => {
     await expect(nudge.page.getByTestId('view-trends')).toBeVisible();
   });
 });
+
+test('due reminders: pick how long before, or off', async ({ nudge, relaunch }) => {
+  await nudge.openSettings('General');
+  const group = nudge.settings.getByRole('radiogroup', { name: 'Due reminders' });
+  await expect(group.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true'); // tests start with it off
+  await group.getByRole('button', { name: '1 h' }).click();
+  await expect(group.getByRole('button', { name: '1 h' })).toHaveAttribute('aria-pressed', 'true');
+  const again = await relaunch();
+  await again.openSettings('General');
+  await expect(again.settings.getByRole('radiogroup', { name: 'Due reminders' }).getByRole('button', { name: '1 h' })).toHaveAttribute('aria-pressed', 'true');
+});

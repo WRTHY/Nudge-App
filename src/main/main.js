@@ -17,6 +17,7 @@ const { createSync, isFresh, clearForJoin } = require('./sync');
 let R = null; // rhythm.mjs
 let S = null; // scoring.mjs
 let M = null; // momentum.mjs
+let T = null; // task.mjs: due-time reminders
 
 const VERSION = app.getVersion();
 const IS_MAC = process.platform === 'darwin';
@@ -78,6 +79,7 @@ const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const isTime = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v));
 const WINDOW_SETTINGS = {
   focusMinutes: (v) => [5, 10, 25].includes(v),
+  dueReminder: (v) => [0, 10, 30, 60].includes(v),
   launch: (v) => typeof v === 'boolean',
   projectTime: isTime,
   windDown: (v) => typeof v === 'boolean',
@@ -356,6 +358,21 @@ function checkCues() {
   }
 }
 
+/**
+ * A quiet heads-up before a card is due (Settings → General → Due reminders, 30 minutes by default).
+ * Held while a focus session runs: it goes out when the session ends, if the card isn't due yet.
+ */
+const reminded = new Set();
+function checkDue() {
+  if (!db || !T || timer.get()) return;
+  const lead = readSettings().dueReminder ?? T.REMIND_DEFAULT;
+  const now = Date.now();
+  for (const it of T.remindersDue(db.snapshot().items, now, lead, reminded)) {
+    reminded.add(`${it.id}|${it.due}`);
+    notify(T.reminderCopy(it, now));
+  }
+}
+
 // Seconds of no keyboard or mouse input before we treat the PC as unattended and hold the evening nudge.
 const AWAY_SECONDS = 120;
 
@@ -411,7 +428,7 @@ function makeDueTemplates() {
 
 function tick() {
   runSync(); // first, so a project another PC already made today isn't made twice
-  try { makeDueTemplates(); checkCues(); checkEvening(); updateTrayDot(); } catch (e) { console.error('tick', e); }
+  try { makeDueTemplates(); checkCues(); checkDue(); checkEvening(); updateTrayDot(); } catch (e) { console.error('tick', e); }
 }
 function scheduleTicks() {
   // Line up with the top of each minute, then check once a minute.
@@ -781,7 +798,7 @@ function start() {
     if (readSettings().strip !== false) createStrip();
     if (readSettings().startWithWindows) app.setLoginItemSettings({ openAtLogin: true, path: exePath() });
     scheduleUpdateChecks();
-    [R, S, M] = await Promise.all([import('../renderer/rhythm.mjs'), import('../renderer/scoring.mjs'), import('../renderer/momentum.mjs')]);
+    [R, S, M, T] = await Promise.all([import('../renderer/rhythm.mjs'), import('../renderer/scoring.mjs'), import('../renderer/momentum.mjs'), import('../renderer/task.mjs')]);
     updateTrayDot();
     scheduleTicks();
   });

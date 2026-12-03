@@ -46,3 +46,28 @@ export function linkName(w) {
   if (/^https?:\/\//i.test(w)) { try { return new URL(w).hostname.replace(/^www\./, ''); } catch { return w; } }
   return String(w).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || w;
 }
+
+/** Minutes before a due time to remind: the choices in Settings (0 = off). */
+export const REMIND_CHOICES = [0, 10, 30, 60];
+export const REMIND_DEFAULT = 30;
+
+/**
+ * Cards to remind about now: open, with a due time `lead` minutes away or less (and not passed),
+ * not reminded yet for that due time. `sent` holds "id|due" keys already sent. Pure, for tests.
+ */
+export function remindersDue(items, now = Date.now(), lead = REMIND_DEFAULT, sent = new Set()) {
+  if (!lead) return [];
+  return items.filter((i) => {
+    if (i.doneAt || i.parked || !i.due || sent.has(`${i.id}|${i.due}`)) return false;
+    const d = dueDate(i.due);
+    const ms = d ? d.getTime() - now : -1;
+    return ms > 0 && ms <= lead * 60000;
+  });
+}
+
+/** The notification for a card coming due. */
+export function reminderCopy(item, now = Date.now()) {
+  const d = dueDate(item.due);
+  const mins = Math.max(1, Math.round((d.getTime() - now) / 60000));
+  return { title: `${item.title}: due at ${timeShort(d)}`, body: `In ${mins >= 60 ? `${Math.round(mins / 60)} h` : `${mins} min`}.${item.work ? ` Start opens ${linkName(item.work)}.` : ''}` };
+}

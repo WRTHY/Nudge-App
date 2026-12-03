@@ -1358,7 +1358,12 @@ function renderGeneral() {
   $('stPomo').checked = !!settings.pomodoro;
   document.querySelector('[aria-label="Focus length in minutes"]').classList.toggle('off', !!settings.pomodoro);
   for (const b of document.querySelectorAll('[data-st-len]')) b.setAttribute('aria-pressed', String(Number(b.dataset.stLen) === focusMinutes));
+  for (const b of document.querySelectorAll('[data-st-remind]')) b.setAttribute('aria-pressed', String(Number(b.dataset.stRemind) === (settings.dueReminder ?? 30)));
 }
+document.querySelector('[aria-label="Due reminders"]').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-st-remind]');
+  if (b) saveGeneral('dueReminder', Number(b.dataset.stRemind));
+});
 document.querySelector('[aria-label="Focus length in minutes"]').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-st-len]');
   if (!b) return;
