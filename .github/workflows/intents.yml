@@ -1,0 +1,66 @@
+name: Intents
+
+# Intent tests (e2e/intents): Claude is given a goal in plain words ("log a 315 squat and show me it
+# on Progress") and uses the real app through the Playwright MCP server. Code then checks the saved
+# data and the final screen. See e2e/intents/README.md.
+#
+#  - Nightly on main, and on demand. Never on pull requests: each run calls the Claude API (about a
+#    dollar or two for the set) and takes minutes, and the scripted e2e suite already guards PRs.
+#  - Needs the ANTHROPIC_API_KEY repository secret. Without it the intents skip and only the
+#    harness self-tests run (those need no key).
+#  - Linux under Xvfb, like the mutation runs: cheaper, and the flows aren't platform code.
+
+on:
+  schedule:
+    - cron: '0 11 * * *' # nightly, after the mutation run starts
+  workflow_dispatch:
+    inputs:
+      grep:
+        description: Only intents whose name matches (blank = all), e.g. weekly-review
+        required: false
+      repeat:
+        description: Run each intent this many times, to measure how often it passes
+        default: '1'
+      model:
+        description: Model id (blank = the default in e2e/intents/harness/agent.ts)
+        required: false
+
+concurrency:
+  group: intents-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  intents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - name: Run intents
+        # Inputs go through env, never straight into the script, so a value can't inject shell.
+        run: xvfb-run -a npx playwright test -c playwright.intents.config.ts ${INTENT_GREP:+-g "$INTENT_GREP"}
+        env:
+          INTENT_GREP: ${{ github.event.inputs.grep }}
+          CI: 'true'
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          INTENT_REPEAT: ${{ github.event.inputs.repeat || '1' }}
+          INTENT_MODEL: ${{ github.event.inputs.model }}
+      - name: Upload the HTML report (transcripts and final screens are attached to each test)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: intents-report
+          path: playwright-report/intents/
+          retention-days: 14
+      - name: Upload results for the health dashboard
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: intents-results
+          path: test-results/intents/intents.json
+          retention-days: 14

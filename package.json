@@ -13,6 +13,7 @@
     "test:e2e": "playwright test",
     "test:e2e:report": "playwright show-report",
     "test:mutation": "node e2e/mutation/run.mjs",
+    "test:intents": "playwright test -c playwright.intents.config.ts",
     "dist": "electron-builder --win --publish never",
     "dist:dir": "electron-builder --win --dir"
   },
@@ -23,6 +24,8 @@
     "sql.js": "1.17.0"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@playwright/mcp": "0.0.86",
     "@playwright/test": "1.65.1",
     "@stryker-mutator/api": "10.1.1",
     "@stryker-mutator/core": "10.1.1",
