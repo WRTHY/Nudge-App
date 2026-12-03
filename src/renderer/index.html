@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="horizon.css">
   <link rel="stylesheet" href="layout.css">
   <link rel="stylesheet" href="settings.css">
+  <link rel="stylesheet" href="glance.css">
 </head>
 <body>
   <header class="top">
@@ -82,6 +83,8 @@
   </form>
 
   <main id="sections" data-testid="sections"></main>
+  <!-- After the sections so a narrow window reaches them first; on a wide one it sits in the left column. -->
+  <section class="glance" id="glance" data-testid="week-glance" aria-label="This week" hidden></section>
   </div>
 
   <div id="view-progress" data-testid="view-progress" hidden>

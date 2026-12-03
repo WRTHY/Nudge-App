@@ -104,3 +104,56 @@ export function greeting(now = new Date()) {
   const h = now.getHours();
   return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
+
+/* ---------- the "This week" glance on Today ---------- */
+
+const monday = (now) => {
+  const d = new Date(now);
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.getTime();
+};
+
+/**
+ * This week Monday to Sunday: things moved each day, plus the total so far against last week up
+ * to the same weekday, so a Tuesday is never compared with a whole week.
+ * Returns { days: [{ day, n, today, future }], total, last, delta }.
+ */
+export function weekBars(items, now = Date.now()) {
+  const start = monday(now);
+  const today = dayKey(now);
+  const perDay = new Map();
+  for (const i of items) for (const d of i.recentDays || []) perDay.set(d, (perDay.get(d) || 0) + 1);
+  const days = Array.from({ length: 7 }, (_, k) => {
+    const day = dayKey(start + k * DAY);
+    return { day, n: perDay.get(day) || 0, today: day === today, future: day > today };
+  });
+  const total = days.reduce((a, d) => a + (d.future ? 0 : d.n), 0);
+  let last = 0;
+  for (let k = 0; k < 7; k++) {
+    const thisDay = dayKey(start + k * DAY);
+    if (thisDay > today) break;
+    last += perDay.get(dayKey(start + (k - 7) * DAY)) || 0;
+  }
+  return { days, total, last, delta: total - last };
+}
+
+/**
+ * Per section, the days it had something moved in each of the last `weeks` weeks (Monday-based,
+ * oldest first, this week last). Routines count: a section is alive when anything in it moves.
+ * Returns [{ id, name, weeks: [0..7], thisWeek }] in section order, without the Inbox.
+ */
+export function sectionMomentum(items, sections, weeks = 8, now = Date.now()) {
+  const start = monday(now);
+  const firsts = Array.from({ length: weeks }, (_, k) => dayKey(start - (weeks - 1 - k) * 7 * DAY));
+  const weekIndex = (day) => {
+    for (let k = weeks - 1; k >= 0; k--) if (day >= firsts[k]) return k;
+    return -1;
+  };
+  return sections.filter((s) => s.name !== 'Inbox').map((s) => {
+    const days = new Set(items.filter((i) => i.sectionId === s.id).flatMap((i) => i.recentDays || []));
+    const counts = Array(weeks).fill(0);
+    for (const d of days) { const k = weekIndex(d); if (k >= 0) counts[k]++; }
+    return { id: s.id, name: s.name, weeks: counts, thisWeek: counts[weeks - 1] };
+  });
+}
