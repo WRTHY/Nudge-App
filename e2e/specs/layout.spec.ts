@@ -89,13 +89,22 @@ test.describe('responsive layout', () => {
   test('Progress fills the width on a big screen', async ({ nudge }) => {
     await nudge.page.setViewportSize({ width: 1920, height: 1080 });
     await nudge.goTo('Progress');
-    for (const id of ['#view-week', '#view-trends']) {
-      const view = nudge.page.locator(id);
-      await expect.poll(async () => {
-        const box = await view.boundingBox();
-        return box ? (box.x + box.width) / 1920 : 0;
-      }).toBeGreaterThan(0.94);
-      await expect.poll(() => noSideScroll(nudge.page)).toBe(true);
-    }
+    // Progress is a bento: the cards themselves reach the right edge, with no sideways scroll.
+    await expect.poll(() => nudge.page.locator('#view-progress .panel, #view-progress .tile').evaluateAll((els) =>
+      Math.max(...els.map((e) => e.getBoundingClientRect().right)) / 1920)).toBeGreaterThan(0.94);
+    await expect.poll(() => noSideScroll(nudge.page)).toBe(true);
+    // Snug: no card starts more than 24px below the one above it in the same column.
+    const holes = await nudge.page.locator('#view-progress .panel, #view-progress .tile, #view-progress .week-nav, #view-progress .trend-head, #view-progress .review-line').evaluateAll((els) => {
+      const boxes = els.map((e) => [e.className, e.getBoundingClientRect()] as const).filter(([, b]) => b.height > 0);
+      let worst = 0;
+      for (const [, b] of boxes) {
+        const above = boxes.filter(([, o]) => o !== b && o.bottom <= b.top + 1 && o.left < b.right - 4 && o.right > b.left + 4);
+        if (!above.length) continue;
+        const gap = b.top - Math.max(...above.map(([, o]) => o.bottom));
+        worst = Math.max(worst, gap);
+      }
+      return worst;
+    });
+    expect(holes).toBeLessThanOrEqual(24);
   });
 });

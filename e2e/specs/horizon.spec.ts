@@ -50,7 +50,7 @@ test.describe('life goals', () => {
 
   test('the form explains what is missing instead of saving a broken goal', async ({ nudge }) => {
     await nudge.goTo('Progress');
-    await nudge.year.goals.getByRole('button', { name: '+ Goal' }).click();
+    await nudge.year.goals.getByRole('button', { name: '+ Target' }).click();
     await nudge.year.goalForm.getByLabel('Goal', { exact: true }).fill('Finish later');
     await nudge.year.goalForm.getByLabel('Target').fill('10');
     await nudge.year.goalForm.getByLabel('From').fill(inDays(10));

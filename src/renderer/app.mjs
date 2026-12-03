@@ -12,6 +12,8 @@ import { isStuck, isWelcomeBack, STUCK_REASONS, NOT_NOW_DAYS } from './rhythm.mj
 import { createMomentum } from './momentum-ui.mjs';
 import { suggestOptions, momentumSettings } from './momentum.mjs';
 import { createHorizon } from './horizon-ui.mjs';
+import { createGoals } from './goals-ui.mjs';
+import { layoutBento, watchBento } from './bento.mjs';
 import { dueLabel, linkName, dueDate, timeShort } from './task.mjs';
 import { weekOf, addDays as shiftDay, dayPlan, weekCounts, workoutFor, weighIn, dayTitle, bodyMetrics, BODY } from './week.mjs';
 
@@ -81,6 +83,19 @@ const horizon = createHorizon({
   getState: () => state,
   aiReady: () => aiReady,
 });
+const goals = createGoals({
+  api, act, toast: (m, undo) => toast(m, undo),
+  getState: () => state,
+  openCard: (id) => {
+    document.querySelector('.tabs [data-tab=today]').click();
+    openItem = id;
+    render();
+    document.querySelector(`#sections .row[data-id="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  },
+});
+goals.bind();
+const relayoutProgress = watchBento($('view-progress'));
+$('view-progress').addEventListener('click', () => setTimeout(relayoutProgress, 0)); // forms and picked days change card heights
 let stepEditFor = null; // item id: open the "change first step" box on Up next (after "Too big" without AI)
 
 let selectedDay = dayKey(); // the day picked on the week bar
@@ -95,12 +110,14 @@ async function load() {
   // A refresh (window focus, the strip, the 30-minute tick) mid-drag waits until the drop.
   if (sortable.active()) { renderAfterDrag = true; return; }
   render();
-  if (tab !== 'today') { await life.load(); renderTab(); }
+  if (tab === 'goals') renderTab();
+  else if (tab !== 'today') { await life.load(); renderTab(); }
   momentum.checkBadges();
 }
 
 function renderTab() {
-  if (tab === 'progress') { renderMomentum(); life.renderWeek($('view-week')); horizon.renderYear(); life.renderTrends($('view-trends')); }
+  if (tab === 'goals') goals.render();
+  if (tab === 'progress') { renderMomentum(); life.renderWeek($('view-week')); horizon.renderYear(); life.renderTrends($('view-trends')); layoutBento($('view-progress')); }
 }
 
 document.querySelectorAll('.tabs [data-tab]').forEach((b) => {
@@ -109,6 +126,7 @@ document.querySelectorAll('.tabs [data-tab]').forEach((b) => {
     document.querySelectorAll('.tabs [data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
     $('view-today').hidden = tab !== 'today';
     $('view-progress').hidden = tab !== 'progress';
+    $('view-goals').hidden = tab !== 'goals';
     await load();
   };
 });

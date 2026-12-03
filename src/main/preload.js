@@ -34,6 +34,12 @@ contextBridge.exposeInMainWorld('tracker', {
   untouchToday: call('db:untouchToday'),
   startItem: call('db:startItem'),
   unstartItem: call('db:unstartItem'),
+  aims: {
+    add: call('db:addAim'),
+    update: call('db:updateAim'),
+    remove: call('db:deleteAim'),
+    restore: call('db:restoreAim'),
+  },
   lifeSnapshot: call('db:lifeSnapshot'),
   skip: call('db:skip'),
   unskip: call('db:unskip'),
