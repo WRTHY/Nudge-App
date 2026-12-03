@@ -656,5 +656,62 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-03T06:48:47.903Z",
+  "sha": "3ea74ae",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/47051777663",
+  "unit": {
+   "tests": 150,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 94,
+   "branches": 83.7
+  },
+  "e2e": {
+   "tests": 147,
+   "passed": 146,
+   "failed": 0,
+   "flaky": 1,
+   "skipped": 0,
+   "minutes": 2.5,
+   "flakyTests": [
+    "rhythm.spec.ts › wind-down › shows what moved, saves a journal line and tomorrow's first step"
+   ],
+   "slowest": [
+    {
+     "name": "wind-down › shows what moved, saves a journal line and tomorrow's first step",
+     "file": "rhythm.spec.ts",
+     "seconds": 11.6,
+     "flaky": true
+    },
+    {
+     "name": "drag and drop › reorders rows inside a section, and the order sticks",
+     "file": "drag-drop.spec.ts",
+     "seconds": 3.8,
+     "flaky": false
+    },
+    {
+     "name": "life goals › a project goal follows its steps",
+     "file": "horizon.spec.ts",
+     "seconds": 3.8,
+     "flaky": false
+    },
+    {
+     "name": "quick capture › the box trims what you type and closes itself after saving",
+     "file": "capture.spec.ts",
+     "seconds": 3.3,
+     "flaky": false
+    },
+    {
+     "name": "settings › Today extras › the energy check and time guesses are off until switched on, and stay on after a restart",
+     "file": "settings.spec.ts",
+     "seconds": 3.3,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
