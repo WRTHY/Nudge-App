@@ -22,8 +22,6 @@ export class Sections {
       els.map((e) => (e.firstChild?.textContent ?? '').trim()));
   }
 
-  /** The In progress / To do labels of one section, in order. */
-  groupLabels(section: string) { return this.section(section).getByTestId('group-label'); }
   /** The folded Done list at the bottom of a section. */
   doneList(section: string) { return this.section(section).getByTestId('done-list'); }
   doneRow(title: string, section: string) {
@@ -37,12 +35,19 @@ export class Sections {
     if ((await more.getAttribute('open')) === null) await more.locator('summary').click();
     return more;
   }
-  async finish(title: string) {
-    await this.open(title);
-    await this.row(title).getByRole('button', { name: 'Mark finished' }).click();
+  /** The New / Ongoing / Finished meter on a card. */
+  meter(title: string) { return this.row(title).getByTestId('meter'); }
+  async setStage(title: string, stage: 'New' | 'Ongoing' | 'Finished') {
+    await this.meter(title).getByRole('radio', { name: stage, exact: true }).click();
   }
+  async finish(title: string) { await this.setStage(title, 'Finished'); }
 
-  async tick(title: string) { await this.row(title).getByRole('button', { name: /^(Did it today|Mark done)$/ }).click(); }
+  /** Work on it today: the tick on a project, or Finished on a one-off (which has no tick). */
+  async tick(title: string) {
+    const check = this.row(title).getByRole('button', { name: 'Did it today' });
+    if (await check.count()) await check.click();
+    else await this.setStage(title, 'Finished');
+  }
   async open(title: string) { await this.row(title).locator('.title').click(); }
 
   /** A row's drag handle. */

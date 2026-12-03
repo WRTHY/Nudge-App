@@ -55,3 +55,10 @@ test('doneRows: the last 30 days, newest first', () => {
   ];
   assert.deepEqual(doneRows(items, 1, now).map((i) => i.id), [3, 1]);
 });
+
+test('rowState: the meter you set wins until you work on it again', () => {
+  assert.equal(rowState(item(1, { stage: 'ongoing' })), 'doing', 'Ongoing before any work');
+  assert.equal(rowState(item(1, { lastTouched: now - 3 * D, stage: 'new', stageAt: now - D })), 'todo', 'set back to New');
+  assert.equal(rowState(item(1, { lastTouched: now, stage: 'new', stageAt: now - D })), 'doing', 'worked on since');
+  assert.equal(rowState(item(1, { stage: 'ongoing', doneAt: now })), 'done');
+});

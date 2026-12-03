@@ -329,8 +329,14 @@ h1 {
 }
 
 /* To do / In progress / Done inside a section */
-.section .group-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); padding: 10px 0 2px; }
-.section .section-head + .group-label { padding-top: 2px; }
+/* New / Ongoing / Finished on each card: a three-step meter, one click each. */
+.meter { display: inline-flex; padding: 2px; gap: 2px; border-radius: 99px; background: light-dark(rgb(124 92 40 / .08), rgb(255 255 255 / .06)); }
+.meter button { border: 0; background: none; padding: 3px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 600; color: var(--mute); cursor: pointer; white-space: nowrap; transition: background .15s, color .15s; }
+.meter button:hover { color: var(--ink, inherit); }
+.meter[data-at="todo"] button[data-stage="new"] { background: var(--surface, #fff); color: var(--ink, inherit); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+.meter[data-at="doing"] button[data-stage="ongoing"] { background: linear-gradient(180deg, var(--violet-1), var(--violet-2)); color: #fff; }
+.meter[data-at="done"] button[data-stage="finished"] { background: var(--s-fresh, var(--fresh)); color: #fff; }
+@media (max-width: 520px) { .meter button { padding: 3px 6px; font-size: 11px; } }
 .section-done { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
 .section-done summary { cursor: pointer; list-style: none; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); padding: 4px 0; display: flex; align-items: center; gap: 6px; }
 .section-done summary::-webkit-details-marker { display: none; }
@@ -342,14 +348,14 @@ h1 {
 .done-row .age { font-size: 12px; }
 
 /* Slim edit panel: everyday fields, then More */
-.edit-more { flex-basis: 100%; }
+.edit-foot { flex-basis: 100%; display: flex; align-items: flex-start; gap: 6px; }
+.edit-foot .edit-more { flex: 1; min-width: 0; }
 .edit-more summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mute); padding: 2px 0; }
 .edit-more summary::-webkit-details-marker { display: none; }
 .edit-more summary::before { content: ''; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .2s var(--spring, ease); }
 .edit-more[open] summary::before { transform: rotate(45deg); }
 .edit-more-body { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 6px; }
-.edit-more-body .cue-edit, .edit-more-body .steps-edit, .edit-more-body .music-pick { flex-basis: 100%; }
-.edit-actions { flex-basis: 100%; display: flex; gap: 6px; justify-content: flex-end; }
+.edit-more-body .cue-edit, .edit-more-body .steps-edit, .edit-more-body .music-pick, .edit-more-body .work-edit { flex-basis: 100%; }
 
 /* Start opens the project's work */
 .work-on { text-transform: none; letter-spacing: 0; font-size: 12px; margin-left: auto; margin-right: 6px; color: rgb(255 255 255 / .85); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

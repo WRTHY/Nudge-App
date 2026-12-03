@@ -53,7 +53,7 @@ test.describe('milestones', () => {
     await expect(steps.milestone('Mix it')).toHaveAttribute('aria-pressed', 'true');
     await expect(steps.root.getByTestId('step-row')).toHaveCount(5);
 
-    await nudge.goTo('Review');
+    await nudge.goTo('Progress');
     await expect(nudge.thisWeek.root.getByTestId('journal').getByLabel('Milestone')).toHaveValue('Demo done (Finish the song)');
     await nudge.goTo('Progress');
     await expect(nudge.trends.milestones().first()).toContainText('Demo done (Finish the song)');

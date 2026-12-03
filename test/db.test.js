@@ -346,6 +346,8 @@ test('upgrading folds the starter mix template into the routine, keeping its his
   old.run(`INSERT INTO templates (trigger, title, section_id, kind, steps, tickets, created_at) VALUES ('mix', 'Mix Monday · {date}', NULL, 'project', 'Record', 0, 1)`);
   old.run(`INSERT INTO templates (trigger, title, section_id, kind, steps, tickets, created_at) VALUES ('gig', 'Gig {}', NULL, 'project', NULL, 0, 1)`);
   old.run('ALTER TABLE items DROP COLUMN template_id');
+  old.run('ALTER TABLE items DROP COLUMN stage');
+  old.run('ALTER TABLE items DROP COLUMN stage_at');
   old.run('PRAGMA user_version = 11');
   fs.writeFileSync(file, Buffer.from(old.export()));
   const db = await openDatabase(file);
@@ -431,4 +433,21 @@ test('template triggers are one clean word, unique; only one template takes bare
   assert.deepEqual(db.templates().filter((t) => t.tickets).map((t) => t.id), [bug]);
   db.deleteTemplate(bug);
   assert.equal(db.templates().some((t) => t.trigger === 'bug'), false);
+});
+
+test('the meter: stage and when it was set are saved, cleaned, and survive delete/restore', async () => {
+  const db = await openDatabase(tmpFile());
+  const sec = db.snapshot().sections[0].id;
+  const id = db.addItem({ sectionId: sec, title: 'Website' });
+  db.updateItem(id, { stage: 'ongoing', stageAt: 123 });
+  assert.equal(find(db, id).stage, 'ongoing');
+  assert.equal(find(db, id).stageAt, 123);
+  db.updateItem(id, { stage: 'bogus' });
+  assert.equal(find(db, id).stage, null);
+  db.updateItem(id, { stage: 'new', stageAt: 456 });
+  const item = find(db, id);
+  db.deleteItem(id);
+  db.restoreItem(item, [], []);
+  assert.equal(find(db, id).stage, 'new');
+  assert.equal(find(db, id).stageAt, 456);
 });

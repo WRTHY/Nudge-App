@@ -21,7 +21,7 @@ test.describe('Start opens the work', () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nudge-work-')), 'song.als');
     fs.writeFileSync(file, '');
 
-    await nudge.sections.open('Finish the song');
+    await nudge.sections.more('Finish the song'); // Start opens… lives under More
     const field = nudge.sections.row('Finish the song').getByLabel('Open when I start');
     await field.fill(`"${file}"`); // pasted from "Copy as path", quotes and all
     await field.press('Tab');
@@ -34,7 +34,7 @@ test.describe('Start opens the work', () => {
 
   test('a web link opens in the browser', async ({ app, nudge }) => {
     await spyOnShell(app);
-    await nudge.sections.open('Finish the song');
+    await nudge.sections.more('Finish the song'); // Start opens… lives under More
     const field = nudge.sections.row('Finish the song').getByLabel('Open when I start');
     await field.fill('https://www.notion.so/song-notes');
     await field.press('Tab');
@@ -45,7 +45,7 @@ test.describe('Start opens the work', () => {
 
   test('a file that no longer exists does not open anything', async ({ app, nudge }) => {
     await spyOnShell(app);
-    await nudge.sections.open('Finish the song');
+    await nudge.sections.more('Finish the song'); // Start opens… lives under More
     const field = nudge.sections.row('Finish the song').getByLabel('Open when I start');
     await field.fill('C:\\nowhere\\gone.als');
     await field.press('Tab');

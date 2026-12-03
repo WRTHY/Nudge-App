@@ -9,7 +9,7 @@ test.describe('projects and the smart adder', () => {
   test('adds an ongoing project to the chosen section', async ({ nudge }) => {
     await nudge.add('Portfolio case study', { section: 'Personal' });
     await nudge.sections.expectRowIn('Portfolio case study', 'Personal');
-    await expect(nudge.sections.row('Portfolio case study')).toContainText('new');
+    await expect(nudge.sections.meter('Portfolio case study').getByRole('radio', { checked: true })).toHaveText('New');
   });
 
   test('understands #tags, "every Mon" and a trailing ! while typing', async ({ nudge }) => {
@@ -45,11 +45,11 @@ test.describe('projects and the smart adder', () => {
       const row = nudge.sections.row('Write the newsletter');
       await nudge.sections.tick('Write the newsletter');
       await nudge.toast.expectMessage('Logged: Write the newsletter');
-      await expect(row.locator('.age')).toHaveText('today');
+      await expect(row.locator('.check')).toHaveClass(/\bon\b/);
       await expect(nudge.page.locator('#todayLine')).toContainText('1 moved today');
 
       await row.getByRole('button', { name: 'Did it today' }).click();
-      await expect(row.locator('.age')).not.toHaveText('today');
+      await expect(row.locator('.check')).not.toHaveClass(/\bon\b/);
     });
 
     test('renames, prioritises and moves a project from its edit panel', async ({ nudge }) => {
@@ -80,7 +80,7 @@ test.describe('projects and the smart adder', () => {
       await expect(nudge.sections.row('Write the newsletter')).toHaveCount(0);
 
       await nudge.toast.undo();
-      await expect(nudge.sections.row('Write the newsletter').locator('.age')).toHaveText('today');
+      await expect(nudge.sections.row('Write the newsletter').locator('.check')).toHaveClass(/\bon\b/);
     });
 
     test('typing something already on the list opens it instead of adding a twin', async ({ nudge }) => {

@@ -86,11 +86,11 @@ test.describe('responsive layout', () => {
     await expect(nudge.page.getByTestId('nav-foot')).toBeHidden();
   });
 
-  test('Review and Progress fill the width on a big screen', async ({ nudge }) => {
+  test('Progress fills the width on a big screen', async ({ nudge }) => {
     await nudge.page.setViewportSize({ width: 1920, height: 1080 });
-    for (const tab of ['Review', 'Progress'] as const) {
-      await nudge.goTo(tab);
-      const view = nudge.page.locator(tab === 'Review' ? '#view-week' : '#view-trends');
+    await nudge.goTo('Progress');
+    for (const id of ['#view-week', '#view-trends']) {
+      const view = nudge.page.locator(id);
       await expect.poll(async () => {
         const box = await view.boundingBox();
         return box ? (box.x + box.width) / 1920 : 0;
