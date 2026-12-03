@@ -25,6 +25,8 @@ npx playwright show-report playwright-report/intents   # transcripts and final s
 
 On Linux, prefix with `xvfb-run -a`. Without a key the intents skip and the self-tests still run.
 
+**Off by default in CI.** The nightly workflow needs an `ANTHROPIC_API_KEY` repository secret, and the repo doesn't have one, to keep the project free. Without it the run stays green: the intents skip, the harness self-tests run, and the dashboard shows intents as *off*. Add the secret to turn them on; nothing else changes.
+
 | Variable | Default | |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | | Needed for the intents. Never passed to the app. |
