@@ -348,6 +348,8 @@ test('upgrading folds the starter mix template into the routine, keeping its his
   old.run('ALTER TABLE items DROP COLUMN template_id');
   old.run('ALTER TABLE items DROP COLUMN stage');
   old.run('ALTER TABLE items DROP COLUMN stage_at');
+  old.run('ALTER TABLE items DROP COLUMN description');
+  old.run('ALTER TABLE items DROP COLUMN due');
   for (const t of SYNC_ID_TABLES) { old.run(`DROP INDEX ${t}_gid`); old.run(`ALTER TABLE ${t} DROP COLUMN gid`); }
   old.run('DROP TABLE sync_state; DROP TABLE sync_shadow; DROP TABLE sync_meta;');
   old.run('PRAGMA user_version = 11');
@@ -452,4 +454,48 @@ test('the meter: stage and when it was set are saved, cleaned, and survive delet
   db.restoreItem(item, [], []);
   assert.equal(find(db, id).stage, 'new');
   assert.equal(find(db, id).stageAt, 456);
+});
+
+test('a task card keeps a description and a due date and time', async () => {
+  const db = await openDatabase(tmpFile());
+  const s = db.snapshot().sections[0].id;
+  const id = db.addItem({ sectionId: s, title: 'Mix Monday', kind: 'task' });
+  db.updateItem(id, { description: '  Download, record, edit, upload.\r\n  ', due: '2026-12-07T6:00' });
+  assert.equal(find(db, id).description, 'Download, record, edit, upload.');
+  assert.equal(find(db, id).due, '2026-12-07T06:00');
+  db.updateItem(id, { due: '2026-12-08' });
+  assert.equal(find(db, id).due, '2026-12-08T09:00', 'a bare day gets a morning time');
+  db.updateItem(id, { due: 'whenever', description: '   ' });
+  assert.equal(find(db, id).due, null);
+  assert.equal(find(db, id).description, null);
+  db.updateItem(id, { due: '2026-12-08T25:00' });
+  assert.equal(find(db, id).due, null, 'an impossible time is dropped');
+});
+
+test('Start moves a card to Ongoing and logs today without finishing a one-off; undo puts it back', async () => {
+  const db = await openDatabase(tmpFile());
+  const s = db.snapshot().sections[0].id;
+  const id = db.addItem({ sectionId: s, title: 'Fix flaky test', kind: 'task' });
+  const before = db.startItem(id);
+  const it = find(db, id);
+  assert.equal(it.stage, 'ongoing');
+  assert.equal(it.doneAt, null, 'starting is not finishing');
+  assert.equal(db.touchesFor(id).length, 1);
+  assert.equal(db.startItem(id).touchId, null, 'a second start the same day logs nothing new');
+  assert.equal(db.touchesFor(id).length, 1);
+  db.unstartItem(id, before);
+  assert.equal(find(db, id).stage, null);
+  assert.equal(db.touchesFor(id).length, 0);
+});
+
+test('undoing a delete keeps the description and due date', async () => {
+  const db = await openDatabase(tmpFile());
+  const s = db.snapshot().sections[0].id;
+  const id = db.addItem({ sectionId: s, title: 'EP cover art' });
+  db.updateItem(id, { description: 'Square, 3000px', due: '2027-01-15T12:00' });
+  const item = find(db, id);
+  db.deleteItem(id);
+  db.restoreItem(item, [], []);
+  assert.equal(find(db, id).description, 'Square, 3000px');
+  assert.equal(find(db, id).due, '2027-01-15T12:00');
 });

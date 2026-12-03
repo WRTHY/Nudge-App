@@ -32,28 +32,17 @@ test.describe('templates', () => {
     await expect(nudge.sections.row('Review QA-2', 'Work')).toHaveCount(0);
   });
 
-  test('Save as template on a project, then edit it in Settings and use it', async ({ nudge }) => {
-    await nudge.add('Podcast episode', { section: 'Personal' });
-    await nudge.sections.expectRowIn('Podcast episode', 'Personal');
-    await expect(nudge.addInput).toHaveValue(''); // saved and redrawn before the panel opens
-    const steps = await nudge.steps('Podcast episode');
-    await steps.add('Outline');
-    await steps.add('Record');
-    await nudge.sections.more('Podcast episode');
-    await nudge.sections.row('Podcast episode').getByRole('button', { name: 'Save as template' }).click();
-    await nudge.toast.expectMessage('Saved as a template. Type "podcast" in the add box to make it again.');
-
-    await nudge.page.getByTestId('toast').getByRole('button', { name: 'Edit' }).click();
-    const card = nudge.settings.getByTestId('template').filter({ has: nudge.page.locator('[data-tf=trigger][value="podcast"]') });
+  test('edit a template in Settings and use it', async ({ nudge }) => {
+    await nudge.openSettings('Templates');
+    const card = nudge.settings.getByTestId('template').filter({ has: nudge.page.locator('[data-tf=trigger][value="review"]') });
     await expect(card).toBeVisible();
-    await expect(card.getByLabel('Steps, one per line')).toHaveValue('Outline\nRecord');
-    await card.getByLabel('Title it makes').fill('Podcast episode {}');
+    await card.getByLabel('Title it makes').fill('Check {}');
     await card.getByLabel('Title it makes').press('Tab');
     await nudge.closeSettings();
 
-    await nudge.addInput.fill('podcast #12');
+    await nudge.addInput.fill('review QA-12');
     await nudge.addInput.press('Enter');
-    await nudge.sections.expectRowIn('Podcast episode #12', 'Personal');
+    await nudge.sections.expectRowIn('Check QA-12', 'Work');
   });
 });
 

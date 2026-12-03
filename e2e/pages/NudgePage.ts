@@ -8,7 +8,7 @@ import { MomentumSettings, StepsEditor } from './Momentum';
 import { YearView, Social, AiReview } from './Horizon';
 import { dragAndDrop } from '../support/drag';
 
-type SettingsPane = 'General' | 'Evenings & rewards' | 'Look & badges' | 'AI helper' | 'Data';
+type SettingsPane = 'General' | 'Evenings & rewards' | 'Look & badges' | 'AI helper' | 'Templates' | 'Data';
 type Tab = 'Today' | 'Progress';
 type Kind = 'Ongoing' | 'One-off' | 'Repeats';
 
@@ -86,7 +86,7 @@ export class NudgePage {
   /** The gear opens Settings; each job has its own section. */
   /** Settings has three tabs; Look & badges and AI helper are parts of General. */
   async openSettings(pane: SettingsPane = 'General') {
-    const tab = pane === 'Look & badges' || pane === 'AI helper' ? 'General' : pane;
+    const tab = pane === 'Look & badges' || pane === 'AI helper' || pane === 'Templates' ? 'General' : pane;
     if (!(await this.settings.isVisible())) await this.page.getByTestId('settings-button').click();
     await this.settings.getByRole('tab', { name: tab, exact: true }).click();
     await expect(this.settings.getByRole('tab', { name: tab, exact: true })).toHaveAttribute('aria-selected', 'true');

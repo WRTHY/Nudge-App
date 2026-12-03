@@ -201,6 +201,9 @@ const MIGRATIONS = [
    CREATE TABLE sync_state (tbl TEXT NOT NULL, gid TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (tbl, gid));
    CREATE TABLE sync_shadow (tbl TEXT NOT NULL, gid TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (tbl, gid));
    CREATE TABLE sync_meta (key TEXT PRIMARY KEY, value TEXT);`,
+  // 15: the simple task card (2026-12-03): a free-text description and a due date and time, stored as
+  // local "YYYY-MM-DDTHH:MM" so it reads the same on every PC.
+  `ALTER TABLE items ADD COLUMN description TEXT; ALTER TABLE items ADD COLUMN due TEXT;`,
 ];
 
 /** Starter reward menu, so the idea is visible from day one. Rename or delete them in Evenings & rewards. */
@@ -245,6 +248,14 @@ const cleanDays = (v) => {
 const numOrNull = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 const strOrNull = (v) => { const t = String(v ?? '').trim(); return t ? t.slice(0, 200) : null; };
 /** A project's work: a web link or a path. Quotes from "Copy as path" are dropped. */
+/** A due date and time as local "YYYY-MM-DDTHH:MM" (a bare day gets 09:00), or null. */
+const cleanDue = (v) => {
+  const m = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{1,2}):(\d{2}))?/.exec(String(v ?? '').trim());
+  if (!m) return null;
+  if (m[2] != null && (Number(m[2]) > 23 || Number(m[3]) > 59)) return null;
+  return `${m[1]}T${m[2] != null ? `${m[2].padStart(2, '0')}:${m[3]}` : '09:00'}`;
+};
+const cleanDescription = (v) => { const t = String(v ?? '').replace(/\r\n/g, '\n').trim(); return t ? t.slice(0, 4000) : null; };
 const cleanWork = (v) => { const t = String(v ?? '').trim().replace(/^"(.*)"$/, '$1').trim(); return t ? t.slice(0, 500) : null; };
 
 /** A template's trigger: one lowercase word, letters, digits and dashes. */
@@ -442,7 +453,7 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         SELECT i.id, i.section_id AS sectionId, i.title, i.kind, i.priority,
                i.created_at AS createdAt, i.done_at AS doneAt, i.snoozed_until AS snoozedUntil,
                i.repeat_days AS repeatDays, i.next_step AS nextStep, i.position,
-               i.cue, i.cue_time AS cueTime, i.focus_week AS focusWeek, i.parked, i.music, i.work, i.template_id AS templateId, i.stage, i.stage_at AS stageAt,
+               i.cue, i.cue_time AS cueTime, i.focus_week AS focusWeek, i.parked, i.music, i.work, i.template_id AS templateId, i.stage, i.stage_at AS stageAt, i.description, i.due,
                (SELECT MAX(at) FROM skips k WHERE k.item_id = i.id) AS lastSkipped,
                (SELECT MAX(at) FROM stuck k WHERE k.item_id = i.id) AS lastStuck,
                (SELECT COUNT(*) FROM skips k WHERE k.item_id = i.id AND k.at > ?) AS skips14,
@@ -804,7 +815,9 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       });
     },
     updateItem(id, fields) {
-      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at', repeatDays: 'repeat_days', nextStep: 'next_step', cue: 'cue', cueTime: 'cue_time', focusWeek: 'focus_week', parked: 'parked', music: 'music', work: 'work', stage: 'stage', stageAt: 'stage_at' };
+      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at', repeatDays: 'repeat_days', nextStep: 'next_step', cue: 'cue', cueTime: 'cue_time', focusWeek: 'focus_week', parked: 'parked', music: 'music', work: 'work', stage: 'stage', stageAt: 'stage_at', description: 'description', due: 'due' };
+      if ('description' in fields) fields = { ...fields, description: cleanDescription(fields.description) };
+      if ('due' in fields) fields = { ...fields, due: cleanDue(fields.due) };
       if ('stage' in fields) fields = { ...fields, stage: ['new', 'ongoing'].includes(fields.stage) ? fields.stage : null };
       if ('stageAt' in fields) fields = { ...fields, stageAt: numOrNull(fields.stageAt) };
       if ('parked' in fields) fields = { ...fields, parked: fields.parked ? 1 : 0 };
@@ -853,9 +866,9 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
     restoreItem(item, touches, steps) {
       // used by Undo after a delete
       tx(() => {
-        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days, next_step, cue, cue_time, focus_week, parked, music, work, template_id, stage, stage_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null, item.nextStep ?? null, item.cue ?? null, item.cueTime ?? null, item.focusWeek ?? null, item.parked ? 1 : 0, item.music ? 1 : 0, cleanWork(item.work), numOrNull(item.templateId), ['new', 'ongoing'].includes(item.stage) ? item.stage : null, numOrNull(item.stageAt)]);
+        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days, next_step, cue, cue_time, focus_week, parked, music, work, template_id, stage, stage_at, description, due)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null, item.nextStep ?? null, item.cue ?? null, item.cueTime ?? null, item.focusWeek ?? null, item.parked ? 1 : 0, item.music ? 1 : 0, cleanWork(item.work), numOrNull(item.templateId), ['new', 'ongoing'].includes(item.stage) ? item.stage : null, numOrNull(item.stageAt), cleanDescription(item.description), cleanDue(item.due)]);
         for (const t of touches || []) run('INSERT INTO touches (item_id, day, at) VALUES (?, ?, ?)', [item.id, t.day, t.at]);
         for (const st of steps || []) {
           run('INSERT INTO steps (id, item_id, title, milestone, position, done_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -876,6 +889,31 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         const item = one('SELECT kind FROM items WHERE id = ?', [id]);
         if (item && item.kind === 'task') run('UPDATE items SET done_at = ? WHERE id = ?', [t, id]);
         return touchId;
+      });
+    },
+    /**
+     * Start on a task card: it moves to Ongoing and counts as worked on today (without finishing a
+     * one-off, which touch() would). Returns what to put back for Undo.
+     */
+    startItem(id) {
+      return tx(() => {
+        const t = now();
+        const before = one('SELECT stage, stage_at AS stageAt FROM items WHERE id = ?', [id]);
+        if (!before) throw new Error('No such task');
+        run("UPDATE items SET stage = 'ongoing', stage_at = ? WHERE id = ?", [t, id]);
+        let touchId = null;
+        if (!one('SELECT id FROM touches WHERE item_id = ? AND day = ?', [id, localDay(t)])) {
+          run('INSERT INTO touches (item_id, day, at) VALUES (?, ?, ?)', [id, localDay(t), t]);
+          touchId = lastId();
+        }
+        return { stage: before.stage ?? null, stageAt: before.stageAt ?? null, touchId };
+      });
+    },
+    /** Undo for startItem. */
+    unstartItem(id, before = {}) {
+      tx(() => {
+        run('UPDATE items SET stage = ?, stage_at = ? WHERE id = ?', [['new', 'ongoing'].includes(before.stage) ? before.stage : null, numOrNull(before.stageAt), id]);
+        if (before.touchId) run('DELETE FROM touches WHERE id = ? AND item_id = ?', [before.touchId, id]);
       });
     },
     /** Remove today's touches (and un-complete a task finished today). */

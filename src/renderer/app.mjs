@@ -12,6 +12,7 @@ import { isStuck, isWelcomeBack, STUCK_REASONS, NOT_NOW_DAYS } from './rhythm.mj
 import { createMomentum } from './momentum-ui.mjs';
 import { suggestOptions, momentumSettings } from './momentum.mjs';
 import { createHorizon } from './horizon-ui.mjs';
+import { dueLabel, linkName } from './task.mjs';
 
 const api = window.tracker;
 const $ = (id) => document.getElementById(id);
@@ -680,7 +681,41 @@ function setStage(item, stage, anchor) {
   toast(`${item.title}: ${stage === 'new' ? 'New' : 'Ongoing'}`, () => api.updateItem(item.id, before));
 }
 
+const START_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
+
+/**
+ * A task card. Collapsed: title, due date, status (New / Ongoing / Finished) and the square Start
+ * button, which opens the task's link and moves it to Ongoing. Open: title, description, due date,
+ * what Start opens, and Delete. Nothing else: the card grows from here only as it earns it.
+ * Routines (repeat days) keep their own card until the week view takes them over.
+ */
 function rowHtml(i, sections) {
+  if (isRecurring(i)) return routineRowHtml(i, sections);
+  const due = dueLabel(i.due);
+  const open = openItem === i.id;
+  // Focus (from the weekly review) and parked stay quiet marks on the row, not fields on the card.
+  const marks = [i.priority && 'priority', isFocus(i) && 'focus', i.parked && 'parked'].filter(Boolean).join(' ');
+  let h = `<div class="row task-card${open ? ' open' : ''}" data-testid="item-row" data-id="${i.id}" data-f="${freshness(i)}"${due ? ` data-due="${due.state}"` : ''}${marks ? ` data-marks="${marks}"` : ''}>
+    ${grip(`Drag to reorder ${esc(i.title)}`)}<span class="dot"></span>
+    <button type="button" class="title" data-a="open" aria-expanded="${open}">${esc(i.title)}</button>
+    ${due ? `<span class="due-chip" data-testid="due" title="Due ${esc(due.full)}">${esc(due.text)}</span>` : '<span class="due-chip none"></span>'}
+    ${meterHtml(i)}
+    <button type="button" class="start-sq" data-a="start" data-testid="start-task" aria-label="Start ${esc(i.title)}" title="${i.work ? `Start: opens ${esc(linkName(i.work))} and moves it to Ongoing` : 'Start: moves it to Ongoing (add a link to open it too)'}">${START_ICON}</button>`;
+  if (open) {
+    h += `<div class="edit task-edit" data-testid="task-edit">
+      <label class="fld"><span>Title</span><input data-f="title" value="${esc(i.title)}"></label>
+      <label class="fld"><span>Description</span><textarea data-f="description" rows="3" placeholder="Notes, ideas, anything">${esc(i.description || '')}</textarea></label>
+      <div class="fld-row">
+        <label class="fld"><span>Due</span><input type="datetime-local" data-f="due" value="${esc(i.due || '')}"></label>
+        <div class="fld grow"><label for="work-${i.id}">Start opens</label><div class="work-edit"><input id="work-${i.id}" data-f="work" value="${esc(i.work || '')}" placeholder="A link, file or folder"><button type="button" class="small" data-a="pickWork" title="Choose a file">Choose…</button></div></div>
+      </div>
+      <div class="edit-foot"><button type="button" class="small danger" data-a="delete">Delete</button><button type="button" class="small" data-a="open">Close</button></div>
+    </div>`;
+  }
+  return h + '</div>';
+}
+
+function routineRowHtml(i, sections) {
   const d = daysSince(i.lastTouched);
   const rs = isRecurring(i) ? routineStatus(i) : null;
   const on = rs ? rs.done : d === 0;
@@ -1076,6 +1111,7 @@ $('sections').addEventListener('click', (e) => {
   if (!item) return;
   switch (a.dataset.a) {
     case 'touch': touch(item, a); break;
+    case 'start': startItem(item, a); break;
     case 'open': openItem = openItem === item.id ? null : item.id; render(); break;
     case 'priority': act(() => api.updateItem(item.id, { priority: item.priority ? 0 : 1 })); break;
     case 'finish': finish(item); break;
@@ -1086,6 +1122,20 @@ $('sections').addEventListener('click', (e) => {
     case 'delete': deleteItem(item); break;
   }
 });
+
+/** The square Start button: Ongoing, and open its link, file or folder. */
+async function startItem(item, anchor) {
+  let r;
+  try { r = await api.startItem(item.id); } catch (e) { toast(`Couldn't start: ${cleanErr(e)}`); return; }
+  momentum.celebrate('touch', anchor);
+  await load();
+  const undo = () => api.unstartItem(item.id, r);
+  if (!item.work) {
+    toast(`${item.title}: Ongoing`, undo, ['Add a link', () => { openItem = item.id; render(); const w = $(`work-${item.id}`); if (w) w.focus(); }]);
+  } else {
+    toast(r.opened ? `Started ${item.title}: opening ${linkName(item.work)}` : `${item.title}: Ongoing. Couldn't find ${linkName(item.work)}`, undo);
+  }
+}
 
 async function deleteItem(item) {
   const touches = await api.touchesFor(item.id);
@@ -1115,7 +1165,7 @@ $('sections').addEventListener('change', (e) => {
   if (!f || !row) return;
   if (f === 'music') { act(() => api.updateItem(Number(row.dataset.id), { music: e.target.checked })); return; }
   let v = e.target.value.trim();
-  if (f === 'nextStep' || f === 'cue' || f === 'cueTime' || f === 'work') { act(() => api.updateItem(Number(row.dataset.id), { [f]: v })); return; }
+  if (f === 'nextStep' || f === 'cue' || f === 'cueTime' || f === 'work' || f === 'description' || f === 'due') { act(() => api.updateItem(Number(row.dataset.id), { [f]: v })); return; }
   if (!v) return;
   if (f === 'sectionId') v = Number(v);
   const id = Number(row.dataset.id);

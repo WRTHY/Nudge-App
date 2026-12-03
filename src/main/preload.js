@@ -32,6 +32,8 @@ contextBridge.exposeInMainWorld('tracker', {
   touchesFor: call('db:touchesFor'),
   touch: call('db:touch'),
   untouchToday: call('db:untouchToday'),
+  startItem: call('db:startItem'),
+  unstartItem: call('db:unstartItem'),
   lifeSnapshot: call('db:lifeSnapshot'),
   skip: call('db:skip'),
   unskip: call('db:unskip'),

@@ -21,8 +21,7 @@ test.describe('Start opens the work', () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nudge-work-')), 'song.als');
     fs.writeFileSync(file, '');
 
-    await nudge.sections.more('Finish the song'); // Start opens… lives under More
-    const field = nudge.sections.row('Finish the song').getByLabel('Open when I start');
+    const field = (await nudge.sections.edit('Finish the song')).getByLabel('Start opens');
     await field.fill(`"${file}"`); // pasted from "Copy as path", quotes and all
     await field.press('Tab');
     await expect(nudge.upNext.root.getByTestId('work-on')).toHaveText('↗ song.als');
@@ -34,8 +33,7 @@ test.describe('Start opens the work', () => {
 
   test('a web link opens in the browser', async ({ app, nudge }) => {
     await spyOnShell(app);
-    await nudge.sections.more('Finish the song'); // Start opens… lives under More
-    const field = nudge.sections.row('Finish the song').getByLabel('Open when I start');
+    const field = (await nudge.sections.edit('Finish the song')).getByLabel('Start opens');
     await field.fill('https://www.notion.so/song-notes');
     await field.press('Tab');
     await expect(nudge.upNext.root.getByTestId('work-on')).toHaveText('↗ notion.so');
@@ -45,13 +43,26 @@ test.describe('Start opens the work', () => {
 
   test('a file that no longer exists does not open anything', async ({ app, nudge }) => {
     await spyOnShell(app);
-    await nudge.sections.more('Finish the song'); // Start opens… lives under More
-    const field = nudge.sections.row('Finish the song').getByLabel('Open when I start');
+    const field = (await nudge.sections.edit('Finish the song')).getByLabel('Start opens');
     await field.fill('C:\\nowhere\\gone.als');
     await field.press('Tab');
     await expect(nudge.upNext.root.getByTestId('work-on')).toHaveText('↗ gone.als');
     await nudge.upNext.startButton.click();
     await expect(nudge.upNext.clock).toBeVisible();
     expect(await app.evaluate(() => (globalThis as any).openedPaths)).toEqual([]);
+  });
+
+  test('the square Start on the card opens the link and moves it to Ongoing, without a timer', async ({ app, nudge }) => {
+    await spyOnShell(app);
+    await nudge.sections.setStage('Finish the song', 'New');
+    const field = (await nudge.sections.edit('Finish the song')).getByLabel('Start opens');
+    await field.fill('https://www.notion.so/song-notes');
+    await field.press('Tab');
+    await expect(nudge.sections.startButton('Finish the song')).toHaveAttribute('title', /opens notion\.so/);
+    await nudge.sections.start('Finish the song');
+    await nudge.toast.expectMessage('Started Finish the song: opening notion.so');
+    await expect(nudge.sections.meter('Finish the song').getByRole('radio', { checked: true })).toHaveText('Ongoing');
+    await expect.poll(() => app.evaluate(() => (globalThis as any).openedUrls)).toEqual(['https://www.notion.so/song-notes']);
+    await expect(nudge.upNext.clock).toBeHidden();
   });
 });
