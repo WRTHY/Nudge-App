@@ -12,6 +12,8 @@ e2e/
   support/seed.ts        build the database before launch, with time travel
   support/mock-anthropic.ts   local stand-in for the Anthropic Messages API
   support/drag.ts        drag by a grip with the real mouse; can pause or scroll mid-drag
+  mutation/              Stryker with a Playwright + Electron runner (mutation/README.md)
+  intents/               Claude reaches plain-language goals through Playwright MCP (intents/README.md)
 ```
 
 ## Writing a test

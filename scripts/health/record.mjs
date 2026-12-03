@@ -6,6 +6,7 @@
 //   unit-results/junit.xml, unit-results/lcov.info      from `npm run test:ci`
 //   e2e-results/e2e.json                                Playwright's JSON report from the e2e job
 //   mutation-report-<target>/mutation.json              Stryker reports from the Mutation workflow
+//   intents-results/intents.json                        Playwright's JSON report from the Intents workflow
 //
 // <out> is a checkout of the `health` branch. This updates history.json there, writes shields.io
 // badge files to badges/, and rewrites README.md with charts of the trends. No dependencies.
@@ -82,14 +83,65 @@ function mutation() {
   return Object.keys(targets).length ? { targets } : null;
 }
 
+// Intent tests (e2e/intents): one row per intent from the `intent` annotation each attempt leaves,
+// plus the harness self-tests. A run without an API key skips every intent and records only the harness.
+function intents() {
+  const text = read('intents-results', 'intents.json');
+  if (!text) return null;
+  const report = JSON.parse(text);
+  const rows = [];
+  const harness = { tests: 0, failed: 0 };
+  const walk = (suite) => {
+    for (const spec of suite.specs || []) {
+      for (const t of spec.tests) {
+        if (!spec.file.endsWith('intents.spec.ts')) {
+          harness.tests++;
+          if (t.status === 'unexpected') harness.failed++;
+          continue;
+        }
+        if (t.status === 'skipped') continue;
+        // Each attempt leaves its own summary: the last one is the verdict, all of them cost money.
+        const notes = (t.results || [])
+          .map((r) => (r.annotations || []).find((a) => a.type === 'intent'))
+          .filter(Boolean)
+          .map((a) => JSON.parse(a.description));
+        const last = notes[notes.length - 1] || { id: spec.title, status: 'error', steps: 0, friction: '' };
+        const costs = notes.map((n) => n.costUsd).filter((c) => c != null);
+        rows.push({
+          id: last.id, flow: last.flow, status: last.status, steps: last.steps, friction: last.friction, model: last.model,
+          outcome: t.status === 'expected' ? 'achieved' : t.status === 'flaky' ? 'flaky' : 'failed',
+          attempts: (t.results || []).length,
+          costUsd: costs.length ? cents(costs.reduce((a, b) => a + b, 0)) : null,
+        });
+      }
+    }
+    for (const c of suite.suites || []) walk(c);
+  };
+  for (const f of report.suites || []) walk(f);
+  const costs = rows.map((r) => r.costUsd).filter((c) => c != null);
+  return {
+    harness,
+    intents: rows.length ? {
+      total: rows.length,
+      achieved: rows.filter((r) => r.outcome === 'achieved').length,
+      flaky: rows.filter((r) => r.outcome === 'flaky').length,
+      failed: rows.filter((r) => r.outcome === 'failed').length,
+      costUsd: costs.length ? cents(costs.reduce((a, b) => a + b, 0)) : null,
+      minutes: round(report.stats.duration / 60000),
+      rows,
+    } : null,
+  };
+}
+
 const round = (n) => Math.round(n * 10) / 10;
+const cents = (n) => Math.round(n * 100) / 100;
 
 // ---- history ----
 fs.mkdirSync(path.join(out, 'badges'), { recursive: true });
 const historyFile = path.join(out, 'history.json');
 const history = fs.existsSync(historyFile) ? JSON.parse(fs.readFileSync(historyFile, 'utf8')) : [];
-const row = { date, sha: sha.slice(0, 7), run: runUrl, unit: unit(), e2e: e2e(), mutation: mutation() };
-if (row.unit || row.e2e || row.mutation) history.push(row);
+const row = { date, sha: sha.slice(0, 7), run: runUrl, unit: unit(), e2e: e2e(), mutation: mutation(), intents: intents() };
+if (row.unit || row.e2e || row.mutation || row.intents) history.push(row);
 while (history.length > KEEP) history.shift();
 fs.writeFileSync(historyFile, JSON.stringify(history, null, 1));
 
@@ -121,6 +173,8 @@ if (E) {
   badge('flaky', 'flaky (last 10 runs)', flaky, flaky === 0 ? 'brightgreen' : flaky <= 2 ? 'yellow' : 'red');
 }
 if (M.score != null) badge('mutation', 'e2e mutation score', `${M.score}%`, colour(M.score, 80, 60));
+const I = [...history].reverse().find((r) => r.intents?.intents)?.intents.intents;
+if (I) badge('intents', 'intents achieved', `${I.achieved + I.flaky} of ${I.total}`, I.failed ? 'red' : I.flaky ? 'yellow' : 'brightgreen');
 
 // ---- dashboard ----
 const label = (r) => r.date.slice(5, 10);
@@ -154,6 +208,8 @@ if (U) md.push(`| Unit line coverage | ${U.lines ?? 'n/a'}% (branches ${U.branch
 if (E) md.push(`| E2E tests | ${E.passed + E.flaky} / ${E.tests} passing | Playwright driving the real Electron app on Windows |`);
 if (E) md.push(`| E2E flaky | ${E.flaky} in the last run | Failed, then passed on the retry. Should be 0 |`);
 if (E) md.push(`| E2E duration | ${E.minutes} min | Whole suite, 2 workers |`);
+if (I) md.push(`| Intents achieved | ${I.achieved + I.flaky} / ${I.total}${I.flaky ? ` (${I.flaky} on a retry)` : ''} | Claude, given a goal in plain words, using the real app through Playwright MCP ([how](${REPO}/blob/main/e2e/intents/README.md)) |`);
+if (I?.costUsd != null) md.push(`| Intent run cost | about $${I.costUsd.toFixed(2)} | Model tokens for the last intent run, at list price |`);
 if (M.score != null) md.push(`| E2E mutation score | ${M.score}% | Share of deliberate bugs the e2e specs catch ([how](${REPO}/blob/main/e2e/mutation/README.md)) |`);
 md.push('');
 
@@ -164,6 +220,10 @@ md.push(chart('Unit line coverage (%)', 'unit', [{ name: 'lines', value: (r) => 
 md.push(chart('E2E suite duration (minutes)', 'e2e', [{ name: 'minutes', value: (r) => r.e2e?.minutes }]), '');
 md.push(chart('Flaky e2e tests per run', 'e2e', [{ name: 'flaky', value: (r) => r.e2e?.flaky }], { type: 'bar' }), '');
 md.push(mutationChart, '');
+md.push(chart('Intents achieved', 'intents', [
+  { name: 'achieved', value: (r) => r.intents?.intents && r.intents.intents.achieved + r.intents.intents.flaky },
+  { name: 'intents', value: (r) => r.intents?.intents?.total },
+]), '');
 
 if (Object.keys(M.targets).length) {
   md.push('## Mutation score by area', '', 'Each target pairs app modules with the specs meant to cover them. *Not reached* means no test in those specs runs that code at all.', '');
@@ -171,6 +231,16 @@ if (Object.keys(M.targets).length) {
   for (const [name, t] of Object.entries(M.targets).sort()) {
     const total = t.killed + t.survived + t.noCoverage;
     md.push(`| ${name} | ${total ? round((100 * t.killed) / total) : 'n/a'}% | ${t.killed} | ${t.survived} | ${t.noCoverage} | ${t.date.slice(0, 10)} |`);
+  }
+  md.push('');
+}
+if (I) {
+  md.push('## Intents (last run)', '', 'Each is a goal in plain words. It passes when every outcome holds in the saved data and on screen, and Claude saw it work. *Friction* is what Claude said slowed it down: worth reading even when it passes.', '');
+  md.push('| Intent | Result | Steps | Cost | Friction |', '|---|---|---|---|---|');
+  const cell = (v) => String(v || '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
+  for (const r of I.rows) {
+    const result = r.outcome === 'achieved' ? 'achieved' : r.outcome === 'flaky' ? `achieved on attempt ${r.attempts}` : `**${r.status}**`;
+    md.push(`| ${r.id} | ${result} | ${r.steps} | ${r.costUsd != null ? `$${r.costUsd.toFixed(2)}` : 'n/a'} | ${cell(r.friction) || '–'} |`);
   }
   md.push('');
 }
@@ -182,4 +252,4 @@ if (E) {
 }
 md.push('The raw numbers are in [`history.json`](history.json); badge data is in [`badges/`](badges).', '');
 fs.writeFileSync(path.join(out, 'README.md'), md.join('\n'));
-console.log(`Recorded ${[row.unit && 'unit', row.e2e && 'e2e', row.mutation && 'mutation'].filter(Boolean).join(', ') || 'nothing'} for ${sha.slice(0, 7)}.`);
+console.log(`Recorded ${[row.unit && 'unit', row.e2e && 'e2e', row.mutation && 'mutation', row.intents && 'intents'].filter(Boolean).join(', ') || 'nothing'} for ${sha.slice(0, 7)}.`);

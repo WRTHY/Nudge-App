@@ -166,8 +166,9 @@ Bump `version` in `package.json` before releasing, since that number is what the
 [![E2E tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWRTHY%2Fdesktop-task-tracker%2Fhealth%2Fbadges%2Fe2e.json)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md)
 [![Flaky](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWRTHY%2Fdesktop-task-tracker%2Fhealth%2Fbadges%2Fflaky.json)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md)
 [![E2E mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWRTHY%2Fdesktop-task-tracker%2Fhealth%2Fbadges%2Fmutation.json)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md)
+[![Intents achieved](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWRTHY%2Fdesktop-task-tracker%2Fhealth%2Fbadges%2Fintents.json)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md)
 
-There are three layers: fast unit tests for the logic, end-to-end tests that drive the real app, and mutation testing that checks the end-to-end tests would actually catch a bug. Trends for all three (pass counts, coverage, suite time, flaky tests and mutation score) are on the **[test health dashboard](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md)**.
+There are four layers: fast unit tests for the logic, end-to-end tests that drive the real app, mutation testing that checks the end-to-end tests would actually catch a bug, and intent tests where Claude is given a goal in plain words and has to reach it in the real app. Trends for all of them (pass counts, coverage, suite time, flaky tests, mutation score and intents achieved) are on the **[test health dashboard](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md)**.
 
 ### Unit tests
 
@@ -218,9 +219,20 @@ npm run test:mutation -- windows   # one area: the strip, quick capture and the 
 
 In CI ([`mutation.yml`](.github/workflows/mutation.yml)) it runs nightly on `main`, picking up from the night before so only changed code is re-tested. It doesn't run on pull requests, so they never wait on it.
 
+### Intent tests (Claude + Playwright MCP)
+
+```powershell
+npm run test:intents                     # needs ANTHROPIC_API_KEY; without it only the harness self-tests run
+npm run test:intents -- -g weekly-review # one intent
+```
+
+The scripted suite checks that each control does what it should. Intent tests ask a different question: given only what the person wants ("Just back from the gym. I squatted 315 for the first time! Log it, then show me it on my progress."), can someone who has never seen the app get there? Claude drives the real app through the [Playwright MCP server](https://github.com/microsoft/playwright-mcp), attached to Electron over the DevTools protocol, with a person's toolset only (no URLs, no JavaScript). It never sees a selector or a step. Code decides whether it worked, by checking the saved data and the final screen against plain-language outcomes the agent never sees, so a confident "done" from Claude can't pass a test on its own. Claude also reports *friction*: anything that slowed it down, which is a cheap usability signal. Five intents cover the core flows of Today, Review and Progress, and each ships with a scripted reference path, so the harness can prove every intent can both pass and fail without calling a model.
+
+They run nightly and on demand ([`intents.yml`](.github/workflows/intents.yml)), never on pull requests. Details, design choices and how to add one: [`e2e/intents/README.md`](e2e/intents/README.md).
+
 ### Test health
 
-After each CI or Mutation run on `main`, the [Health workflow](.github/workflows/health.yml) adds the results to `history.json` on the `health` branch and redraws the [dashboard](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md): current numbers, trend charts, mutation score by area, the slowest tests and anything flaky. The badges above read from the same branch. [`scripts/health/record.mjs`](scripts/health/record.mjs) does the work and has no dependencies.
+After each CI, Mutation or Intents run on `main`, the [Health workflow](.github/workflows/health.yml) adds the results to `history.json` on the `health` branch and redraws the [dashboard](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md): current numbers, trend charts, mutation score by area, each intent's result, cost and friction, the slowest tests and anything flaky. The badges above read from the same branch. [`scripts/health/record.mjs`](scripts/health/record.mjs) does the work and has no dependencies.
 
 ## Restyling
 

@@ -1,18 +1,18 @@
 name: Health
 
-# After each CI or Mutation run on main, add its test results to the history on the `health` branch
+# After each CI, Mutation or Intents run on main, add its test results to the history on the `health` branch
 # and redraw the dashboard there (README.md with trend charts, plus badge data for the main README).
 # The history lives on its own branch so main's log stays about the app.
 
 on:
   workflow_run:
-    workflows: [CI, Mutation]
+    workflows: [CI, Mutation, Intents]
     types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
       run_id:
-        description: A CI or Mutation run id to record (blank = nothing new, just redraw)
+        description: A CI, Mutation or Intents run id to record (blank = nothing new, just redraw)
         required: false
 
 permissions:
@@ -49,7 +49,7 @@ jobs:
           run-id: ${{ github.event.workflow_run.id || github.event.inputs.run_id }}
           github-token: ${{ github.token }}
           path: input
-          pattern: '{unit-results,e2e-results,mutation-report-*}'
+          pattern: '{unit-results,e2e-results,mutation-report-*,intents-results}'
       - name: Record and redraw
         run: >
           node main/scripts/health/record.mjs --results input --out health
