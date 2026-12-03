@@ -487,5 +487,62 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-03T05:21:05.220Z",
+  "sha": "f905387",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/47040553849",
+  "unit": {
+   "tests": 148,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 94,
+   "branches": 83.6
+  },
+  "e2e": {
+   "tests": 145,
+   "passed": 144,
+   "failed": 0,
+   "flaky": 1,
+   "skipped": 0,
+   "minutes": 4.5,
+   "flakyTests": [
+    "momentum.spec.ts › evening check-in (Anthropic API mocked) › says one line as the session starts and one as it ends, with a step for next time"
+   ],
+   "slowest": [
+    {
+     "name": "evening check-in (Anthropic API mocked) › says one line as the session starts and one as it ends, with a step for next time",
+     "file": "momentum.spec.ts",
+     "seconds": 18.9,
+     "flaky": true
+    },
+    {
+     "name": "quick logging from the add box › a lift logs too; anything that is not a measurement stays a task",
+     "file": "quick-log.spec.ts",
+     "seconds": 8.9,
+     "flaky": false
+    },
+    {
+     "name": "the three big lifts › bench, deadlift and squat log before they are set up, in a Lifts group",
+     "file": "quick-log.spec.ts",
+     "seconds": 8.1,
+     "flaky": false
+    },
+    {
+     "name": "drag and drop › reorders rows inside a section, and the order sticks",
+     "file": "drag-drop.spec.ts",
+     "seconds": 7.4,
+     "flaky": false
+    },
+    {
+     "name": "first-run setup › takes a fresh install from empty to projects with a focus",
+     "file": "setup.spec.ts",
+     "seconds": 6.6,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
