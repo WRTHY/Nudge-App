@@ -63,3 +63,5 @@
   .row.task-card.routine-card > .check { grid-column: 4; grid-row: 1; }
   .row.task-card.routine-card > .start-sq { grid-column: 5; grid-row: 1; }
 }
+
+.task-edit select { font: inherit; font-size: 13px; padding: 5px 8px; border-radius: var(--radius-sm, 6px); border: 1px solid var(--line); background: var(--surface); color: inherit; max-width: 320px; }

@@ -854,10 +854,18 @@ function rowHtml(i, sections) {
         <label class="fld"><span>Due</span><input type="datetime-local" data-f="due" value="${esc(i.due || '')}"></label>
         <div class="fld grow"><label for="work-${i.id}">Start opens</label><div class="work-edit"><input id="work-${i.id}" data-f="work" value="${esc(i.work || '')}" placeholder="A link, file or folder"><button type="button" class="small" data-a="pickWork" title="Choose a file">Choose…</button></div></div>
       </div>
+      ${goalPick(i)}
       <div class="edit-foot"><button type="button" class="small danger" data-a="delete">Delete</button><button type="button" class="small" data-a="open">Close</button></div>
     </div>`;
   }
   return h + '</div>';
+}
+
+/** The goal a card counts toward, when there are goals to pick from. */
+function goalPick(i) {
+  const goals = (state.aims || []).filter((a) => a.kind === 'goal' && (!a.doneAt || a.id === i.aimId));
+  if (!goals.length) return '';
+  return `<label class="fld"><span>Goal</span><select data-f="aimId" aria-label="Goal"><option value="">None</option>${goals.map((a) => `<option value="${a.id}"${a.id === i.aimId ? ' selected' : ''}>${esc(a.title)}</option>`).join('')}</select></label>`;
 }
 
 /**
@@ -1301,6 +1309,7 @@ $('sections').addEventListener('change', (e) => {
   if (!f || !row) return;
   if (f === 'music') { act(() => api.updateItem(Number(row.dataset.id), { music: e.target.checked })); return; }
   let v = e.target.value.trim();
+  if (f === 'aimId') { act(() => api.updateItem(Number(row.dataset.id), { aimId: v ? Number(v) : null })); return; }
   if (f === 'nextStep' || f === 'cue' || f === 'cueTime' || f === 'work' || f === 'description' || f === 'due') { act(() => api.updateItem(Number(row.dataset.id), { [f]: v })); return; }
   if (!v) return;
   if (f === 'sectionId') v = Number(v);
