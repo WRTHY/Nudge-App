@@ -1,5 +1,7 @@
 // Pure logic for "what should I pick up next". No DOM, no database: easy to test.
 
+import { dueDate, dueLabel } from './task.mjs';
+
 const DAY_MS = 86400000;
 
 /** Local calendar day as YYYY-MM-DD. */
@@ -26,7 +28,24 @@ export const WEIGHTS = {
   lowStep: 6,     // low energy: items with a ready first step are easier to start
   lowTask: 3,     // low energy: small one-offs too
   focus: 15,      // one of this week's (up to three) focus projects, picked in the weekly review
+  overdue: 120,   // past its due date: first, ahead of everything but the clock-cued
+  dueDay: 80,     // due within a day: sooner ranks higher (up to +24 more)
+  dueSoon: 30,    // due within three days
 };
+
+/**
+ * What a due date adds: overdue cards first, then whatever is due soonest. Cards due later than
+ * three days, or with no date, keep the usual "stalest first" order. (Up next follows due dates.)
+ */
+export function dueBoost(item, now = Date.now()) {
+  const d = dueDate(item.due);
+  if (!d) return 0;
+  const hours = (d.getTime() - now) / 3600000;
+  if (hours < 0) return WEIGHTS.overdue;
+  if (hours < 24) return WEIGHTS.dueDay + (24 - hours);
+  if (hours < 72) return WEIGHTS.dueSoon;
+  return 0;
+}
 
 /** "Not now" hides a suggestion for this long, then it can come back. */
 export const PASS_MS = 3 * 60 * 60 * 1000;
@@ -69,6 +88,7 @@ export function score(item, quiet, now = Date.now(), { energy = null, learned = 
   if (energy === 'high' && item.kind !== 'task' && item.priority) s += WEIGHTS.priority; // charged: go for the big ones
   if (inCueWindow(item, now)) s += WEIGHTS.cue;
   if (isFocus(item, now)) s += WEIGHTS.focus;
+  s += dueBoost(item, now);
   if (learned) s += learned(item).boost; // what your history says about this time of day and energy
   return s;
 }
@@ -130,6 +150,8 @@ export function suggest(items, sections, now = Date.now(), opts = {}) {
 
 export function reason(item, quiet, names, now = Date.now(), { energy = null, learned = null } = {}) {
   if (inCueWindow(item, now)) return `It's ${timeLabel(item.cueTime)}: the time you picked for this${item.cue ? ` (${item.cue})` : ''}.`;
+  const due = dueBoost(item, now) ? dueLabel(item.due, now) : null;
+  if (due) return due.state === 'overdue' ? `Overdue: it was due ${due.text.replace(/^(Today|Yesterday|Tomorrow)/, (w) => w.toLowerCase())}.` : `Due ${due.text.replace(/^(Today|Tomorrow)/, (w) => w.toLowerCase())}.`;
   if (isFocus(item, now)) return `One of this week's focus projects.${item.nextStep ? '' : ' Give it a first step.'}`;
   if (energy === 'low' && item.nextStep) return 'Low energy, so here is one with a small first step ready.';
   if (energy === 'low' && item.kind === 'task') return 'Low energy, so here is a small one.';

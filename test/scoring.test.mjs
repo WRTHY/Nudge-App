@@ -127,3 +127,24 @@ test('a routine added mid-week is not late for a day before it existed', () => {
   const older = { ...fri, createdAt: tue - 10 * 86400000 };
   assert.equal(routineStatus(older, tue).late, true, 'one that existed last Friday is late');
 });
+
+test('Up next follows due dates: overdue first, then soonest, then the usual stalest-first', async () => {
+  const { suggest, dueBoost } = await import('../src/renderer/scoring.mjs');
+  const now = new Date(2026, 11, 3, 14, 0).getTime();
+  const old = now - 40 * 86400000;
+  const items = [
+    { id: 1, title: 'Stale project', sectionId: 1, kind: 'project', createdAt: old, lastTouched: old },
+    { id: 2, title: 'Due tonight', sectionId: 1, kind: 'task', createdAt: now - 86400000, due: '2026-12-03T21:00' },
+    { id: 3, title: 'Overdue', sectionId: 1, kind: 'task', createdAt: now - 86400000, due: '2026-12-02T12:00' },
+    { id: 4, title: 'Due next month', sectionId: 1, kind: 'task', createdAt: now - 86400000, due: '2027-01-03T12:00' },
+    { id: 5, title: 'Due in two days', sectionId: 1, kind: 'task', createdAt: now - 86400000, due: '2026-12-05T12:00' },
+  ];
+  const ranked = suggest(items, [{ id: 1, name: 'Work' }], now).map((x) => x.item.title);
+  assert.equal(ranked[0], 'Overdue');
+  assert.equal(ranked[1], 'Due tonight');
+  assert.ok(ranked.indexOf('Due in two days') < ranked.indexOf('Due next month'));
+  assert.equal(dueBoost(items[3], now), 0, 'a far-off date changes nothing');
+  const why = suggest(items, [{ id: 1, name: 'Work' }], now);
+  assert.equal(why[0].reason, 'Overdue: it was due yesterday 12 PM.');
+  assert.equal(why[1].reason, 'Due today 9 PM.');
+});
