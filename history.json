@@ -880,5 +880,60 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-03T23:14:23.084Z",
+  "sha": "300a5fc",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/47223738977",
+  "unit": {
+   "tests": 188,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 91.4,
+   "branches": 84.8
+  },
+  "e2e": {
+   "tests": 157,
+   "passed": 157,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 4.1,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 9.1,
+     "flaky": false
+    },
+    {
+     "name": "drag and drop › reorders rows inside a section, and the order sticks",
+     "file": "drag-drop.spec.ts",
+     "seconds": 5.8,
+     "flaky": false
+    },
+    {
+     "name": "social stats › add an account and import its history from a CSV",
+     "file": "horizon.spec.ts",
+     "seconds": 5.2,
+     "flaky": false
+    },
+    {
+     "name": "first-run setup › takes a fresh install from empty to projects with a focus",
+     "file": "setup.spec.ts",
+     "seconds": 5.2,
+     "flaky": false
+    },
+    {
+     "name": "rewards › the reward menu can be edited and keeps after a restart",
+     "file": "rhythm.spec.ts",
+     "seconds": 5.1,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
