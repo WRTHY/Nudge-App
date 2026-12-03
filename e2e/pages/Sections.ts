@@ -27,13 +27,29 @@ export class Sections {
   doneRow(title: string, section: string) {
     return this.doneList(section).getByTestId('done-row').filter({ hasText: title });
   }
-  /** Open a row's edit panel and its More fold (kind, cue, steps, playlist, priority, park). */
+  /** A task card's edit panel (title, description, due, what Start opens, delete), opened if it isn't. */
+  async edit(title: string) {
+    const row = this.row(title);
+    if (!(await row.getByTestId('task-edit').isVisible())) await this.open(title);
+    return row.getByTestId('task-edit');
+  }
+  /** A routine's edit panel and its More fold (kind, repeat days, cue). Task cards have no More. */
   async more(title: string) {
     const row = this.row(title);
     if (!(await row.getByTestId('edit-more').isVisible())) await this.open(title);
     const more = row.getByTestId('edit-more');
     if ((await more.getAttribute('open')) === null) await more.locator('summary').click();
     return more;
+  }
+  /** The square Start button on a task card: moves it to Ongoing and opens its link. */
+  startButton(title: string) { return this.row(title).getByTestId('start-task'); }
+  async start(title: string) { await this.startButton(title).click(); }
+  /** The due date on a collapsed card. */
+  due(title: string) { return this.row(title).getByTestId('due'); }
+  /** The step Up next shows for an item, read from the app's data (cards don't show steps). */
+  async nextStep(title: string) {
+    return this.page.evaluate((t) => (window as unknown as { tracker: { snapshot(): Promise<{ items: Array<{ title: string; nextStep: string | null }> }> } })
+      .tracker.snapshot().then((s) => s.items.find((i) => i.title === t)?.nextStep ?? null), title);
   }
   /** The New / Ongoing / Finished meter on a card. */
   meter(title: string) { return this.row(title).getByTestId('meter'); }
@@ -42,13 +58,13 @@ export class Sections {
   }
   async finish(title: string) { await this.setStage(title, 'Finished'); }
 
-  /** Work on it today: the tick on a project, or Finished on a one-off (which has no tick). */
+  /** Work on it today: the tick on a routine, or Start on a task card (which logs today and moves it to Ongoing). */
   async tick(title: string) {
     const check = this.row(title).getByRole('button', { name: 'Did it today' });
     if (await check.count()) await check.click();
-    else await this.setStage(title, 'Finished');
+    else await this.start(title);
   }
-  async open(title: string) { await this.row(title).locator('.title').click(); }
+  async open(title: string) { await this.row(title).locator('.title').first().click(); }
 
   /** A row's drag handle. */
   grip(title: string) { return this.row(title).getByRole('button', { name: `Drag to reorder ${title}` }); }

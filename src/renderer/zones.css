@@ -301,7 +301,7 @@ h1 {
   .tabs .brand i { width: 26px; height: 26px; border-radius: 8px; background: var(--hero); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3); }
   .tabs button { flex: none; justify-content: flex-start; padding: 10px 12px; font-size: 14px; }
   body > .update-bar { grid-column: 2; margin-top: 16px; }
-  body > #view-today, body > #view-review, body > #view-progress { grid-column: 2; }
+  body > #view-today, body > #view-review, body > #view-progress, body > #view-goals { grid-column: 2; }
   h1 { font-size: 40px; }
   /* Settings is spelled out in the sidebar, so the header gear goes. */
   #settingsBtn { display: none; }

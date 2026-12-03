@@ -17,6 +17,10 @@
   <link rel="stylesheet" href="layout.css">
   <link rel="stylesheet" href="settings.css">
   <link rel="stylesheet" href="glance.css">
+  <link rel="stylesheet" href="task.css">
+  <link rel="stylesheet" href="week.css">
+  <link rel="stylesheet" href="goals.css">
+  <link rel="stylesheet" href="bento.css">
 </head>
 <body>
   <header class="top">
@@ -37,6 +41,7 @@
   <nav class="tabs" role="tablist">
     <span class="brand" aria-hidden="true"><i></i>Nudge</span>
     <button role="tab" data-tab="today" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span>Today</span></button>
+    <button role="tab" data-tab="goals" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/></svg><span>Goals</span></button>
     <button role="tab" data-tab="progress" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Progress</span></button>
     <div class="nav-foot" data-testid="nav-foot">
       <div class="seg seg-sm nav-theme" role="radiogroup" aria-label="Light or dark">
@@ -54,12 +59,13 @@
   </div>
 
   <div id="view-today">
+  <nav class="weekbar" id="weekbar" data-testid="week-bar" aria-label="This week"></nav>
   <div class="review-prompt" id="reviewPrompt" data-testid="review-prompt" hidden></div>
   <section class="evening" id="launch" data-testid="evening-launch" aria-label="Project time" hidden></section>
   <section class="evening wind" id="winddown" data-testid="wind-down" aria-label="Wind down" hidden></section>
   <section class="energy" id="energy" data-testid="energy" aria-label="Energy today"></section>
   <section class="next" id="next" data-testid="up-next" aria-live="polite"></section>
-  <section class="routines" id="routines" data-testid="routines" hidden></section>
+  <section class="routines day" id="routines" data-testid="routines" aria-label="The picked day" hidden></section>
   <section class="done" id="done" data-testid="done-today" aria-label="Done today" hidden></section>
   <section class="inbox" id="inbox" data-testid="inbox" hidden></section>
 
@@ -86,6 +92,8 @@
   <!-- After the sections so a narrow window reaches them first; on a wide one it sits in the left column. -->
   <section class="glance" id="glance" data-testid="week-glance" aria-label="This week" hidden></section>
   </div>
+
+  <div id="view-goals" data-testid="view-goals" hidden></div>
 
   <div id="view-progress" data-testid="view-progress" hidden>
     <section class="pulse" id="pulse" data-testid="pulse" aria-label="Streak and this week"></section>

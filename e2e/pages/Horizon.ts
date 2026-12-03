@@ -23,7 +23,7 @@ export class YearView {
 
   /** Add a goal through the form. `tracks` is the measurement, group or project, by its name. */
   async addGoal(g: { title: string; kind?: 'A measurement' | 'A group (e.g. 1000 lb club)' | 'A project'; tracks?: string; target?: number; by: string; from?: string }) {
-    await this.goals.getByRole('button', { name: '+ Goal' }).click();
+    await this.goals.getByRole('button', { name: '+ Target' }).click();
     await this.goalForm.getByLabel('Goal', { exact: true }).fill(g.title);
     if (g.kind) await this.goalForm.getByLabel('Tracks').selectOption({ label: g.kind });
     if (g.tracks) {

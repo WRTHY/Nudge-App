@@ -38,25 +38,8 @@ test.describe('milestones', () => {
   test('ticking the step on Up next counts as moving the project', async ({ nudge }) => {
     await nudge.upNext.root.getByRole('button', { name: 'Tick off this step' }).click();
     await nudge.toast.expectMessage('Step done. 2 to go on Finish the song.');
-    await expect(nudge.sections.row('Finish the song').locator('.row-step')).toHaveText('Mix it');
+    await expect.poll(() => nudge.sections.nextStep('Finish the song')).toBe('Mix it');
     await nudge.upNext.expectSuggesting('Quarterly report');
-  });
-
-  test('a milestone goes into this week\'s journal; steps can be added and starred', async ({ nudge }) => {
-    const steps = await nudge.steps('Finish the song');
-    await steps.tick('Demo done');
-    await nudge.toast.expectMessage("Milestone: Demo done. It's in this week's journal.");
-
-    await steps.add('Master it', { milestone: true });
-    await expect(steps.milestone('Master it')).toHaveAttribute('aria-pressed', 'true');
-    await steps.milestone('Mix it').click();
-    await expect(steps.milestone('Mix it')).toHaveAttribute('aria-pressed', 'true');
-    await expect(steps.root.getByTestId('step-row')).toHaveCount(5);
-
-    await nudge.goTo('Progress');
-    await expect(nudge.thisWeek.root.getByTestId('journal').getByLabel('Milestone')).toHaveValue('Demo done (Finish the song)');
-    await nudge.goTo('Progress');
-    await expect(nudge.trends.milestones().first()).toContainText('Demo done (Finish the song)');
   });
 });
 
@@ -124,13 +107,6 @@ test.describe('music for dull tasks', () => {
     await nudge.upNext.startButton.click();
     await expect(nudge.upNext.clock).toBeVisible();
     await expect.poll(() => app.evaluate(() => (globalThis as any).opened)).toEqual([PLAYLIST]);
-  });
-
-  test('the edit panel can turn it on for any project', async ({ nudge }) => {
-    await nudge.sections.more('Do the filing');
-    const box = nudge.sections.row('Do the filing').getByLabel(/Play my playlist when I start this/);
-    await box.check();
-    await expect(box).toBeChecked();
   });
 });
 

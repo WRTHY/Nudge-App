@@ -30,7 +30,8 @@ const FOLDER_NAME = 'Nudge Sync';
 const TABLES = [
   { name: 'sections', unique: 'name' },
   { name: 'templates', fks: { section_id: 'sections' }, unique: 'trigger' },
-  { name: 'items', fks: { section_id: 'sections', template_id: 'templates' } },
+  { name: 'aims' },
+  { name: 'items', fks: { section_id: 'sections', template_id: 'templates', aim_id: 'aims' } },
   { name: 'metrics', fks: { item_id: 'items' }, unique: 'name' },
   { name: 'rewards' },
   { name: 'sessions', fks: { item_id: 'items' } },

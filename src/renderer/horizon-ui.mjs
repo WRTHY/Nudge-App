@@ -42,7 +42,7 @@ export function createHorizon(deps) {
   function goalsHtml() {
     const list = sortGoals(goalsWithStatus());
     return `<section class="panel goals" data-testid="goals">
-      <div class="card-head"><h3>Goals</h3><button type="button" class="btn-sm" data-hz="newGoal">${goalForm ? 'Cancel' : '+ Goal'}</button></div>
+      <div class="card-head"><h3>Targets</h3><button type="button" class="btn-sm" data-hz="newGoal">${goalForm ? 'Cancel' : '+ Target'}</button></div>
       ${goalForm ? goalFormHtml() : ''}
       ${list.length ? list.map(({ goal, status }) => `<div class="goal" data-testid="goal" data-id="${goal.id}" data-state="${status.state}">
         <div class="goal-head"><b>${esc(goal.title)}</b><span class="goal-state" data-testid="goal-state">${STATE_LABEL[status.state]}</span></div>
@@ -53,7 +53,7 @@ export function createHorizon(deps) {
           <button type="button" class="chip-btn" data-hz="achieve" aria-pressed="${!!goal.doneAt}">${goal.doneAt ? 'Achieved' : 'Mark achieved'}</button>
           <button type="button" class="icon-btn" data-hz="deleteGoal" aria-label="Delete goal ${esc(goal.title)}">×</button>
         </div></div>`).join('')
-        : goalForm ? '' : '<p class="empty-state">A goal ties a measurement, a group or a project to a date: run 500 miles this year, the 1000 lb club by December, finish the EP by June. Nudge shows whether you\'re on pace.</p>'}
+        : goalForm ? '' : '<p class="empty-state">A target ties a number to a date: run 500 miles this year, the 1000 lb club by December. Nudge shows whether you\'re on pace. Bigger goals you break into cards live on the Goals page.</p>'}
     </section>`;
   }
 
@@ -97,11 +97,11 @@ export function createHorizon(deps) {
     const journal = new Map(data.journal.map((j) => [j.week, j]));
     const weeks = yearWeeks(year);
     el.innerHTML = `
-      <div class="trend-head"><h2>${year}</h2>
+      <div class="trend-head" data-bento="side"><h2>${year}</h2>
         <select class="field" id="yearPick" aria-label="Year">${years.map((y) => `<option${y === year ? ' selected' : ''}>${y}</option>`).join('')}</select></div>
       ${goalsHtml()}
       ${picked ? dayHtml(picked, idx.get(picked), journal.get(weekOf(picked))) : ''}
-      <section class="panel year-grid" data-testid="year-grid">
+      <section class="panel year-grid" data-testid="year-grid" data-bento="side">
         <div class="yg-head"><span></span>${DAYS.map((d) => `<span>${d}</span>`).join('')}<span>Week</span></div>
         ${weeks.map(({ week, days }) => {
           const j = journal.get(week);

@@ -71,7 +71,7 @@ test.describe('project states', () => {
   test('a one-off task ticked off lands in Done', async ({ nudge }) => {
     await nudge.add('Book the vet', { section: 'Personal', kind: 'One-off' });
     await expect(nudge.sections.row('Book the vet')).toBeVisible();
-    await nudge.sections.tick('Book the vet');
+    await nudge.sections.finish('Book the vet');
     await expect(nudge.sections.row('Book the vet')).toHaveCount(0);
     await nudge.sections.doneList('Personal').locator('summary').click();
     await expect(nudge.sections.doneRow('Book the vet', 'Personal')).toBeVisible();

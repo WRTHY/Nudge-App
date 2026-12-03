@@ -598,6 +598,13 @@ function registerIpc() {
   handle('db:touchesFor', (id) => db.touchesFor(id));
   handle('db:touch', (id) => db.touch(id));
   handle('db:untouchToday', (id) => db.untouchToday(id));
+  // The square Start button on a task card: Ongoing, plus open its link, file or folder if it has one.
+  handle('db:startItem', (id) => ({ ...db.startItem(id), opened: openWork(id) }));
+  handle('db:unstartItem', (id, before) => db.unstartItem(id, before));
+  handle('db:addAim', (a) => db.addAim(a));
+  handle('db:updateAim', (id, f) => db.updateAim(id, f));
+  handle('db:deleteAim', (id) => db.deleteAim(id));
+  handle('db:restoreAim', (x) => db.restoreAim(x));
   handle('db:lifeSnapshot', () => db.lifeSnapshot());
   handle('db:skip', (id) => db.skip(id));
   handle('db:unskip', (skipId) => db.unskip(skipId));

@@ -29,7 +29,7 @@ test.describe('projects and the smart adder', () => {
 
   test('a one-off is done once and leaves the list; undo brings it back', async ({ nudge }) => {
     await nudge.add('Reply to the venue', { section: 'Work', kind: 'One-off' });
-    await nudge.sections.tick('Reply to the venue');
+    await nudge.sections.finish('Reply to the venue');
     await nudge.toast.expectMessage('Done: Reply to the venue');
     await expect(nudge.sections.row('Reply to the venue')).toHaveCount(0);
     await expect(nudge.doneToday).toContainText('Reply to the venue');
@@ -41,46 +41,57 @@ test.describe('projects and the smart adder', () => {
   test.describe('with existing items', () => {
     test.use(withData((s) => { s.withoutStarterRoutine(); s.item('Write the newsletter', { section: 'Work' }); }));
 
-    test('ticking a project logs today and ticking again undoes it', async ({ nudge }) => {
-      const row = nudge.sections.row('Write the newsletter');
-      await nudge.sections.tick('Write the newsletter');
-      await nudge.toast.expectMessage('Logged: Write the newsletter');
-      await expect(row.locator('.check')).toHaveClass(/\bon\b/);
+    test('Start moves a card to Ongoing and counts as moving it today; Undo puts it back', async ({ nudge }) => {
+      const status = nudge.sections.meter('Write the newsletter').getByRole('radio', { checked: true });
+      await expect(status).toHaveText('New');
+      await nudge.sections.start('Write the newsletter');
+      await nudge.toast.expectMessage('Write the newsletter: Ongoing');
+      await expect(status).toHaveText('Ongoing');
       await expect(nudge.page.locator('#todayLine')).toContainText('1 moved today');
 
-      await row.getByRole('button', { name: 'Did it today' }).click();
-      await expect(row.locator('.check')).not.toHaveClass(/\bon\b/);
+      await nudge.toast.undo();
+      await expect(status).toHaveText('New');
+      await expect(nudge.page.locator('#todayLine')).toContainText('nothing moved yet');
     });
 
-    test('renames, prioritises and moves a project from its edit panel', async ({ nudge }) => {
-      await nudge.sections.open('Write the newsletter');
-      const row = nudge.sections.row('Write the newsletter');
-      const title = row.getByLabel('Title');
+    test('Start without a link offers to add one', async ({ nudge }) => {
+      await nudge.sections.start('Write the newsletter');
+      await nudge.page.getByTestId('toast').getByRole('button', { name: 'Add a link' }).click();
+      await expect(nudge.sections.row('Write the newsletter').getByLabel('Start opens')).toBeFocused();
+    });
+
+    test('the card is just title, description, due date and what Start opens', async ({ nudge }) => {
+      const panel = await nudge.sections.edit('Write the newsletter');
+      const title = panel.getByLabel('Title');
       await title.fill('Write the December newsletter');
       await title.press('Enter');
-      await expect(nudge.sections.row('Write the December newsletter')).toBeVisible();
+      const row = nudge.sections.row('Write the December newsletter');
+      await expect(row).toBeVisible();
 
-      const edited = nudge.sections.row('Write the December newsletter');
-      // Only the everyday fields show at first; the rest is under More.
-      await expect(edited.getByRole('button', { name: 'Mark priority' })).toBeHidden();
-      await nudge.sections.more('Write the December newsletter');
-      await edited.getByRole('button', { name: 'Mark priority' }).click();
-      // More stays open while you work in the panel.
-      await expect(edited.getByTestId('edit-more')).toHaveAttribute('open', '');
-      await expect(edited).toHaveAttribute('data-marks', 'priority');
-      await edited.getByRole('combobox', { name: 'Section' }).selectOption({ label: 'Personal' });
-      await nudge.sections.expectRowIn('Write the December newsletter', 'Personal');
+      await row.getByLabel('Description').fill('Three links, one photo, a sign-off.');
+      await row.getByLabel('Description').blur();
+      await row.getByLabel('Due').fill('2031-01-17T18:30');
+      await row.getByLabel('Due').blur();
+      await expect(nudge.sections.due('Write the December newsletter')).toHaveText('Jan 17, 2031');
+      // Nothing else to fill in: no kind, cue, priority, playlist or steps on a card.
+      await expect(row.getByTestId('edit-more')).toHaveCount(0);
+      await expect(row.getByRole('button', { name: 'Mark priority' })).toHaveCount(0);
+
+      const again = await nudge.sections.edit('Write the December newsletter');
+      await expect(again.getByLabel('Description')).toHaveValue('Three links, one photo, a sign-off.');
+      await expect(again.getByLabel('Due')).toHaveValue('2031-01-17T18:30');
     });
 
     test('deleting asks for nothing but can be undone, history included', async ({ nudge }) => {
-      await nudge.sections.tick('Write the newsletter');
+      await nudge.sections.start('Write the newsletter');
       await nudge.sections.open('Write the newsletter');
       await nudge.sections.row('Write the newsletter').getByRole('button', { name: 'Delete' }).click();
       await nudge.toast.expectMessage('Deleted Write the newsletter');
       await expect(nudge.sections.row('Write the newsletter')).toHaveCount(0);
 
       await nudge.toast.undo();
-      await expect(nudge.sections.row('Write the newsletter').locator('.check')).toHaveClass(/\bon\b/);
+      await expect(nudge.sections.meter('Write the newsletter').getByRole('radio', { checked: true })).toHaveText('Ongoing');
+      await expect(nudge.page.locator('#todayLine')).toContainText('1 moved today');
     });
 
     test('typing something already on the list opens it instead of adding a twin', async ({ nudge }) => {

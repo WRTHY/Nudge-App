@@ -18,6 +18,7 @@ test.describe('life goals', () => {
     const swim = s.metric('Swim', { unit: 'laps' });
     s.log(swim, 5, 10);
     s.goal('Swim 100 laps', { metricId: swim, target: 100 });
+    s.steps(s.item('Finish the EP', { section: 'Music', nextStep: null }), ['Write', 'Record']);
     for (const [n, v] of [['Squat', 315], ['Bench', 225], ['Deadlift', 405]] as const) s.log(s.metric(n, { unit: 'lb', kind: 'best', grp: '1000 lb club' }), v, 20);
     s.goal('1000 lb club', { kind: 'group', grp: '1000 lb club', target: 1000 });
   }));
@@ -49,7 +50,7 @@ test.describe('life goals', () => {
 
   test('the form explains what is missing instead of saving a broken goal', async ({ nudge }) => {
     await nudge.goTo('Progress');
-    await nudge.year.goals.getByRole('button', { name: '+ Goal' }).click();
+    await nudge.year.goals.getByRole('button', { name: '+ Target' }).click();
     await nudge.year.goalForm.getByLabel('Goal', { exact: true }).fill('Finish later');
     await nudge.year.goalForm.getByLabel('Target').fill('10');
     await nudge.year.goalForm.getByLabel('From').fill(inDays(10));
@@ -74,16 +75,13 @@ test.describe('life goals', () => {
   });
 
   test('a project goal follows its steps', async ({ nudge }) => {
-    await nudge.add('Finish the EP', { section: 'Music', kind: 'Ongoing' });
-    const steps = await nudge.steps('Finish the EP');
-    await steps.add('Write');
-    await steps.add('Record');
     await nudge.goTo('Progress');
     await nudge.year.addGoal({ title: 'EP out', kind: 'A project', tracks: 'Finish the EP', by: inDays(60) });
     await expect(nudge.year.goalText('EP out')).toHaveText('0 of 2 steps');
 
     await nudge.goTo('Today');
-    await (await nudge.steps('Finish the EP')).tick('Write');
+    await nudge.upNext.expectSuggesting('Finish the EP');
+    await nudge.upNext.root.getByRole('button', { name: 'Tick off this step' }).click();
     await nudge.goTo('Progress');
     await expect(nudge.year.goalText('EP out')).toHaveText('1 of 2 steps');
   });

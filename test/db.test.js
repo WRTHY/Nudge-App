@@ -327,8 +327,9 @@ test('starter template: a ticket review; the weekly mix lives on the Monday rout
   assert.equal(review.tickets, true);
   assert.equal(db.snapshot().sections.find((s) => s.id === review.sectionId).name, 'Work');
   const mm = db.snapshot().items.find((i) => i.title === 'Record a MM');
-  assert.equal(mm.nextStep, 'Record');
-  assert.deepEqual(db.snapshot().steps.filter((s) => s.itemId === mm.id).map((s) => s.title), ['Record', 'Mix down', 'Master', 'Release']);
+  assert.equal(mm.nextStep, 'Download music');
+  assert.deepEqual(db.snapshot().steps.filter((s) => s.itemId === mm.id).map((s) => s.title), ['Download music', 'Record mix', 'Edit mix', 'Render and upload video']);
+  assert.equal(mm.cueTime, '06:00', 'it goes out at 6:00 AM Monday');
 });
 
 test('upgrading folds the starter mix template into the routine, keeping its history', async () => {
@@ -348,7 +349,11 @@ test('upgrading folds the starter mix template into the routine, keeping its his
   old.run('ALTER TABLE items DROP COLUMN template_id');
   old.run('ALTER TABLE items DROP COLUMN stage');
   old.run('ALTER TABLE items DROP COLUMN stage_at');
-  for (const t of SYNC_ID_TABLES) { old.run(`DROP INDEX ${t}_gid`); old.run(`ALTER TABLE ${t} DROP COLUMN gid`); }
+  old.run('ALTER TABLE items DROP COLUMN description');
+  old.run('ALTER TABLE items DROP COLUMN due');
+  old.run('ALTER TABLE items DROP COLUMN aim_id');
+  old.run('DROP TABLE aims');
+  for (const t of SYNC_ID_TABLES.filter((x) => x !== 'aims')) { old.run(`DROP INDEX ${t}_gid`); old.run(`ALTER TABLE ${t} DROP COLUMN gid`); }
   old.run('DROP TABLE sync_state; DROP TABLE sync_shadow; DROP TABLE sync_meta;');
   old.run('PRAGMA user_version = 11');
   fs.writeFileSync(file, Buffer.from(old.export()));
@@ -356,7 +361,7 @@ test('upgrading folds the starter mix template into the routine, keeping its his
   assert.deepEqual(db.templates().map((x) => x.trigger), ['gig', 'review'], 'your own templates stay');
   const after = db.snapshot().items.find((i) => i.id === mm.id);
   assert.equal(after.recentDays.length, 1, 'the routine keeps its history');
-  assert.equal(after.nextStep, 'Record');
+  assert.equal(after.nextStep, 'Download music');
   assert.equal(db.snapshot().steps.filter((s) => s.itemId === mm.id).length, 4);
 });
 
@@ -368,12 +373,12 @@ test("a routine's steps reopen when it's due again, not before", async () => {
   db.toggleStep(steps()[0].id, true);
   clock += 2 * 86400000; // Wednesday
   db.toggleStep(steps()[1].id, true);
-  assert.equal(find(db, mm.id).nextStep, 'Master');
+  assert.equal(find(db, mm.id).nextStep, 'Edit mix');
   assert.deepEqual(db.resetRoutineSteps(clock), [], 'same week: nothing reopens');
   clock = new Date('2026-12-14T08:00:00').getTime(); // next Monday
   assert.deepEqual(db.resetRoutineSteps(clock), [mm.id]);
   assert.equal(steps().filter((s) => s.doneAt != null).length, 0);
-  assert.equal(find(db, mm.id).nextStep, 'Record');
+  assert.equal(find(db, mm.id).nextStep, 'Download music');
   assert.deepEqual(db.resetRoutineSteps(clock + 3600000), [], 'once per week');
 });
 
@@ -452,4 +457,102 @@ test('the meter: stage and when it was set are saved, cleaned, and survive delet
   db.restoreItem(item, [], []);
   assert.equal(find(db, id).stage, 'new');
   assert.equal(find(db, id).stageAt, 456);
+});
+
+test('a task card keeps a description and a due date and time', async () => {
+  const db = await openDatabase(tmpFile());
+  const s = db.snapshot().sections[0].id;
+  const id = db.addItem({ sectionId: s, title: 'Mix Monday', kind: 'task' });
+  db.updateItem(id, { description: '  Download, record, edit, upload.\r\n  ', due: '2026-12-07T6:00' });
+  assert.equal(find(db, id).description, 'Download, record, edit, upload.');
+  assert.equal(find(db, id).due, '2026-12-07T06:00');
+  db.updateItem(id, { due: '2026-12-08' });
+  assert.equal(find(db, id).due, '2026-12-08T09:00', 'a bare day gets a morning time');
+  db.updateItem(id, { due: 'whenever', description: '   ' });
+  assert.equal(find(db, id).due, null);
+  assert.equal(find(db, id).description, null);
+  db.updateItem(id, { due: '2026-12-08T25:00' });
+  assert.equal(find(db, id).due, null, 'an impossible time is dropped');
+});
+
+test('Start moves a card to Ongoing and logs today without finishing a one-off; undo puts it back', async () => {
+  const db = await openDatabase(tmpFile());
+  const s = db.snapshot().sections[0].id;
+  const id = db.addItem({ sectionId: s, title: 'Fix flaky test', kind: 'task' });
+  const before = db.startItem(id);
+  const it = find(db, id);
+  assert.equal(it.stage, 'ongoing');
+  assert.equal(it.doneAt, null, 'starting is not finishing');
+  assert.equal(db.touchesFor(id).length, 1);
+  assert.equal(db.startItem(id).touchId, null, 'a second start the same day logs nothing new');
+  assert.equal(db.touchesFor(id).length, 1);
+  db.unstartItem(id, before);
+  assert.equal(find(db, id).stage, null);
+  assert.equal(db.touchesFor(id).length, 0);
+});
+
+test('undoing a delete keeps the description and due date', async () => {
+  const db = await openDatabase(tmpFile());
+  const s = db.snapshot().sections[0].id;
+  const id = db.addItem({ sectionId: s, title: 'EP cover art' });
+  db.updateItem(id, { description: 'Square, 3000px', due: '2027-01-15T12:00' });
+  const item = find(db, id);
+  db.deleteItem(id);
+  db.restoreItem(item, [], []);
+  assert.equal(find(db, id).description, 'Square, 3000px');
+  assert.equal(find(db, id).due, '2027-01-15T12:00');
+});
+
+test('upgrading gives the Monday mix its real steps and 6:00 AM, unless you changed the steps', async () => {
+  const initSqlJs = require('sql.js');
+  const SQL = await initSqlJs();
+  const make = async (steps) => {
+    const file = tmpFile();
+    const first = await openDatabase(file);
+    first.close();
+    const old = new SQL.Database(fs.readFileSync(file));
+    const mm = old.exec("SELECT id FROM items WHERE title = 'Record a MM'")[0].values[0][0];
+    old.run('DELETE FROM steps');
+    steps.forEach((t, i) => old.run('INSERT INTO steps (item_id, title, milestone, position, created_at) VALUES (?, ?, 0, ?, 1)', [mm, t, i]));
+    old.run('UPDATE items SET next_step = ?, cue_time = NULL WHERE id = ?', [steps[0], mm]);
+    old.run('ALTER TABLE items DROP COLUMN description');
+    old.run('ALTER TABLE items DROP COLUMN due');
+    old.run('ALTER TABLE items DROP COLUMN aim_id');
+    old.run('DROP TABLE aims');
+    old.run('PRAGMA user_version = 14');
+    fs.writeFileSync(file, Buffer.from(old.export()));
+    const db = await openDatabase(file);
+    const item = find(db, mm);
+    return { item, steps: db.snapshot().steps.filter((s) => s.itemId === mm).map((s) => s.title) };
+  };
+  const starter = await make(['Record', 'Mix down', 'Master', 'Release']);
+  assert.deepEqual(starter.steps, ['Download music', 'Record mix', 'Edit mix', 'Render and upload video']);
+  assert.equal(starter.item.nextStep, 'Download music');
+  assert.equal(starter.item.cueTime, '06:00');
+  const mine = await make(['Dig crates', 'Record']);
+  assert.deepEqual(mine.steps, ['Dig crates', 'Record'], 'your own steps stay');
+  assert.equal(mine.item.cueTime, '06:00');
+});
+
+test('goals: cards break one down; deleting a goal keeps its cards, and undo ties them back', async () => {
+  const db = await openDatabase(tmpFile());
+  const music = db.snapshot().sections.find((x) => x.name === 'Music').id;
+  const ep = db.addAim({ title: 'Release a 4-song EP', target: '2027-06-01', notes: 'Four songs, art, release' });
+  const idea = db.addAim({ kind: 'idea', title: 'Live set on Twitch?' });
+  const song = db.addItem({ sectionId: music, title: 'Song 1', aimId: ep, due: '2027-01-10T21:00' });
+  const art = db.addItem({ sectionId: music, title: 'Cover art', aimId: ep });
+  let snap = db.snapshot();
+  assert.deepEqual(snap.aims.map((a) => [a.kind, a.title]), [['goal', 'Release a 4-song EP'], ['idea', 'Live set on Twitch?']]);
+  assert.equal(snap.aims[0].target, '2027-06-01');
+  assert.equal(find(db, song).aimId, ep);
+  assert.equal(find(db, song).due, '2027-01-10T21:00');
+  db.updateAim(idea, { kind: 'goal', title: 'Play a live set' });
+  assert.equal(db.snapshot().aims.find((a) => a.id === idea).kind, 'goal', 'an idea can become a goal');
+  const undo = db.deleteAim(ep);
+  assert.equal(find(db, art).aimId, null);
+  assert.equal(db.snapshot().aims.some((a) => a.id === ep), false);
+  db.restoreAim(undo);
+  assert.equal(find(db, art).aimId, ep);
+  assert.equal(find(db, song).aimId, ep);
+  assert.throws(() => db.addAim({ title: '  ' }));
 });

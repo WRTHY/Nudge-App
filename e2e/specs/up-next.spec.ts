@@ -47,7 +47,7 @@ test.describe('Up next', () => {
     await expect(nudge.upNext.nextStepForm).toBeVisible();
     await nudge.upNext.saveNextStep('Write the intro paragraph');
     await nudge.upNext.expectSuggesting('Fix the invoice template');
-    await expect(nudge.sections.row('Write the newsletter').locator('.row-step')).toHaveText('Write the intro paragraph');
+    expect(await nudge.sections.nextStep('Write the newsletter')).toBe('Write the intro paragraph');
     await expect(nudge.doneToday.getByTestId('done-chip')).toHaveText(['Write the newsletter']);
   });
 
@@ -60,12 +60,12 @@ test.describe('Up next', () => {
     await expect(nudge.upNext.root.locator('.next-label')).toContainText('Focusing');
     await expect(nudge.upNext.clock.locator('#clock')).toHaveText(/^(10:00|9:5\d)$/);
     // Starting counts as working on it today.
-    await expect(nudge.sections.row('Write the newsletter').locator('.check')).toHaveClass(/\bon\b/);
+    await expect(nudge.page.locator('#todayLine')).toContainText('1 moved today');
 
     await nudge.upNext.stop();
     await expect(nudge.upNext.root.locator('.worked')).toHaveText('You worked 1 min. You guessed 30 min.');
     await nudge.upNext.saveNextStep('Pick three links');
-    await expect(nudge.sections.row('Write the newsletter').locator('.row-step')).toHaveText('Pick three links');
+    await expect.poll(() => nudge.sections.nextStep('Write the newsletter')).toBe('Pick three links');
   });
 
   test('+10 min extends a running session', async ({ nudge }) => {

@@ -27,7 +27,9 @@
     column-gap: 24px; align-items: start;
   }
   #view-today > :not(#sections) { grid-column: 1; }
-  #view-today > #sections { grid-column: 2; grid-row: 1 / span 20; }
+  /* The week bar runs across the top; the sections start under it. */
+  #view-today > #weekbar { grid-column: 1 / -1; grid-row: 1; }
+  #view-today > #sections { grid-column: 2; grid-row: 2 / span 20; }
   #view-today > #sections > .section:first-child { margin-top: 12px; }
 
   /* The Year tab: goals and the open day on the left, the full-year grid on the right. */
