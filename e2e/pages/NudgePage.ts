@@ -9,7 +9,7 @@ import { YearView, Social, AiReview } from './Horizon';
 import { dragAndDrop } from '../support/drag';
 
 type SettingsPane = 'General' | 'Evenings & rewards' | 'Look & badges' | 'AI helper' | 'Data';
-type Tab = 'Today' | 'Review' | 'Progress';
+type Tab = 'Today' | 'Progress';
 type Kind = 'Ongoing' | 'One-off' | 'Repeats';
 
 /**
@@ -118,7 +118,8 @@ export class NudgePage {
   }
 
   /** Review → Start the review. */
-  async openReview() { await this.goTo('Review'); await this.page.getByTestId('review-button').click(); }
+  /** The weekly review: offered on Today on review days, and from Progress any time. */
+  async openReview() { await this.goTo('Progress'); await this.page.getByTestId('review-button').click(); }
   async newSection() { await this.page.getByTestId('new-section').click(); }
   async openQuickCapture() {
     await this.openSettings('General');

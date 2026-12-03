@@ -74,7 +74,7 @@ test.describe('wind-down', () => {
     await nudge.windDown.save();
     await nudge.toast.expectMessage("Good night. Tomorrow's start is ready.");
     await expect(nudge.sections.row('Finish the song').locator('.row-step')).toHaveText('Record the second verse');
-    await nudge.goTo('Review');
+    await nudge.goTo('Progress');
     await expect(nudge.page.getByTestId('journal').locator('#jEvents')).toHaveValue(/: Chorus finally works$/);
   });
 });

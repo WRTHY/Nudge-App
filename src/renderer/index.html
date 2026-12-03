@@ -36,7 +36,6 @@
   <nav class="tabs" role="tablist">
     <span class="brand" aria-hidden="true"><i></i>Nudge</span>
     <button role="tab" data-tab="today" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span>Today</span></button>
-    <button role="tab" data-tab="review" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Review</span></button>
     <button role="tab" data-tab="progress" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Progress</span></button>
     <div class="nav-foot" data-testid="nav-foot">
       <div class="seg seg-sm nav-theme" role="radiogroup" aria-label="Light or dark">
@@ -85,16 +84,13 @@
   <main id="sections" data-testid="sections"></main>
   </div>
 
-  <div id="view-review" data-testid="view-review" hidden>
-    <section class="review-launch" data-testid="review-launch">
-      <div><h2>Weekly review</h2><p class="panel-sub">Five minutes on Sunday: look back, clear the Inbox, pick up to three focus projects.</p></div>
-      <button type="button" class="primary" id="reviewBtn" data-testid="review-button">Start the review</button>
-    </section>
-    <div id="view-week" data-testid="view-week"></div>
-  </div>
   <div id="view-progress" data-testid="view-progress" hidden>
     <section class="pulse" id="pulse" data-testid="pulse" aria-label="Streak and this week"></section>
     <section class="pulse progress-pulse" id="progressPulse" data-testid="progress-pulse"></section>
+    <!-- What used to be the Review page: this week's measurements, social and journal. The weekly
+         review itself is offered on Today on review days, and from here any time. -->
+    <div class="review-line"><button type="button" class="btn-sm" id="reviewBtn" data-testid="review-button" title="Look back, clear the Inbox, pick up to three focus projects">Weekly review</button></div>
+    <div id="view-week" data-testid="view-week"></div>
     <div id="view-year" data-testid="view-year"></div>
     <div id="view-trends" data-testid="view-trends"></div>
   </div>

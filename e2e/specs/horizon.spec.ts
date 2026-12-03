@@ -125,7 +125,7 @@ test.describe('year view', () => {
     await expect(nudge.year.grid.locator('.yg-row.now .yg-note')).toHaveText('First 5k');
 
     // The same journal shows on This week.
-    await nudge.goTo('Review');
+    await nudge.goTo('Progress');
     await expect(nudge.thisWeek.root.getByTestId('journal').getByLabel('Milestone')).toHaveValue('First 5k');
 
     // Remove the entry again from the day.
@@ -143,7 +143,7 @@ test.describe('social stats', () => {
   }));
 
   test('an account shows its number and 30-day growth, and takes today\'s number', async ({ nudge }) => {
-    await nudge.goTo('Review');
+    await nudge.goTo('Progress');
     await expect(nudge.social.value('YouTube subscribers')).toContainText('1,000');
     await expect(nudge.social.value('YouTube subscribers')).toContainText('+100 in 30 days');
     await expect(nudge.social.row('YouTube subscribers')).toContainText('YouTube');
@@ -155,7 +155,7 @@ test.describe('social stats', () => {
   });
 
   test('add an account and import its history from a CSV', async ({ nudge }) => {
-    await nudge.goTo('Review');
+    await nudge.goTo('Progress');
     await nudge.social.addAccount('Instagram', 'Instagram followers');
     const d = (n: number) => dayKey(noonDaysAgo(n));
     await nudge.social.importCsv('Instagram followers', `Date,Followers\n${d(35)},"1,200"\n${d(10)},1300\n${d(2)},1350\nTotal,\n`);
@@ -170,7 +170,7 @@ test.describe('social stats', () => {
   });
 
   test('a duplicate name is refused', async ({ nudge }) => {
-    await nudge.goTo('Review');
+    await nudge.goTo('Progress');
     await nudge.social.root.getByRole('button', { name: '+ Account' }).click();
     await nudge.social.root.getByLabel('What to track').fill('YouTube subscribers');
     await nudge.social.root.getByRole('button', { name: 'Add', exact: true }).click();

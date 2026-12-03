@@ -92,8 +92,7 @@ async function load() {
 }
 
 function renderTab() {
-  if (tab === 'review') life.renderWeek($('view-week'));
-  if (tab === 'progress') { renderMomentum(); horizon.renderYear(); life.renderTrends($('view-trends')); }
+  if (tab === 'progress') { renderMomentum(); life.renderWeek($('view-week')); horizon.renderYear(); life.renderTrends($('view-trends')); }
 }
 
 document.querySelectorAll('.tabs [data-tab]').forEach((b) => {
@@ -101,7 +100,6 @@ document.querySelectorAll('.tabs [data-tab]').forEach((b) => {
     tab = b.dataset.tab;
     document.querySelectorAll('.tabs [data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
     $('view-today').hidden = tab !== 'today';
-    $('view-review').hidden = tab !== 'review';
     $('view-progress').hidden = tab !== 'progress';
     await load();
   };

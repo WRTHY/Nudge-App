@@ -2,7 +2,7 @@ import { test, expect } from '../fixtures';
 
 test.describe('This week and Trends', () => {
   test('logs a measurement this week and sees it on Trends', async ({ nudge }) => {
-    await nudge.goTo('Review');
+    await nudge.goTo('Progress');
     await expect(nudge.thisWeek.root.getByRole('heading', { level: 2 })).toContainText('This week');
     await nudge.thisWeek.addMeasurement({ name: 'Running', unit: 'mi', counts: 'Adds up over the week', goal: 20 });
     await nudge.thisWeek.log('Running', 5);
@@ -20,7 +20,7 @@ test.describe('This week and Trends', () => {
   });
 
   test('a milestone written in the journal shows on the Trends timeline', async ({ nudge }) => {
-    await nudge.goTo('Review');
+    await nudge.goTo('Progress');
     await nudge.thisWeek.setMilestone('Played the first gig');
     await nudge.goTo('Progress');
     await expect(nudge.trends.milestones()).toHaveCount(1);
