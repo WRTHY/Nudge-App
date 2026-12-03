@@ -103,6 +103,10 @@ export function createSortable({ onDrop, onEnd = () => {} }) {
     const rows = [...sec.querySelectorAll(ROWS)].filter((r) => r !== s.el);
     const before = rows.find((r) => { const b = r.getBoundingClientRect(); return s.y < b.top + b.height / 2; }) || null;
     if (s.el.closest('#sections > .section') === sec && nextRow(sec) === before) return;
+    // Taking an item out of the Inbox shortens everything above the sections. Scroll by the same
+    // amount so the section under the pointer stays put instead of sliding up past it.
+    const fromInbox = !!s.el.closest('#inbox');
+    const top = sec.getBoundingClientRect().top;
     flip(() => {
       if (before) before.before(s.el);
       else if (rows.length) rows[rows.length - 1].after(s.el);
@@ -112,6 +116,7 @@ export function createSortable({ onDrop, onEnd = () => {} }) {
       }
       // An Inbox item takes the height of a row once it's in a section.
       if (s.el.matches('.inbox-row')) s.el.style.height = `${rows[0]?.offsetHeight || 46}px`;
+      if (fromInbox) { const shift = sec.getBoundingClientRect().top - top; if (shift) scrollBy(0, shift); }
     });
   }
 

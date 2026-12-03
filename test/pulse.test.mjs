@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dayKey } from '../src/renderer/scoring.mjs';
-import { dailyMoves, streak, weekCoverage, sectionHealth, areaPaths, greeting } from '../src/renderer/pulse.mjs';
+import { dailyMoves, streak, weekCoverage, sectionHealth, areaPaths, greeting, weekBars, sectionMomentum } from '../src/renderer/pulse.mjs';
 
 const DAY = 86400000;
 const NOW = new Date('2026-12-02T15:00:00').getTime();
@@ -43,4 +43,31 @@ test('areaPaths closes the area along the bottom', () => {
 test('greeting follows the clock', () => {
   assert.equal(greeting(new Date('2026-12-02T08:00:00')), 'Good morning');
   assert.equal(greeting(new Date('2026-12-02T20:00:00')), 'Good evening');
+});
+
+test('weekBars lays out Monday to Sunday and compares with last week so far', () => {
+  // NOW is Wednesday 2 Dec 2026: Mon 30 Nov is 2 days ago, last Wednesday 9 days ago.
+  const items = [item(1, 1, 0, [0, 2, 7, 9]), item(2, 1, 0, [0, 13])];
+  const w = weekBars(items, NOW);
+  assert.equal(w.days.length, 7);
+  assert.equal(w.days[0].day, k(2));
+  assert.deepEqual(w.days.map((d) => d.n), [1, 0, 2, 0, 0, 0, 0]);
+  assert.deepEqual(w.days.map((d) => d.today), [false, false, true, false, false, false, false]);
+  assert.deepEqual(w.days.map((d) => d.future), [false, false, false, true, true, true, true]);
+  assert.equal(w.total, 3);
+  // Last Mon..Wed: 9 days ago (Mon) and 7 days ago (Wed); 13 days ago is the week before.
+  assert.equal(w.last, 2);
+  assert.equal(w.delta, 1);
+});
+
+test('sectionMomentum counts active days per week per section, without the Inbox', () => {
+  const sections = [{ id: 1, name: 'Work' }, { id: 2, name: 'Music' }, { id: 9, name: 'Inbox' }];
+  const items = [item(1, 1, 0, [0, 1, 2]), item(2, 1, 0, [0, 3]), item(3, 2, 20, [20]), item(4, 9, 0, [0])];
+  const m = sectionMomentum(items, sections, 4, NOW);
+  assert.deepEqual(m.map((s) => s.name), ['Work', 'Music']);
+  // This week (Mon-Wed) has days 0,1,2; last week has day 3 (Sun 29 Nov).
+  assert.deepEqual(m[0].weeks, [0, 0, 1, 3]);
+  assert.equal(m[0].thisWeek, 3);
+  // 20 days ago is Thu 12 Nov, three weeks back: the oldest of four.
+  assert.deepEqual(m[1].weeks, [1, 0, 0, 0]);
 });

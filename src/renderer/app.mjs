@@ -1,6 +1,6 @@
 import { suggest, sectionQuiet, daysSince, dayKey, freshness, checklist, isRecurring, repeatLabel, routineStatus, repeatDays, WEEKDAY_SHORT, timeLabel, isFocus } from './scoring.mjs';
 import { createLife } from './life.mjs';
-import { dailyMoves, streakInfo, doneToday, weekCoverage, sectionHealth, areaPaths, greeting } from './pulse.mjs';
+import { dailyMoves, streakInfo, doneToday, weekCoverage, sectionHealth, areaPaths, greeting, weekBars, sectionMomentum } from './pulse.mjs';
 import { sectionRows, doneRows, rowState, isManual, moveId } from './order.mjs';
 import { createSortable } from './sortable.mjs';
 import { parseSmart, guessSection, completions, suggestedTasks, parseLog } from './smart.mjs';
@@ -160,6 +160,7 @@ function render() {
   renderDone(items);
   renderInbox(sections, items);
   renderSections(sections, items);
+  renderGlance(sections, items);
 }
 
 /** The dashboard under Up next: streak, this week's coverage, section health, momentum chart. */
@@ -206,6 +207,42 @@ function renderMomentum() {
         <circle class="now" cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3.5"/>
       </svg>
     </div>`;
+}
+
+/**
+ * Today's glance, under the add box: this week's moves by day against last week, and how each
+ * section has moved over the last 8 weeks. Two small charts and nothing to set up.
+ */
+const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function renderGlance(sections, items) {
+  const el = $('glance');
+  const listed = notInbox(items);
+  const wk = weekBars(listed);
+  const secs = sectionMomentum(items, sections);
+  const any = secs.some((s) => s.weeks.some(Boolean)) || wk.total || wk.last;
+  el.hidden = !any;
+  if (!any) { el.innerHTML = ''; return; }
+  const top = Math.max(1, ...wk.days.map((d) => d.n));
+  const dayLabel = (d) => new Date(`${d.day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  const vs = wk.delta > 0 ? `${wk.delta} more than last week` : wk.delta < 0 ? `${-wk.delta} fewer than last week` : 'same as last week';
+  const sum = `${plural(wk.total, 'move')} so far, ${vs} by now`;
+  el.innerHTML = `
+    <div class="gl-head"><h3>This week</h3><span class="gl-sum" data-testid="week-total" title="${esc(sum)}"><b>${wk.total}</b> ${wk.total === 1 ? 'move' : 'moves'}${wk.last || wk.total ? ` <span class="gl-vs">${wk.delta > 0 ? '+' : wk.delta < 0 ? '−' : '±'}${Math.abs(wk.delta)} on last week</span>` : ''}</span></div>
+    <div class="gl-bars" data-testid="week-bars" role="img" aria-label="${esc(sum)}. ${wk.days.filter((d) => !d.future).map((d, i) => `${DOW[i]} ${d.n}`).join(', ')}">
+      ${wk.days.map((d, i) => `<span class="gl-day${d.today ? ' today' : ''}${d.future ? ' future' : ''}" data-n="${d.n}" title="${esc(d.future ? dayLabel(d) : `${dayLabel(d)}: ${plural(d.n, 'move')}`)}">
+        <span class="gl-col"><i data-h="${d.future ? 0 : d.n / top}"></i></span><span class="gl-dow">${DOW[i].slice(0, 1)}</span></span>`).join('')}
+    </div>
+    <div class="gl-secs" data-testid="section-momentum">
+      <div class="gl-sec-head"><span>Sections</span><span>8 weeks</span></div>
+      ${secs.map((s) => `<div class="gl-sec" data-testid="section-trend" data-id="${s.id}">
+        <span class="gl-name">${esc(s.name)}</span>
+        <span class="gl-spark" role="img" aria-label="${esc(s.name)}: days active each week, oldest first: ${s.weeks.join(', ')}">${s.weeks.map((n, k) => `<i class="${k === s.weeks.length - 1 ? 'now' : ''}" data-h="${n / 7}" title="${k === s.weeks.length - 1 ? 'This week' : k === s.weeks.length - 2 ? 'Last week' : `${s.weeks.length - 1 - k} weeks ago`}: ${plural(n, 'day')}"></i>`).join('')}</span>
+        <span class="gl-days">${s.thisWeek ? plural(s.thisWeek, 'day') : 'not yet'}</span>
+      </div>`).join('')}
+    </div>`;
+  // The CSP blocks inline style attributes, so heights go on through the CSSOM.
+  for (const i of el.querySelectorAll('[data-h]')) i.style.setProperty('--h', i.dataset.h);
 }
 
 const FREEZE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M4.9 7l14.2 10M4.9 17L19.1 7M9 4l3 2 3-2M9 20l3-2 3 2"/></svg>';

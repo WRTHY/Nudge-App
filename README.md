@@ -99,7 +99,7 @@ The things that keep a project moving once it has started. Themes, badges, the p
 
 ## Two pages: Today and Progress
 
-**Today** holds Up next, the add box and your sections; each section header says how long it has been quiet. On review days (Sunday and Monday by default) a small card on Today offers the weekly review. **Progress** covers the week and the long view:
+**Today** holds Up next, the add box and your sections; each section header says how long it has been quiet. Under the add box, **This week** is a glance at momentum: bars for what moved each day Monday to Sunday (with the total against last week by the same day), and a small 8-week spark per section showing how many days it moved each week, so a quiet passion project shows up before it slips. On review days (Sunday and Monday by default) a small card on Today offers the weekly review. **Progress** covers the week and the long view:
 
 - **This week** (the top of Progress, where the Review page used to be): **Weekly review** opens the review any time. Below it, log numbers for anything you track (miles, weight, lifts, minutes practised). Each measurement counts in one of three ways: it **adds up over the week**, the **latest value counts**, or it's a **personal best**. It can have a goal, and it can be linked to a project, so logging a run also marks your half marathon project as worked on that day. Below that is a weekly **journal**: what happened, plus a milestone.
 - **The long view**: the momentum chart, the year (see Horizon below), and one card per measurement for the chosen year, with a weekly chart, last year drawn behind it, and a comparison with the same point last year. Measurements can share a group with a group goal (for example Bench, Squat and Deadlift in the "1000 lb club" with a goal of 1000), and the group card adds up the year's bests. There's also a heat strip of how many days you worked on each section over the last 26 weeks, and a timeline of the year's milestones. A measurement with nothing logged this year shows when you last did it.
@@ -261,6 +261,7 @@ src/renderer/rhythm-ui.mjs  The evening cards, weekly review and Evenings & rewa
 src/renderer/rhythm.css Styles for the Phase 2 "rhythm" features
 src/renderer/momentum.mjs  Pure logic for steps, badges and themes, learning, insights and daily variety
 src/renderer/momentum-ui.mjs  Steps editor, celebrations, Look & badges settings, evening check-in, insights card
+src/renderer/glance.css  Styles for the This week glance on Today
 src/renderer/momentum.css  Styles for the Phase 3 "momentum" features and the colour themes
 src/renderer/horizon.mjs   Pure logic for goals and pace, the year grid, social stats and the AI review's context
 src/renderer/horizon-ui.mjs  The year on Progress (goals, year grid, day editor), Social under This week, the AI review chat
