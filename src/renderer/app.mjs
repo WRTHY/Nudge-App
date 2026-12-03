@@ -6,7 +6,7 @@ import { createSortable } from './sortable.mjs';
 import { parseSmart, guessSection, completions, suggestedTasks, parseLog } from './smart.mjs';
 import { createRhythm } from './rhythm-ui.mjs';
 import { createOnboarding } from './onboarding.mjs';
-import { matchTemplate, describeTemplate } from './templates.mjs';
+import { matchTemplate, describeTemplate, templateWeek } from './templates.mjs';
 import { createTemplatesUi } from './templates-ui.mjs';
 import { isStuck, isWelcomeBack, STUCK_REASONS, NOT_NOW_DAYS } from './rhythm.mjs';
 import { createMomentum } from './momentum-ui.mjs';
@@ -194,7 +194,12 @@ function renderMomentum() {
   const days = dailyMoves(notInbox(state.items), 14);
   const { line, area, last } = areaPaths(days, 280, 64);
   const total14 = days.reduce((a, b) => a + b, 0);
-  $('progressPulse').innerHTML = `
+  const tw = templateWeek(state.items, state.templates);
+  $('progressPulse').innerHTML = `${tw ? `
+    <div class="tile tile-count" data-testid="template-week">
+      <span class="tile-head"><span class="tile-label">${esc(tw.label)}</span><span class="tile-sub">${tw.open ? `${tw.open} still open` : 'All clear'}</span></span>
+      <b>${tw.done}<small> done</small></b>
+    </div>` : ''}
     <div class="tile tile-chart" data-testid="momentum">
       <span class="tile-head"><span class="tile-label">Momentum</span><span class="tile-sub">${total14} moves · 14 days</span></span>
       <svg class="area" viewBox="0 0 280 64" preserveAspectRatio="none" aria-hidden="true">
@@ -652,7 +657,8 @@ function rowHtml(i, sections) {
   if (openItem === i.id) {
     // The everyday fields up front; everything else waits under More.
     const project = i.kind !== 'task' && !rs;
-    const hasSteps = project && (state.steps || []).some((st) => st.itemId === i.id);
+    // A routine shows steps it has (the weekly mix); they reopen each time it's due.
+    const hasSteps = i.kind !== 'task' && (state.steps || []).some((st) => st.itemId === i.id);
     h += `<div class="edit">
       <input data-f="title" value="${esc(i.title)}" aria-label="Title">
       <input data-f="nextStep" value="${esc(i.nextStep || '')}" aria-label="Next tiny step" placeholder="Next tiny step (optional)">
@@ -792,17 +798,18 @@ $('add').addEventListener('submit', (e) => {
   act(() => api.addItem(item));
 });
 
-/* ---------- templates from the add box: "review QA-1423", a bare "QA-1423", "mix" ---------- */
+/* ---------- templates from the add box: "review QA-1423", a bare "QA-1423", or several at once ---------- */
 
-async function useTemplate({ template, arg, missing }) {
+async function useTemplate({ template, args, missing }) {
   if (missing) { toast(`Type something after "${template.trigger}", like a ticket number`); return; }
   $('addText').value = '';
   resetSmart();
   try {
-    const id = await api.templates.use(template.id, arg);
+    const ids = [].concat(await api.templates.use(template.id, args.length > 1 ? args : args[0]));
     await load();
-    const it = state.items.find((i) => i.id === id);
-    toast(`Added ${it ? it.title : 'it'}`, () => api.deleteItem(id));
+    const titles = ids.map((id) => state.items.find((i) => i.id === id)?.title).filter(Boolean);
+    const undo = () => Promise.all(ids.map((id) => api.deleteItem(id)));
+    toast(ids.length > 1 ? `Added ${ids.length}: ${titles.join(', ')}` : `Added ${titles[0] || 'it'}`, undo);
   } catch (err) { toast(`Couldn't add: ${cleanErr(err)}`); }
 }
 
@@ -868,7 +875,9 @@ function onAddInput() {
     $('addHint').hidden = false;
     $('addHint').textContent = tpl.missing
       ? `"${tpl.template.trigger}" is a template: add what it's for, like a ticket number`
-      : `Template: makes "${tpl.title}" · ${describeTemplate(tpl.template, state.sections)}`;
+      : tpl.titles.length > 1
+        ? `Template: makes ${tpl.titles.length}: ${tpl.titles.join(', ')} · ${describeTemplate(tpl.template, state.sections)}`
+        : `Template: makes "${tpl.title}" · ${describeTemplate(tpl.template, state.sections)}`;
     closeAc();
     $('addSuggest').hidden = true;
     return;

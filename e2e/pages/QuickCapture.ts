@@ -37,6 +37,6 @@ export class QuickCapture {
   async capture(text: string) {
     await this.input.fill(text);
     await this.input.press('Enter');
-    await expect(this.hint).toHaveText(/^Saved to /);
+    await expect(this.hint).toHaveText(/^(Saved to|Made) /);
   }
 }

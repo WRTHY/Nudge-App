@@ -395,9 +395,13 @@ function updateTrayDot() {
   if (!timer.get()) tray.setToolTip(baseTip());
 }
 
-/** Weekly templates (the Monday mix) make their project on the day, once. */
+/** Weekly templates make their project on the day, once; a routine's steps reopen when it's due again. */
 function makeDueTemplates() {
-  try { if (db && db.makeDueTemplates().length) broadcast('refresh'); } catch (e) { console.error('templates', e); }
+  try {
+    if (!db) return;
+    const made = db.makeDueTemplates().length + db.resetRoutineSteps().length;
+    if (made) broadcast('refresh');
+  } catch (e) { console.error('templates', e); }
 }
 
 function tick() {

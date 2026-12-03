@@ -187,6 +187,8 @@ const MIGRATIONS = [
      last_made TEXT,
      created_at INTEGER NOT NULL
    );`,
+  // 12: which template made an item, so Progress can count this week's ticket reviews.
+  `ALTER TABLE items ADD COLUMN template_id INTEGER;`,
 ];
 
 /** Starter reward menu, so the idea is visible from day one. Rename or delete them in Evenings & rewards. */
@@ -244,6 +246,13 @@ const cleanSteps = (v) => {
   const list = (Array.isArray(v) ? v : String(v ?? '').split(/\r?\n/)).map((x) => String(x).trim().slice(0, 140)).filter(Boolean).slice(0, 20);
   return list.length ? list.join('\n') : null;
 };
+/** A ticket number as trackers write it: QA-1423, ENG-7. Same as TICKET in src/renderer/templates.mjs. */
+const TICKET = /^[A-Z][A-Z0-9]{1,9}-\d{1,7}$/;
+/** "QA-1, QA-2 QA-3" as a list of ticket numbers (repeats dropped), or null if anything else is in it. */
+function ticketList(text) {
+  const toks = String(text ?? '').split(/[\s,;]+/).filter(Boolean);
+  return toks.length && toks.every((t) => TICKET.test(t)) ? [...new Set(toks)] : null;
+}
 /** Fill a template title: {} is what you typed after the trigger, {date} is the day it's for ("Dec 7"). */
 function fillTemplate(title, arg, ts) {
   const date = new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -318,13 +327,11 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
           run('INSERT INTO rewards (label, size, position, created_at) VALUES (?, ?, ?, ?)', [label, size, i, now()]));
       }
       if (version < 11) {
-        // Two starter templates: a ticket review (one-off, in Work) and the weekly mix with its steps.
+        // A starter template: a ticket review (one-off, in Work). The weekly mix lives on its routine (see 12).
         const sec = (name) => one('SELECT id FROM sections WHERE name = ?', [name])?.id
           ?? one("SELECT id FROM sections WHERE name <> 'Inbox' ORDER BY position, id")?.id ?? null;
         run(`INSERT OR IGNORE INTO templates (trigger, title, section_id, kind, steps, repeat_days, tickets, created_at)
              VALUES ('review', 'Review {}', ?, 'task', NULL, NULL, 1, ?)`, [sec('Work'), now()]);
-        run(`INSERT OR IGNORE INTO templates (trigger, title, section_id, kind, steps, repeat_days, tickets, created_at)
-             VALUES ('mix', 'Mix Monday · {date}', ?, 'project', ?, NULL, 0, ?)`, [sec('Music'), 'Record\nMix down\nMaster\nRelease', now()]);
       }
       if (version < 3) {
         // The first recurring item: record a Mix Monday every Monday.
@@ -336,6 +343,17 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         }
         if (!one("SELECT id FROM items WHERE title = 'Record a MM'")) {
           run("INSERT INTO items (section_id, title, kind, created_at, repeat_days) VALUES (?, 'Record a MM', 'project', ?, '1')", [music.id, now()]);
+        }
+      }
+      if (version < 12) {
+        // One weekly mix: the Monday routine carries the mix steps (they reopen each week), so the
+        // starter "mix" template, which would make a second project, goes.
+        run("DELETE FROM templates WHERE trigger = 'mix' AND title = 'Mix Monday · {date}'");
+        const mm = one("SELECT id FROM items WHERE title = 'Record a MM' AND repeat_days IS NOT NULL AND done_at IS NULL");
+        if (mm && !one('SELECT 1 AS x FROM steps WHERE item_id = ?', [mm.id])) {
+          ['Record', 'Mix down', 'Master', 'Release'].forEach((st, i) =>
+            run('INSERT INTO steps (item_id, title, milestone, position, created_at) VALUES (?, ?, 0, ?, ?)', [mm.id, st, i, now()]));
+          run("UPDATE items SET next_step = 'Record' WHERE id = ? AND next_step IS NULL", [mm.id]);
         }
       }
     });
@@ -383,7 +401,7 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
     const sectionId = (t.section_id && one('SELECT id FROM sections WHERE id = ?', [t.section_id])?.id)
       ?? one("SELECT id FROM sections WHERE name <> 'Inbox' ORDER BY position, id")?.id;
     if (!sectionId) throw new Error('Add a section first');
-    run('INSERT INTO items (section_id, title, kind, priority, created_at) VALUES (?, ?, ?, 0, ?)', [sectionId, title, t.kind, at]);
+    run('INSERT INTO items (section_id, title, kind, priority, created_at, template_id) VALUES (?, ?, ?, 0, ?, ?)', [sectionId, title, t.kind, at, id]);
     const itemId = lastId();
     const steps = t.steps ? t.steps.split('\n').filter(Boolean) : [];
     steps.forEach((st, i) => run('INSERT INTO steps (item_id, title, milestone, position, created_at) VALUES (?, ?, 0, ?, ?)', [itemId, st, i, at]));
@@ -399,7 +417,7 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         SELECT i.id, i.section_id AS sectionId, i.title, i.kind, i.priority,
                i.created_at AS createdAt, i.done_at AS doneAt, i.snoozed_until AS snoozedUntil,
                i.repeat_days AS repeatDays, i.next_step AS nextStep, i.position,
-               i.cue, i.cue_time AS cueTime, i.focus_week AS focusWeek, i.parked, i.music, i.work,
+               i.cue, i.cue_time AS cueTime, i.focus_week AS focusWeek, i.parked, i.music, i.work, i.template_id AS templateId,
                (SELECT MAX(at) FROM skips k WHERE k.item_id = i.id) AS lastSkipped,
                (SELECT MAX(at) FROM stuck k WHERE k.item_id = i.id) AS lastStuck,
                (SELECT COUNT(*) FROM skips k WHERE k.item_id = i.id AND k.at > ?) AS skips14,
@@ -487,9 +505,60 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
     deleteTemplate(id) {
       tx(() => run('DELETE FROM templates WHERE id = ?', [id]));
     },
-    /** Make a task or project from a template. `arg` fills {} in the title. Returns the new item's id. */
+    /**
+     * Make a task or project from a template. `arg` fills {} in the title. Returns the new item's id,
+     * or, given a list (several ticket numbers), one item per entry and their ids.
+     */
     useTemplate(id, arg = '', at = now()) {
+      if (Array.isArray(arg)) return tx(() => arg.slice(0, 50).map((a) => makeFromTemplate(id, a, at)));
       return tx(() => makeFromTemplate(id, arg, at));
+    },
+    /**
+     * What a line of text means as a template: { template, args } or null. "review QA-1" and a bare
+     * "QA-1" (or several: "QA-1, QA-2") match; "review" alone throws, since it needs a ticket.
+     * Keep in step with matchTemplate in src/renderer/templates.mjs.
+     */
+    matchTemplate(text) {
+      const t = String(text ?? '').trim();
+      if (!t || t.startsWith('#') || /\n/.test(t)) return null;
+      const list = api.templates();
+      const [word, ...rest] = t.split(/\s+/);
+      const byWord = list.find((x) => x.trigger === word.toLowerCase());
+      if (byWord) {
+        const arg = rest.join(' ');
+        if (byWord.title.includes('{}') && !arg) throw new Error(`"${byWord.trigger}" needs something after it, like a ticket number`);
+        const many = byWord.title.includes('{}') && rest.length > 1 ? ticketList(arg) : null;
+        return { template: byWord, args: many || [arg] };
+      }
+      const tickets = list.find((x) => x.tickets);
+      const many = tickets ? ticketList(t) : null;
+      return many ? { template: tickets, args: many } : null;
+    },
+    /** Steps on a routine reopen each time it's due, so the weekly mix starts again at Record. */
+    resetRoutineSteps(at = now()) {
+      const today = localDay(at);
+      const routines = all(`SELECT i.id, i.repeat_days AS repeatDays FROM items i
+                            WHERE i.repeat_days IS NOT NULL AND i.done_at IS NULL
+                              AND EXISTS (SELECT 1 FROM steps s WHERE s.item_id = i.id AND s.done_at IS NOT NULL)`);
+      const reopened = [];
+      for (const r of routines) {
+        const days = r.repeatDays.split(',').map(Number);
+        let due = null;
+        for (let i = 0; i < 7 && !due; i++) {
+          const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() - i);
+          if (days.includes(d.getDay())) due = localDay(d.getTime());
+        }
+        if (!due) continue;
+        const since = new Date(`${due}T00:00:00`).getTime();
+        if (!one('SELECT 1 AS x FROM steps WHERE item_id = ? AND done_at IS NOT NULL AND done_at < ?', [r.id, since])) continue;
+        tx(() => {
+          run('UPDATE steps SET done_at = NULL WHERE item_id = ? AND done_at < ?', [r.id, since]);
+          const next = one('SELECT title FROM steps WHERE item_id = ? AND done_at IS NULL AND milestone = 0 ORDER BY position, id LIMIT 1', [r.id]);
+          run('UPDATE items SET next_step = ? WHERE id = ?', [next ? next.title : null, r.id]);
+        });
+        reopened.push(r.id);
+      }
+      return reopened;
     },
     /** Templates with repeat days make their project once on each of those days. Returns the new ids. */
     makeDueTemplates(at = now()) {
@@ -744,9 +813,9 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
     restoreItem(item, touches, steps) {
       // used by Undo after a delete
       tx(() => {
-        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days, next_step, cue, cue_time, focus_week, parked, music, work)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null, item.nextStep ?? null, item.cue ?? null, item.cueTime ?? null, item.focusWeek ?? null, item.parked ? 1 : 0, item.music ? 1 : 0, cleanWork(item.work)]);
+        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days, next_step, cue, cue_time, focus_week, parked, music, work, template_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null, item.nextStep ?? null, item.cue ?? null, item.cueTime ?? null, item.focusWeek ?? null, item.parked ? 1 : 0, item.music ? 1 : 0, cleanWork(item.work), numOrNull(item.templateId)]);
         for (const t of touches || []) run('INSERT INTO touches (item_id, day, at) VALUES (?, ?, ?)', [item.id, t.day, t.at]);
         for (const st of steps || []) {
           run('INSERT INTO steps (id, item_id, title, milestone, position, done_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -855,6 +924,14 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
     capture(text) {
       let t = String(text || '').trim();
       if (!t) throw new Error('Nothing to capture');
+      // A template word or ticket numbers make what the add box would: "QA-1423" -> "Review QA-1423".
+      let m = null;
+      try { m = api.matchTemplate(t); } catch { /* "review" on its own is just a note */ }
+      if (m) {
+        const ids = api.useTemplate(m.template.id, m.args);
+        const made = all(`SELECT i.id, i.title, s.name FROM items i JOIN sections s ON s.id = i.section_id WHERE i.id IN (${ids.map(() => '?').join(',')}) ORDER BY i.id`, ids);
+        return { id: ids[0], ids, section: made[0].name, title: made[0].title, titles: made.map((x) => x.title), template: m.template.trigger };
+      }
       let section = null;
       const tag = /^#(\S+)\s+/.exec(t);
       if (tag) {

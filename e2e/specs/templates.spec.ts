@@ -22,16 +22,14 @@ test.describe('templates', () => {
     await nudge.sections.expectRowIn('Review ENG-77', 'Work');
   });
 
-  test('"mix" makes the mix project with its steps, Record first', async ({ nudge }) => {
-    await nudge.addInput.fill('mix');
-    await expect(nudge.addHint).toHaveText(/^Template: makes "Mix Monday · \w{3} \d{1,2}" · Music · ongoing · 4 steps$/);
+  test('several ticket numbers make one review each, and Undo takes them all back', async ({ nudge }) => {
+    await nudge.addInput.fill('QA-1, QA-2 QA-3');
+    await expect(nudge.addHint).toHaveText('Template: makes 3: Review QA-1, Review QA-2, Review QA-3 · Work · one-off');
     await nudge.addInput.press('Enter');
-    const row = nudge.sections.row('Mix Monday', 'Music');
-    await expect(row).toBeVisible();
-    await expect(row.locator('.row-step')).toHaveText('Record');
-    const title = await row.locator('.title').evaluate((e) => (e.firstChild?.textContent ?? '').trim());
-    const steps = await nudge.steps(title);
-    await expect(steps.root.getByTestId('step-row')).toHaveCount(4);
+    await nudge.toast.expectMessage('Added 3: Review QA-1, Review QA-2, Review QA-3');
+    for (const t of ['Review QA-1', 'Review QA-2', 'Review QA-3']) await nudge.sections.expectRowIn(t, 'Work');
+    await nudge.toast.undo();
+    await expect(nudge.sections.row('Review QA-2', 'Work')).toHaveCount(0);
   });
 
   test('Save as template on a project, then edit it in Settings and use it', async ({ nudge }) => {
@@ -63,13 +61,39 @@ test.describe('a weekly template', () => {
   // Every day of the week, so the test doesn't depend on today being Monday.
   test.use(withData((s) => {
     s.withoutStarterRoutine();
-    const mix = s.db.templates().find((t) => t.trigger === 'mix')!;
-    s.db.updateTemplate(mix.id, { repeatDays: [0, 1, 2, 3, 4, 5, 6] });
+    const music = s.db.snapshot().sections.find((x) => x.name === 'Music')!;
+    s.db.addTemplate({ trigger: 'jam', title: 'Jam · {date}', sectionId: music.id, kind: 'project', repeatDays: [0, 1, 2, 3, 4, 5, 6] });
   }));
 
   test('makes its project by itself, once a day', async ({ nudge, relaunch }) => {
-    await expect(nudge.sections.row('Mix Monday', 'Music')).toHaveCount(1);
+    await expect(nudge.sections.row('Jam ·', 'Music')).toHaveCount(1);
     const again = await relaunch();
-    await expect(again.sections.row('Mix Monday', 'Music')).toHaveCount(1);
+    await expect(again.sections.row('Jam ·', 'Music')).toHaveCount(1);
+  });
+});
+
+test.describe('the weekly mix', () => {
+  test('lives on the Monday routine, with its steps, Record first', async ({ nudge }) => {
+    const row = nudge.sections.row('Record a MM', 'Music');
+    await expect(row.locator('.row-step')).toHaveText('Record');
+    const steps = await nudge.steps('Record a MM');
+    await expect(steps.root.getByTestId('step-row')).toHaveCount(4);
+  });
+});
+
+test.describe('reviews this week', () => {
+  test.use(withData((s) => {
+    s.withoutStarterRoutine();
+    const review = s.db.templates().find((t) => t.trigger === 'review')!;
+    const [a] = s.db.useTemplate(review.id, ['QA-1', 'QA-2', 'QA-3']) as number[];
+    s.db.updateItem(a, { doneAt: Date.now() });
+  }));
+
+  test('Progress counts the done and the open ones', async ({ nudge }) => {
+    await nudge.goTo('Progress');
+    const tile = nudge.page.getByTestId('template-week');
+    await expect(tile).toContainText('Reviews this week');
+    await expect(tile).toContainText('1 done');
+    await expect(tile).toContainText('2 still open');
   });
 });
