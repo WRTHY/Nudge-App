@@ -19,6 +19,7 @@ let S = null; // scoring.mjs
 let M = null; // momentum.mjs
 
 const VERSION = app.getVersion();
+const IS_MAC = process.platform === 'darwin';
 
 // The app was called Task Tracker before it became Nudge. Pin the data folder so a rename never
 // strands anyone's database: use whichever existing folder already holds it, else the original name.
@@ -210,7 +211,7 @@ function registerCaptureKey() {
   }
   return null;
 }
-const keyLabel = (k) => (k || '').replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + ');
+const keyLabel = (k) => (k || '').replace('CommandOrControl', IS_MAC ? 'Cmd' : 'Ctrl').replace('Alt', IS_MAC ? 'Option' : 'Alt').replace(/\+/g, ' + ');
 
 /* ---------- the strip: one slim always-on-top bar with the next pick ---------- */
 
@@ -260,7 +261,7 @@ function createTray() {
     { label: 'Theme', submenu: THEMES.map((t) => ({ label: t[0].toUpperCase() + t.slice(1), type: 'radio', checked: currentTheme() === t, click: () => setTheme(t) })) },
     { label: 'Keep on top', type: 'checkbox', checked: !!readSettings().alwaysOnTop,
       click: (m) => { writeSettings({ alwaysOnTop: m.checked }); win.setAlwaysOnTop(m.checked); win.webContents.send('refresh'); } },
-    { label: 'Start with Windows', type: 'checkbox', checked: startsWithWindows(),
+    { label: IS_MAC ? 'Open at login' : 'Start with Windows', type: 'checkbox', checked: startsWithWindows(),
       click: (m) => setStartWithWindows(m.checked) },
     { type: 'separator' },
     { label: 'Open data folder', click: () => shell.openPath(app.getPath('userData')) },
@@ -293,7 +294,8 @@ function startsWithWindows() {
 
 const updates = createUpdates({
   version: VERSION,
-  mode: !app.isPackaged ? 'off' : PORTABLE_EXE ? 'manual' : 'auto',
+  // The Mac build isn't signed (that needs a paid Apple account), so like the portable .exe it checks and links.
+  mode: !app.isPackaged ? 'off' : PORTABLE_EXE || IS_MAC ? 'manual' : 'auto',
   loadUpdater: () => require('electron-updater').autoUpdater,
   fetchLatest: () => fetchLatestTag((url, opts) => require('electron').net.fetch(url, opts)),
   onChange: (s) => {
@@ -496,9 +498,21 @@ function backupDatabase(tag) {
   return file;
 }
 
+/** Where a cloud drive lives on this PC, to open the folder picker there. OneDrive first: it's on every Windows PC. */
+function cloudFolder() {
+  if (!IS_MAC) return process.env.OneDrive || process.env.OneDriveConsumer || null;
+  // On a Mac, OneDrive, Dropbox and Google Drive all live under ~/Library/CloudStorage.
+  const dir = path.join(os.homedir(), 'Library', 'CloudStorage');
+  try {
+    const names = fs.readdirSync(dir).filter((n) => !n.startsWith('.'));
+    const pick = names.find((n) => n.startsWith('OneDrive')) || names[0];
+    return pick ? path.join(dir, pick) : dir;
+  } catch { return null; }
+}
+
 /** Settings > Data > Choose sync folder. Returns the status, or null if cancelled. */
 async function chooseSyncFolder() {
-  const start = readSettings().syncFolder || process.env.OneDrive || process.env.OneDriveConsumer || app.getPath('documents');
+  const start = readSettings().syncFolder || cloudFolder() || app.getPath('documents');
   const { canceled, filePaths } = await dialog.showOpenDialog(win, {
     title: 'Pick a folder your PCs share (OneDrive, Dropbox...)',
     defaultPath: start,
@@ -767,6 +781,8 @@ function start() {
   app.on('will-quit', () => globalShortcut.unregisterAll());
   app.on('before-quit', () => { quitting = true; if (sessionId && db) { db.endSession(sessionId); sessionId = null; } runSync(); });
   app.on('window-all-closed', () => { /* stay in the tray */ });
+  // Mac: clicking the Dock icon brings the window back.
+  app.on('activate', () => { if (win) { win.show(); win.focus(); } });
 }
 
 // An older copy that was asked to step aside needs a moment to close; keep asking for ~5s.

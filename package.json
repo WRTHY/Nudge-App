@@ -15,7 +15,8 @@
     "test:mutation": "node e2e/mutation/run.mjs",
     "test:intents": "playwright test -c playwright.intents.config.ts",
     "dist": "electron-builder --win --publish never",
-    "dist:dir": "electron-builder --win --dir"
+    "dist:dir": "electron-builder --win --dir",
+    "dist:mac": "electron-builder --mac --publish never"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.9.0",
@@ -50,6 +51,19 @@
         "portable"
       ],
       "icon": "build/icon.png"
+    },
+    "mac": {
+      "target": [
+        { "target": "dmg", "arch": ["universal"] },
+        { "target": "zip", "arch": ["universal"] }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "artifactName": "Nudge-${version}-mac.${ext}"
+    },
+    "dmg": {
+      "title": "Nudge ${version}"
     },
     "nsis": {
       "oneClick": false,

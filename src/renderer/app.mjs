@@ -1264,7 +1264,7 @@ function renderUpdate(st) {
   if (bar) {
     $('updateMsg').textContent = st.status === 'ready'
       ? `Version ${st.next} is downloaded.`
-      : `Version ${st.next} is out. The portable app can't update itself.`;
+      : `Version ${st.next} is out. This copy can't update itself, so download it from the releases page.`;
     $('updateGo').textContent = st.status === 'ready' ? 'Restart to update' : 'Download';
   }
 }

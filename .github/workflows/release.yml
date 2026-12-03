@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag like v0.2.0 (or run this by hand with a tag name) to build the Windows
-# installer and portable .exe and publish them as the latest GitHub Release.
+# installer and portable .exe and the Mac app, and publish them as the latest GitHub Release.
 on:
   push:
     tags: ['v*']
@@ -39,4 +39,31 @@ jobs:
             dist/*.exe
             dist/latest.yml
             dist/*.blockmap
+          fail_on_unmatched_files: true
+
+  # The Mac app, on GitHub's free macOS runner, added to the same release once Windows has made it.
+  # Universal (Apple silicon and Intel). Ad-hoc signed, not notarized (that needs a paid Apple account),
+  # so the first open is right-click > Open. It checks for updates and links to the download.
+  mac:
+    needs: release
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:mac
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Check the app is signed well enough to open
+        run: codesign --verify --deep --strict --verbose=2 dist/mac-universal/Nudge.app
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          files: |
+            dist/*.dmg
+            dist/*-mac.zip
           fail_on_unmatched_files: true

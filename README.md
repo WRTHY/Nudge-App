@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/ci.yml) [![E2E tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWRTHY%2Fdesktop-task-tracker%2Fhealth%2Fbadges%2Fe2e.json)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md) [![E2E mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWRTHY%2Fdesktop-task-tracker%2Fhealth%2Fbadges%2Fmutation.json)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md) [![Test health](https://img.shields.io/badge/test%20health-dashboard-8b5cf6)](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md)
 
-A small Windows desktop app that helps you *start*. It's built around how ADHD brains work: time is hard to feel, starting is the hardest step, and rewards that are weeks away barely register. Nudge keeps one next thing in view, makes the first step tiny, and makes progress feel good the same minute.
+A small desktop app for Windows and Mac that helps you *start*. It's built around how ADHD brains work: time is hard to feel, starting is the hardest step, and rewards that are weeks away barely register. Nudge keeps one next thing in view, makes the first step tiny, and makes progress feel good the same minute.
 
 It's also a plain task and project tracker. Add things as they come up, grouped into sections you name (Work, Personal, Music…). It tracks how long since you last touched each one and suggests what to pick up next, so the projects you care about don't quietly slip out of mind.
 
@@ -154,9 +154,19 @@ npm run dist
 
 This writes an installer and a portable `.exe` to `dist/`. GitHub Actions also builds both on every push to `main`; download them from the run's **Artifacts**. The builds aren't code-signed, so Windows SmartScreen will warn the first time you run one ("More info → Run anyway").
 
+## Building the Mac app
+
+```sh
+npm run dist:mac
+```
+
+On a Mac this writes `Nudge-X-mac.dmg` and a `.zip` to `dist/`: one universal app for Apple silicon and Intel. CI builds it on GitHub's free macOS runner on every push and checks it launches. It's ad-hoc signed but not notarized (that needs a paid Apple developer account), so the first time, right-click Nudge in Applications and choose **Open** (or System Settings → Privacy & Security → **Open Anyway**). After that it opens normally. The Mac app checks for new versions and links to the download, like the portable `.exe`; it can't replace itself without a paid signature.
+
+On a Mac the data folder is `~/Library/Application Support/desktop-task-tracker`, quick capture is `Cmd+Shift+Space`, and **Open at login** is in the menu bar icon's menu. To keep it in step with a Windows PC, use [Sync between PCs](#sync-between-pcs) with a folder both can reach: OneDrive, Dropbox and Google Drive all work on both (on the Mac they live under `~/Library/CloudStorage`). iCloud Drive works too if it's installed on the Windows PC.
+
 ## Releases
 
-The latest installer and portable `.exe` are always on the repo's **Releases** page. To publish a new one, push a tag like `v0.3.0`, or run the **Release** workflow from the Actions tab with a tag name. It runs the tests, builds on Windows, and attaches both `.exe` files to a release marked as latest.
+The latest installer and portable `.exe` are always on the repo's **Releases** page. To publish a new one, push a tag like `v0.3.0`, or run the **Release** workflow from the Actions tab with a tag name. It runs the tests, builds on Windows and attaches both `.exe` files to a release marked as latest, then builds the Mac app on macOS and adds the `.dmg` and `.zip` to the same release.
 
 Bump `version` in `package.json` before releasing, since that number is what the app shows and what the updater compares.
 
