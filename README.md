@@ -47,6 +47,16 @@ The weights live in [`src/renderer/scoring.mjs`](src/renderer/scoring.mjs) if yo
 - Each project can have a **next tiny step**, shown as "Start with …" on the suggestion.
 - **Settings → Data → Export backup** saves everything as JSON.
 
+## Sync between PCs
+
+**Settings → Data → Choose sync folder…** keeps Nudge the same on each of your PCs through a folder they all share: OneDrive (Windows' default), Dropbox, Google Drive, a network drive. It's free; nothing goes to any server of ours. Pick the same folder on each PC. A fresh install takes the synced copy straight away; a PC that already has its own history asks whether to **merge both** or **use the synced copy** (a backup of the PC's database goes to `backups\` in the data folder first).
+
+- Nudge keeps a `Nudge Sync` folder inside the one you pick, with one file per PC in `devices\`. Each PC only ever writes its own file, so the cloud drive never sees two PCs writing the same file and never makes "conflicted copy" files.
+- It works offline. Changes go out a couple of seconds after you make them and come in when the cloud drive drops another PC's file in (and at least once a minute, and when you open the window).
+- Edits made on two PCs while apart are merged field by field: rename a project on one and tick it done on the other and both stick. If the same field changed on both, the later change wins. Deleting wins over editing. Two PCs that both made a section with the same name end up with one, holding both PCs' projects. A template's project made on two PCs the same day becomes one.
+- Window size, theme and other per-PC settings don't sync; projects, steps, touches, sessions, rewards, measurements, goals, the journal and templates do.
+- The files are plain JSON keyed by ids that are the same on every PC, so a phone app can join the same folder later. The engine is [`src/main/sync.js`](src/main/sync.js).
+
 Your data lives in `%APPDATA%\desktop-task-tracker\tracker.sqlite`. The folder keeps its original name from when the app was called Task Tracker, so renaming never moved anyone's data.
 
 ## Help with starting
@@ -248,6 +258,7 @@ src/main/updater.js     Update checks (electron-updater for the installer, a rel
 src/main/ai.js          Optional AI helper: request, response parsing, encrypted key storage
 src/main/preload.js     The bridge exposed to the window as window.tracker
 src/main/db.js          SQLite (sql.js) database, schema and migrations
+src/main/sync.js        Sync between PCs through a shared folder (per-field newest-wins merge)
 src/renderer/           The UI: index.html, theme.css, styles.css, app.mjs
 src/main/importer.js    Year Calendar .xlsx import (exceljs)
 src/renderer/templates.mjs  Templates in the add box: matching "review QA-1423", filling titles

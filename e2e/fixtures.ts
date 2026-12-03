@@ -50,7 +50,7 @@ export async function mainWindow(app: ElectronApplication): Promise<Page> {
   return page;
 }
 
-async function launch(dataDir: string, anthropic: MockAnthropic) {
+export async function launch(dataDir: string, anthropic: MockAnthropic) {
   const args = [ROOT];
   // Linux CI containers run as root without a setuid sandbox; Windows doesn't need this.
   if (process.platform === 'linux') args.push('--no-sandbox', '--password-store=basic');

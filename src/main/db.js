@@ -5,6 +5,9 @@ const fs = require('fs');
 const path = require('path');
 const initSqlJs = require('sql.js');
 
+/** Tables whose rows have a local number id; sync gives each row a global id (gid) too. */
+const SYNC_ID_TABLES = ['sections', 'templates', 'items', 'metrics', 'rewards', 'sessions', 'touches', 'entries', 'skips', 'earned', 'nudges', 'stuck', 'steps', 'goals'];
+
 const MIGRATIONS = [
   `CREATE TABLE sections (
      id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -192,6 +195,12 @@ const MIGRATIONS = [
   // 13: the New / Ongoing / Finished meter on each card. stage is what you picked ('new' or
   // 'ongoing'; finished is done_at) and stage_at when, so working on a "new" item later still moves it on.
   `ALTER TABLE items ADD COLUMN stage TEXT; ALTER TABLE items ADD COLUMN stage_at INTEGER;`,
+  // 14: sync between PCs (see sync.js). Rows with a local number id get a global id that is the same on
+  // every PC; sync_state is what this PC knows of every row everywhere, sync_shadow what it last saw here.
+  `${SYNC_ID_TABLES.map((t) => `ALTER TABLE ${t} ADD COLUMN gid TEXT; CREATE UNIQUE INDEX ${t}_gid ON ${t}(gid);`).join('\n')}
+   CREATE TABLE sync_state (tbl TEXT NOT NULL, gid TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (tbl, gid));
+   CREATE TABLE sync_shadow (tbl TEXT NOT NULL, gid TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (tbl, gid));
+   CREATE TABLE sync_meta (key TEXT PRIMARY KEY, value TEXT);`,
 ];
 
 /** Starter reward menu, so the idea is visible from day one. Rename or delete them in Evenings & rewards. */
@@ -359,6 +368,19 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
           run("UPDATE items SET next_step = 'Record' WHERE id = ? AND next_step IS NULL", [mm.id]);
         }
       }
+      if (version < 14) {
+        // The starter rows every install makes get the same global id everywhere, so two PCs that
+        // each have their own history merge them instead of ending up with two of each.
+        const seed = (tbl, id, g) => { if (id != null && !one(`SELECT 1 AS x FROM ${tbl} WHERE gid = ?`, [g])) run(`UPDATE ${tbl} SET gid = ? WHERE id = ?`, [g, id]); };
+        for (const name of DEFAULT_SECTIONS) seed('sections', one('SELECT id FROM sections WHERE name = ?', [name])?.id, `seed:section:${name.toLowerCase()}`);
+        for (const [label] of DEFAULT_REWARDS) seed('rewards', one('SELECT id FROM rewards WHERE label = ? ORDER BY id', [label])?.id, `seed:reward:${label.toLowerCase()}`);
+        seed('templates', one("SELECT id FROM templates WHERE trigger = 'review'")?.id, 'seed:template:review');
+        const mm = one("SELECT id FROM items WHERE title = 'Record a MM' AND repeat_days IS NOT NULL ORDER BY id");
+        if (mm) {
+          seed('items', mm.id, 'seed:item:record-a-mm');
+          for (const st of all('SELECT id, title FROM steps WHERE item_id = ?', [mm.id])) seed('steps', st.id, `seed:item:record-a-mm:${st.title.toLowerCase()}`);
+        }
+      }
     });
   }
 
@@ -415,7 +437,7 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
 
   const api = {
     snapshot() {
-      const sections = all('SELECT id, name, position FROM sections ORDER BY position, id');
+      const sections = all('SELECT id, name, position FROM sections ORDER BY position, created_at, gid, id'); // ties (two PCs adding offline) sort the same everywhere
       const items = all(`
         SELECT i.id, i.section_id AS sectionId, i.title, i.kind, i.priority,
                i.created_at AS createdAt, i.done_at AS doneAt, i.snoozed_until AS snoozedUntil,
@@ -570,7 +592,20 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       const due = all('SELECT id, repeat_days AS repeatDays, last_made AS lastMade FROM templates WHERE repeat_days IS NOT NULL')
         .filter((t) => t.lastMade !== day && t.repeatDays.split(',').map(Number).includes(wd));
       if (!due.length) return [];
-      return tx(() => due.map((t) => makeFromTemplate(t.id, '', at)));
+      return tx(() => due.map((t) => {
+        const id = makeFromTemplate(t.id, '', at);
+        // Every PC makes the same project from the same template on the same day: give it one global id,
+        // so syncing merges the copies instead of doubling them.
+        const tg = one('SELECT gid FROM templates WHERE id = ?', [t.id])?.gid;
+        if (tg) {
+          const g = `tpl:${tg}:${day}`;
+          if (!one('SELECT id FROM items WHERE gid = ?', [g])) {
+            run('UPDATE items SET gid = ? WHERE id = ?', [g, id]);
+            all('SELECT id FROM steps WHERE item_id = ? ORDER BY position, id', [id]).forEach((st, i) => run('UPDATE steps SET gid = ? WHERE id = ?', [`${g}:${i}`, st.id]));
+          }
+        }
+        return id;
+      }));
     },
 
     addStep(itemId, title, milestone = false) {
@@ -1179,8 +1214,10 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
 
     close() { db.close(); },
     file,
+    /** Low-level access for the sync engine (sync.js). Not for the window. */
+    _sql: { all, one, run, persist },
   };
   return api;
 }
 
-module.exports = { openDatabase, localDay, weekOf };
+module.exports = { openDatabase, localDay, weekOf, SYNC_ID_TABLES };

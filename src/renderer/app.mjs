@@ -1114,6 +1114,7 @@ function showSettings(pane = 'general') {
   for (const p of document.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== pane;
   if (pane === 'general') { renderGeneral(); templatesUi.render(); momentum.renderPanel(); renderAi(sub === 'aiPanel'); }
   if (pane === 'evenings') rhythm.renderSettings();
+  if (pane === 'data') api.sync?.status().then(renderSync).catch(() => {});
   if (sub) $(sub).scrollIntoView({ block: 'start' });
   else $('stPanes').scrollTop = 0;
 }
@@ -1161,6 +1162,54 @@ $('stExport').onclick = async () => {
   const file = await api.exportJson();
   if (file) toast(`Saved backup to ${file}`);
 };
+/* sync between PCs (Settings > Data) */
+const ago = (ts) => {
+  if (!ts) return 'never';
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
+};
+let syncState = null;
+function renderSync(st) {
+  if (st) syncState = st;
+  st = syncState;
+  if (!st) return;
+  const on = !!st.on;
+  $('syncChoose').textContent = on ? 'Change folder…' : 'Choose sync folder…';
+  $('syncNow').hidden = !on;
+  $('syncStop').hidden = !on;
+  const list = $('syncDevices');
+  list.hidden = !on;
+  list.replaceChildren();
+  if (on) {
+    const row = (name, note, old) => {
+      const li = document.createElement('li');
+      if (old) li.className = 'sync-old';
+      const b = document.createElement('span'); b.textContent = name;
+      const m = document.createElement('span'); m.className = 'muted'; m.textContent = note;
+      li.append(b, m); list.append(li);
+    };
+    row(`${st.name} (this PC)`, `synced ${ago(st.lastAt)}`);
+    for (const d of st.devices) row(d.name, d.newer ? `has a newer Nudge, update this PC · ${ago(d.updatedAt)}` : `last changed ${ago(d.updatedAt)}`, Date.now() - d.updatedAt > 7 * 86400000);
+    $('syncText').textContent = `Syncing through ${st.dir}. Install Nudge on your other PCs and pick the same folder there.`;
+  } else {
+    $('syncText').textContent = "Keep Nudge the same on each of your PCs through a folder they all share, like OneDrive or Dropbox. It's free, works offline, and edits made on two PCs at once are merged, not overwritten.";
+  }
+  $('syncState').textContent = st.error || '';
+  $('syncState').classList.toggle('err', !!st.error);
+}
+api.onSync?.(renderSync);
+$('syncChoose').onclick = async () => {
+  try {
+    const st = await api.sync.choose();
+    if (st) { renderSync(st); if (st.on) { toast('Syncing. Changes now reach your other PCs.'); await load(); } }
+  } catch (err) { toast(`Couldn't start syncing: ${cleanErr(err)}`); }
+};
+$('syncNow').onclick = async () => { renderSync(await api.sync.now()); await load(); };
+$('syncStop').onclick = async () => { renderSync(await api.sync.stop()); toast('Stopped syncing. Everything stays on this PC.'); };
+
 $('updateBtn').onclick = async () => {
   const st = updateState;
   if (st && (st.status === 'ready' || st.status === 'available')) api.installUpdate();

@@ -76,3 +76,14 @@
 .overlay .panel .tp-row input { width: auto; padding: 6px 8px; font-size: 13.5px; }
 .overlay .panel .tp-row .tp-word { width: 110px; flex: none; }
 .overlay .panel .tp textarea { padding: 6px 8px; font-size: 13px; }
+
+/* ---------- sync between PCs ---------- */
+.st-sync { display: grid; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.st-sync .rs-h { margin: 0; }
+.sync-devices { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.sync-devices li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.sync-devices li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.sync-devices li.sync-old::before { background: var(--line); }
+.sync-devices .muted { color: var(--mute); font-size: 12.5px; }
+#syncState:empty { display: none; }
+#syncState.err { color: var(--stale); }

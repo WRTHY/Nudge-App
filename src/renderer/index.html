@@ -195,7 +195,19 @@
         </section>
 
         <section class="st-pane" data-pane="data" data-testid="data-settings" aria-label="Data" hidden>
-          <p class="panel-sub">Everything lives in a database on this PC. Nothing is uploaded.</p>
+          <p class="panel-sub">Everything lives in a database on this PC. Nothing is uploaded to us.</p>
+          <div class="st-sync" data-testid="sync-settings">
+            <h3 class="rs-h">Sync between PCs</h3>
+            <p class="panel-sub" id="syncText">Keep Nudge the same on each of your PCs through a folder they all share, like OneDrive or Dropbox. It's free, works offline, and edits made on two PCs at once are merged, not overwritten.</p>
+            <ul class="sync-devices" id="syncDevices" hidden></ul>
+            <p class="panel-state" id="syncState" role="status"></p>
+            <div class="st-actions">
+              <button type="button" class="btn-sm" id="syncChoose" data-testid="sync-choose">Choose sync folder…</button>
+              <button type="button" class="btn-sm" id="syncNow" hidden>Sync now</button>
+              <button type="button" class="btn-sm ghost danger" id="syncStop" hidden>Stop syncing</button>
+            </div>
+          </div>
+          <h3 class="rs-h">Backup and import</h3>
           <div class="st-actions">
             <button type="button" class="btn-sm" id="stImport">Import Year Calendar (.xlsx)…</button>
             <button type="button" class="btn-sm" id="stExport">Export backup…</button>

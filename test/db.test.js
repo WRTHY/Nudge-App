@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { openDatabase } = require('../src/main/db');
+const { openDatabase, SYNC_ID_TABLES } = require('../src/main/db');
 
 const find = (db, id) => db.snapshot().items.find((i) => i.id === id);
 const mine = (db) => db.snapshot().items.filter((i) => i.title !== 'Record a MM');
@@ -348,6 +348,8 @@ test('upgrading folds the starter mix template into the routine, keeping its his
   old.run('ALTER TABLE items DROP COLUMN template_id');
   old.run('ALTER TABLE items DROP COLUMN stage');
   old.run('ALTER TABLE items DROP COLUMN stage_at');
+  for (const t of SYNC_ID_TABLES) { old.run(`DROP INDEX ${t}_gid`); old.run(`ALTER TABLE ${t} DROP COLUMN gid`); }
+  old.run('DROP TABLE sync_state; DROP TABLE sync_shadow; DROP TABLE sync_meta;');
   old.run('PRAGMA user_version = 11');
   fs.writeFileSync(file, Buffer.from(old.export()));
   const db = await openDatabase(file);

@@ -9,6 +9,9 @@ const { FocusTimer } = require('./timer');
 const { createUpdates, fetchLatestTag, isNewer, RELEASES_URL } = require('./updater');
 const ai = require('./ai');
 const { paintDot, DOT_COLORS } = require('./traydot');
+const os = require('os');
+const crypto = require('crypto');
+const { createSync, isFresh, clearForJoin } = require('./sync');
 
 // Pure logic shared with the window (ES modules), loaded once the app is ready.
 let R = null; // rhythm.mjs
@@ -166,7 +169,7 @@ function createWindow() {
   });
   // Re-render when the window comes back (days may have rolled over).
   win.on('show', () => win.webContents.send('refresh'));
-  win.on('focus', () => { win.webContents.send('refresh'); win.flashFrame(false); });
+  win.on('focus', () => { runSync(); win.webContents.send('refresh'); win.flashFrame(false); });
 }
 
 function toggleWindow() {
@@ -405,6 +408,7 @@ function makeDueTemplates() {
 }
 
 function tick() {
+  runSync(); // first, so a project another PC already made today isn't made twice
   try { makeDueTemplates(); checkCues(); checkEvening(); updateTrayDot(); } catch (e) { console.error('tick', e); }
 }
 function scheduleTicks() {
@@ -418,6 +422,115 @@ function scheduleUpdateChecks() {
   if (updates.get().mode === 'off') return;
   setTimeout(() => updates.check(), 15 * 1000);
   setInterval(() => updates.check(), 4 * 60 * 60 * 1000);
+}
+
+/* ---------- sync between PCs, through a folder they share (OneDrive, Dropbox...) ---------- */
+
+let syncer = null;
+let syncWatch = null;
+let syncTimer = null;
+let syncError = null;
+let syncing = false;
+
+/** This PC's sync id. Made once; a copied settings file on another PC (different name) gets its own. */
+function syncDevice() {
+  const host = os.hostname();
+  const cur = readSettings().syncDevice;
+  if (cur && cur.id && cur.host === host) return cur;
+  const next = { id: crypto.randomUUID(), host };
+  writeSettings({ syncDevice: next });
+  return next;
+}
+
+function syncStatus() {
+  const folder = readSettings().syncFolder || null;
+  if (!syncer) return { on: false, folder, error: syncError };
+  const last = syncer.last;
+  const schema = db._sql.one('PRAGMA user_version').user_version;
+  const devices = (last ? last.devices : syncer.otherDevices()).map((d) => ({ name: d.name, updatedAt: d.updatedAt, newer: d.schema > schema }));
+  return { on: true, folder, dir: syncer.dir, name: os.hostname(), lastAt: last ? last.at : null, devices, error: syncError };
+}
+
+/** One pass. Quiet unless something arrived from another PC or it failed. */
+function runSync() {
+  if (!syncer || syncing) return;
+  syncing = true;
+  try {
+    const r = syncer.sync();
+    syncError = null;
+    if (r.applied) { broadcast('refresh'); updateTrayDot(); }
+  } catch (e) {
+    syncError = `Couldn't sync: ${e.message}`;
+    console.error('sync', e);
+  } finally { syncing = false; }
+  broadcast('sync', syncStatus());
+}
+/** After a change here: wait for a quiet moment, then sync. */
+function syncSoon(ms = 2500) {
+  if (!syncer) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(runSync, ms);
+}
+
+function startSync(folder) {
+  stopSync();
+  const dev = syncDevice();
+  syncer = createSync(db, { folder, deviceId: dev.id, deviceName: os.hostname(), log: (m) => console.warn(m) });
+  fs.mkdirSync(syncer.devicesDir, { recursive: true });
+  // The cloud drive drops other PCs' files in here: pick them up soon after.
+  try { syncWatch = fs.watch(syncer.devicesDir, () => syncSoon(1500)); } catch { /* the minute tick still syncs */ }
+  return syncer;
+}
+function stopSync() {
+  clearTimeout(syncTimer);
+  if (syncWatch) { try { syncWatch.close(); } catch { /* gone */ } syncWatch = null; }
+  syncer = null;
+}
+
+/** Keep a copy of the database before sync changes it wholesale. */
+function backupDatabase(tag) {
+  const dir = path.join(app.getPath('userData'), 'backups');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `tracker-${tag}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.sqlite`);
+  if (db.file && fs.existsSync(db.file)) fs.copyFileSync(db.file, file);
+  return file;
+}
+
+/** Settings > Data > Choose sync folder. Returns the status, or null if cancelled. */
+async function chooseSyncFolder() {
+  const start = readSettings().syncFolder || process.env.OneDrive || process.env.OneDriveConsumer || app.getPath('documents');
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    title: 'Pick a folder your PCs share (OneDrive, Dropbox...)',
+    defaultPath: start,
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (canceled || !filePaths || !filePaths[0]) return null;
+  const folder = filePaths[0];
+  const s = startSync(folder);
+  const others = s.otherDevices().filter((d) => d.id !== syncDevice().id);
+  if (others.length) {
+    const names = others.map((d) => d.name).join(', ');
+    let replace = isFresh(db);
+    if (!replace) {
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'question',
+        title: 'Join sync',
+        message: `${names} already sync${others.length === 1 ? 's' : ''} through this folder. How should this PC join?`,
+        detail: 'Merge keeps everything from this PC and the others. Use the synced copy swaps what is on this PC for what the others have (a backup of this PC is saved first).',
+        buttons: ['Merge both', 'Use the synced copy', 'Cancel'],
+        defaultId: 0,
+        cancelId: 2,
+        noLink: true,
+      });
+      if (response === 2) { stopSync(); return syncStatus(); }
+      replace = response === 1;
+    }
+    if (replace) { backupDatabase('before-sync'); clearForJoin(db); }
+  }
+  writeSettings({ syncFolder: folder });
+  runSync();
+  broadcast('refresh');
+  return syncStatus();
 }
 
 // IPC: every database call from the window goes through here.
@@ -446,12 +559,13 @@ function openWork(itemId) {
 
 function registerIpc() {
   // After any change, tell the other windows (the strip, the main window) to refresh.
-  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown', 'ai:checkIn', 'ai:review', 'app:openPlaylist']);
+  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown', 'ai:checkIn', 'ai:review', 'app:openPlaylist', 'sync:status', 'sync:choose', 'sync:now', 'sync:stop']);
   const handle = (name, fn) => ipcMain.handle(name, async (e, ...args) => {
     const res = await fn(...args);
     if (!READS.has(name)) {
       for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed() && w.webContents !== e.sender) w.webContents.send('refresh');
       updateTrayDot();
+      syncSoon();
     }
     return res;
   });
@@ -595,6 +709,10 @@ function registerIpc() {
   handle('capture:close', () => { if (captureWin) captureWin.hide(); });
   handle('capture:key', () => keyLabel(captureKey));
   handle('app:settings', () => readSettings());
+  handle('sync:status', () => syncStatus());
+  handle('sync:choose', () => chooseSyncFolder());
+  handle('sync:now', () => { if (!syncer && readSettings().syncFolder) startSync(readSettings().syncFolder); runSync(); return syncStatus(); });
+  handle('sync:stop', () => { stopSync(); syncError = null; writeSettings({ syncFolder: null }); return syncStatus(); });
   handle('app:info', () => ({ version: VERSION, portable: !!PORTABLE_EXE, update: updates.get() }));
   handle('update:check', () => updates.check());
   handle('update:install', () => installUpdate());
@@ -631,6 +749,9 @@ function start() {
     nativeTheme.themeSource = currentTheme();
     db = await openDatabase(path.join(app.getPath('userData'), 'tracker.sqlite'), { wasmPath: wasmPath() });
     aiKeys = ai.createKeyStore(app.getPath('userData'), safeStorage);
+    if (readSettings().syncFolder) {
+      try { startSync(readSettings().syncFolder); runSync(); } catch (e) { syncError = `Couldn't sync: ${e.message}`; }
+    }
     makeDueTemplates();
     registerIpc();
     createWindow();
@@ -644,7 +765,7 @@ function start() {
     scheduleTicks();
   });
   app.on('will-quit', () => globalShortcut.unregisterAll());
-  app.on('before-quit', () => { quitting = true; if (sessionId && db) { db.endSession(sessionId); sessionId = null; } });
+  app.on('before-quit', () => { quitting = true; if (sessionId && db) { db.endSession(sessionId); sessionId = null; } runSync(); });
   app.on('window-all-closed', () => { /* stay in the tray */ });
 }
 
