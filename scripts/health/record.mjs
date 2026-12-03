@@ -173,8 +173,13 @@ if (E) {
   badge('flaky', 'flaky (last 10 runs)', flaky, flaky === 0 ? 'brightgreen' : flaky <= 2 ? 'yellow' : 'red');
 }
 if (M.score != null) badge('mutation', 'e2e mutation score', `${M.score}%`, colour(M.score, 80, 60));
-const I = [...history].reverse().find((r) => r.intents?.intents)?.intents.intents;
+// The latest Intents run decides: with no API key it runs only the harness self-tests, and the
+// intents show as off (grey), not failing.
+const lastIntents = [...history].reverse().find((r) => r.intents)?.intents;
+const I = lastIntents?.intents ?? null;
+const intentsOff = !!lastIntents && !I;
 if (I) badge('intents', 'intents achieved', `${I.achieved + I.flaky} of ${I.total}`, I.failed ? 'red' : I.flaky ? 'yellow' : 'brightgreen');
+else if (intentsOff) badge('intents', 'intents', 'off', 'lightgrey');
 
 // ---- dashboard ----
 const label = (r) => r.date.slice(5, 10);
@@ -209,6 +214,9 @@ if (E) md.push(`| E2E tests | ${E.passed + E.flaky} / ${E.tests} passing | Playw
 if (E) md.push(`| E2E flaky | ${E.flaky} in the last run | Failed, then passed on the retry. Should be 0 |`);
 if (E) md.push(`| E2E duration | ${E.minutes} min | Whole suite, 2 workers |`);
 if (I) md.push(`| Intents achieved | ${I.achieved + I.flaky} / ${I.total}${I.flaky ? ` (${I.flaky} on a retry)` : ''} | Claude, given a goal in plain words, using the real app through Playwright MCP ([how](${REPO}/blob/main/e2e/intents/README.md)) |`);
+if (intentsOff) md.push(`| Intents | off | Needs an \`ANTHROPIC_API_KEY\` repository secret, so for now only the harness self-tests run ([how](${REPO}/blob/main/e2e/intents/README.md)) |`);
+const H = lastIntents?.harness;
+if (H?.tests) md.push(`| Intent harness self-tests | ${H.tests - H.failed} / ${H.tests} passing | The intent harness and each intent's checks, with a scripted stand-in for Claude. No key needed |`);
 if (I?.costUsd != null) md.push(`| Intent run cost | about $${I.costUsd.toFixed(2)} | Model tokens for the last intent run, at list price |`);
 if (M.score != null) md.push(`| E2E mutation score | ${M.score}% | Share of deliberate bugs the e2e specs catch ([how](${REPO}/blob/main/e2e/mutation/README.md)) |`);
 md.push('');

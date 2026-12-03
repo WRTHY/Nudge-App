@@ -6,8 +6,8 @@ name: Intents
 #
 #  - Nightly on main, and on demand. Never on pull requests: each run calls the Claude API (about a
 #    dollar or two for the set) and takes minutes, and the scripted e2e suite already guards PRs.
-#  - Needs the ANTHROPIC_API_KEY repository secret. Without it the intents skip and only the
-#    harness self-tests run (those need no key).
+#  - Needs the ANTHROPIC_API_KEY repository secret. Without it the intents are off: they skip, the
+#    harness self-tests still run (free, no key), the run stays green and the dashboard shows "off".
 #  - Linux under Xvfb, like the mutation runs: cheaper, and the flows aren't platform code.
 
 on:
@@ -33,6 +33,8 @@ jobs:
   intents:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,6 +43,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node node_modules/electron/install.js
+      - name: Intents are off without an API key
+        if: ${{ env.HAS_KEY != 'true' }}
+        run: echo "::notice title=Intents off::No ANTHROPIC_API_KEY secret, so the intents skip. Only the harness self-tests run, which need no key."
       - name: Run intents
         # Inputs go through env, never straight into the script, so a value can't inject shell.
         run: xvfb-run -a npx playwright test -c playwright.intents.config.ts ${INTENT_GREP:+-g "$INTENT_GREP"}
