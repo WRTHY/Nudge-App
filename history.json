@@ -601,5 +601,60 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-03T06:26:35.310Z",
+  "sha": "c728556",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/47048817576",
+  "unit": {
+   "tests": 150,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 94,
+   "branches": 83.7
+  },
+  "e2e": {
+   "tests": 147,
+   "passed": 147,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 4.5,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "drag and drop › reorders rows inside a section, and the order sticks",
+     "file": "drag-drop.spec.ts",
+     "seconds": 7.1,
+     "flaky": false
+    },
+    {
+     "name": "life goals › a project goal follows its steps",
+     "file": "horizon.spec.ts",
+     "seconds": 6.9,
+     "flaky": false
+    },
+    {
+     "name": "first-run setup › takes a fresh install from empty to projects with a focus",
+     "file": "setup.spec.ts",
+     "seconds": 6.5,
+     "flaky": false
+    },
+    {
+     "name": "quick capture › the box trims what you type and closes itself after saving",
+     "file": "capture.spec.ts",
+     "seconds": 6.4,
+     "flaky": false
+    },
+    {
+     "name": "celebrations and badges › a new badge is announced once, and ticking something gives a short burst",
+     "file": "momentum.spec.ts",
+     "seconds": 6.3,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
