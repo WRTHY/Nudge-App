@@ -981,16 +981,17 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
     },
     /**
      * Start on a task card: it moves to Ongoing and counts as worked on today (without finishing a
-     * one-off, which touch() would). Returns what to put back for Undo.
+     * one-off, which touch() would; a repeating card isn't ticked off either). Returns what to put back for Undo.
      */
     startItem(id) {
       return tx(() => {
         const t = now();
-        const before = one('SELECT stage, stage_at AS stageAt FROM items WHERE id = ?', [id]);
+        const before = one('SELECT stage, stage_at AS stageAt, repeat_days AS repeatDays FROM items WHERE id = ?', [id]);
         if (!before) throw new Error('No such task');
         run("UPDATE items SET stage = 'ongoing', stage_at = ? WHERE id = ?", [t, id]);
         let touchId = null;
-        if (!one('SELECT id FROM touches WHERE item_id = ? AND day = ?', [id, localDay(t)])) {
+        // A repeating card is ticked off by hand; starting it only opens its work.
+        if (!before.repeatDays && !one('SELECT id FROM touches WHERE item_id = ? AND day = ?', [id, localDay(t)])) {
           run('INSERT INTO touches (item_id, day, at) VALUES (?, ?, ?)', [id, localDay(t), t]);
           touchId = lastId();
         }

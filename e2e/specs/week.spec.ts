@@ -83,4 +83,21 @@ test.describe('Mix Monday', () => {
     await expect(nudge.page.getByTestId('routines').getByTestId('routine')).toContainText(['Record a MM6 am · Every Mon']);
     expect(await nudge.sections.nextStep('Record a MM')).toBe('Download music');
   });
+
+  test('is a simple card: when it comes round, a tick, and a Start that opens without ticking it off', async ({ nudge }) => {
+    const row = nudge.sections.row('Record a MM', 'Music');
+    await expect(row.getByTestId('cadence')).toHaveText(/Every Mon · 6 AM|from Mon/);
+    await nudge.sections.start('Record a MM');
+    await expect(row.getByRole('button', { name: 'Did it today' })).not.toHaveClass(/\bon\b/);
+
+    const panel = await nudge.sections.edit('Record a MM');
+    await expect(panel.getByRole('group', { name: 'Repeat on' }).getByRole('button', { name: 'Mon' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(panel.getByLabel('Time')).toHaveValue('06:00');
+    await expect(panel.getByTestId('step-row')).toHaveCount(4);
+    await panel.getByRole('button', { name: 'Stop repeating' }).click();
+    await nudge.toast.expectMessage('Record a MM no longer repeats');
+    await expect(nudge.sections.meter('Record a MM')).toBeVisible();
+    await nudge.toast.undo();
+    await expect(row.getByTestId('cadence')).toBeVisible();
+  });
 });
