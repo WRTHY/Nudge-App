@@ -7,7 +7,7 @@
 .goal:first-of-type { margin-top: 8px; }
 .goal-head { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
 .goal-head b { flex: 1; font-weight: 650; }
-.goal-state { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); color: var(--mute); }
+.goal-state { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); color: var(--mute); }
 .goal[data-state="ahead"] .goal-state, .goal[data-state="on-pace"] .goal-state { color: light-dark(#15803d, #4ade80); background: light-dark(#dcfce7, rgb(74 222 128 / .12)); }
 .goal[data-state="behind"] .goal-state { color: light-dark(#b45309, #fbbf24); background: light-dark(#fef3c7, rgb(251 191 36 / .12)); }
 .goal[data-state="missed"] .goal-state { color: var(--stale); }
