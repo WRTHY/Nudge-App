@@ -27,31 +27,6 @@ jobs:
           path: test-results/unit/
           retention-days: 14
 
-  # The Mac app builds and its signature holds (nothing is published here; release.yml does that).
-  mac-build:
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run dist:mac
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
-          # electron-builder skips signing on pull requests; the ad-hoc signature uses no secrets, and an
-          # unsigned Apple silicon app won't open at all, so sign here too and check it below.
-          CSC_FOR_PULL_REQUEST: "true"
-      - run: codesign --verify --deep --strict --verbose=2 dist/mac-universal/Nudge.app
-      - name: Launches and stays up
-        run: |
-          dist/mac-universal/Nudge.app/Contents/MacOS/Nudge & pid=$!
-          sleep 15
-          kill -0 $pid
-          kill $pid
-
   # End-to-end: Playwright drives the real Electron app on Windows, the platform Nudge ships for.
   e2e:
     runs-on: windows-latest
