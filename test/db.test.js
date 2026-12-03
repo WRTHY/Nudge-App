@@ -327,8 +327,9 @@ test('starter template: a ticket review; the weekly mix lives on the Monday rout
   assert.equal(review.tickets, true);
   assert.equal(db.snapshot().sections.find((s) => s.id === review.sectionId).name, 'Work');
   const mm = db.snapshot().items.find((i) => i.title === 'Record a MM');
-  assert.equal(mm.nextStep, 'Record');
-  assert.deepEqual(db.snapshot().steps.filter((s) => s.itemId === mm.id).map((s) => s.title), ['Record', 'Mix down', 'Master', 'Release']);
+  assert.equal(mm.nextStep, 'Download music');
+  assert.deepEqual(db.snapshot().steps.filter((s) => s.itemId === mm.id).map((s) => s.title), ['Download music', 'Record mix', 'Edit mix', 'Render and upload video']);
+  assert.equal(mm.cueTime, '06:00', 'it goes out at 6:00 AM Monday');
 });
 
 test('upgrading folds the starter mix template into the routine, keeping its history', async () => {
@@ -358,7 +359,7 @@ test('upgrading folds the starter mix template into the routine, keeping its his
   assert.deepEqual(db.templates().map((x) => x.trigger), ['gig', 'review'], 'your own templates stay');
   const after = db.snapshot().items.find((i) => i.id === mm.id);
   assert.equal(after.recentDays.length, 1, 'the routine keeps its history');
-  assert.equal(after.nextStep, 'Record');
+  assert.equal(after.nextStep, 'Download music');
   assert.equal(db.snapshot().steps.filter((s) => s.itemId === mm.id).length, 4);
 });
 
@@ -370,12 +371,12 @@ test("a routine's steps reopen when it's due again, not before", async () => {
   db.toggleStep(steps()[0].id, true);
   clock += 2 * 86400000; // Wednesday
   db.toggleStep(steps()[1].id, true);
-  assert.equal(find(db, mm.id).nextStep, 'Master');
+  assert.equal(find(db, mm.id).nextStep, 'Edit mix');
   assert.deepEqual(db.resetRoutineSteps(clock), [], 'same week: nothing reopens');
   clock = new Date('2026-12-14T08:00:00').getTime(); // next Monday
   assert.deepEqual(db.resetRoutineSteps(clock), [mm.id]);
   assert.equal(steps().filter((s) => s.doneAt != null).length, 0);
-  assert.equal(find(db, mm.id).nextStep, 'Record');
+  assert.equal(find(db, mm.id).nextStep, 'Download music');
   assert.deepEqual(db.resetRoutineSteps(clock + 3600000), [], 'once per week');
 });
 
@@ -498,4 +499,33 @@ test('undoing a delete keeps the description and due date', async () => {
   db.restoreItem(item, [], []);
   assert.equal(find(db, id).description, 'Square, 3000px');
   assert.equal(find(db, id).due, '2027-01-15T12:00');
+});
+
+test('upgrading gives the Monday mix its real steps and 6:00 AM, unless you changed the steps', async () => {
+  const initSqlJs = require('sql.js');
+  const SQL = await initSqlJs();
+  const make = async (steps) => {
+    const file = tmpFile();
+    const first = await openDatabase(file);
+    first.close();
+    const old = new SQL.Database(fs.readFileSync(file));
+    const mm = old.exec("SELECT id FROM items WHERE title = 'Record a MM'")[0].values[0][0];
+    old.run('DELETE FROM steps');
+    steps.forEach((t, i) => old.run('INSERT INTO steps (item_id, title, milestone, position, created_at) VALUES (?, ?, 0, ?, 1)', [mm, t, i]));
+    old.run('UPDATE items SET next_step = ?, cue_time = NULL WHERE id = ?', [steps[0], mm]);
+    old.run('ALTER TABLE items DROP COLUMN description');
+    old.run('ALTER TABLE items DROP COLUMN due');
+    old.run('PRAGMA user_version = 14');
+    fs.writeFileSync(file, Buffer.from(old.export()));
+    const db = await openDatabase(file);
+    const item = find(db, mm);
+    return { item, steps: db.snapshot().steps.filter((s) => s.itemId === mm).map((s) => s.title) };
+  };
+  const starter = await make(['Record', 'Mix down', 'Master', 'Release']);
+  assert.deepEqual(starter.steps, ['Download music', 'Record mix', 'Edit mix', 'Render and upload video']);
+  assert.equal(starter.item.nextStep, 'Download music');
+  assert.equal(starter.item.cueTime, '06:00');
+  const mine = await make(['Dig crates', 'Record']);
+  assert.deepEqual(mine.steps, ['Dig crates', 'Record'], 'your own steps stay');
+  assert.equal(mine.item.cueTime, '06:00');
 });

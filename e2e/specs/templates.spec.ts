@@ -62,9 +62,9 @@ test.describe('a weekly template', () => {
 });
 
 test.describe('the weekly mix', () => {
-  test('lives on the Monday routine, with its steps, Record first', async ({ nudge }) => {
+  test('lives on the Monday routine, with its steps, Download music first', async ({ nudge }) => {
     const row = nudge.sections.row('Record a MM', 'Music');
-    await expect(row.locator('.row-step')).toHaveText('Record');
+    await expect(row.locator('.row-step')).toHaveText('Download music');
     const steps = await nudge.steps('Record a MM');
     await expect(steps.root.getByTestId('step-row')).toHaveCount(4);
   });

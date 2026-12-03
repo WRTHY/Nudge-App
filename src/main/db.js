@@ -204,7 +204,16 @@ const MIGRATIONS = [
   // 15: the simple task card (2026-12-03): a free-text description and a due date and time, stored as
   // local "YYYY-MM-DDTHH:MM" so it reads the same on every PC.
   `ALTER TABLE items ADD COLUMN description TEXT; ALTER TABLE items ADD COLUMN due TEXT;`,
+  // 16: Mix Monday, the way it really goes (2026-12-03): it's out at 6:00 AM Monday, and getting
+  // there is download the music, record the mix, edit it, then render and upload the video. The
+  // data change is in the upgrade step below; this keeps the version count honest.
+  `SELECT 1;`,
 ];
+
+/** The weekly mix's steps, in order, and when it comes out. */
+const MIX_STEPS = ['Download music', 'Record mix', 'Edit mix', 'Render and upload video'];
+const OLD_MIX_STEPS = ['Record', 'Mix down', 'Master', 'Release'];
+const MIX_TIME = '06:00';
 
 /** Starter reward menu, so the idea is visible from day one. Rename or delete them in Evenings & rewards. */
 const DEFAULT_REWARDS = [['A cold drink', 'small'], ['A snack', 'small'], ['A short walk', 'medium'], ['A game session', 'big']];
@@ -390,6 +399,23 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         if (mm) {
           seed('items', mm.id, 'seed:item:record-a-mm');
           for (const st of all('SELECT id, title FROM steps WHERE item_id = ?', [mm.id])) seed('steps', st.id, `seed:item:record-a-mm:${st.title.toLowerCase()}`);
+        }
+      }
+      if (version < 16) {
+        // The Monday mix gets its real steps and its 6:00 AM release time. Only the starter steps
+        // are swapped: steps you've changed yourself stay as they are.
+        const mm = one("SELECT id, next_step AS nextStep, cue_time AS cueTime FROM items WHERE title = 'Record a MM' AND repeat_days IS NOT NULL AND done_at IS NULL ORDER BY id");
+        if (mm) {
+          const steps = all('SELECT id, title FROM steps WHERE item_id = ? ORDER BY position, id', [mm.id]);
+          if (steps.map((x) => x.title).join('|') === OLD_MIX_STEPS.join('|')) {
+            run('DELETE FROM steps WHERE item_id = ?', [mm.id]);
+            MIX_STEPS.forEach((st, i) => {
+              run('INSERT INTO steps (item_id, title, milestone, position, created_at, gid) VALUES (?, ?, 0, ?, ?, ?)',
+                [mm.id, st, i, now(), `seed:item:record-a-mm:${st.toLowerCase()}`]);
+            });
+            if (!mm.nextStep || OLD_MIX_STEPS.includes(mm.nextStep)) run('UPDATE items SET next_step = ? WHERE id = ?', [MIX_STEPS[0], mm.id]);
+          }
+          if (!mm.cueTime) run('UPDATE items SET cue_time = ? WHERE id = ?', [MIX_TIME, mm.id]);
         }
       }
     });

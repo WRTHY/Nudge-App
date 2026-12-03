@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="settings.css">
   <link rel="stylesheet" href="glance.css">
   <link rel="stylesheet" href="task.css">
+  <link rel="stylesheet" href="week.css">
 </head>
 <body>
   <header class="top">
@@ -55,12 +56,13 @@
   </div>
 
   <div id="view-today">
+  <nav class="weekbar" id="weekbar" data-testid="week-bar" aria-label="This week"></nav>
   <div class="review-prompt" id="reviewPrompt" data-testid="review-prompt" hidden></div>
   <section class="evening" id="launch" data-testid="evening-launch" aria-label="Project time" hidden></section>
   <section class="evening wind" id="winddown" data-testid="wind-down" aria-label="Wind down" hidden></section>
   <section class="energy" id="energy" data-testid="energy" aria-label="Energy today"></section>
   <section class="next" id="next" data-testid="up-next" aria-live="polite"></section>
-  <section class="routines" id="routines" data-testid="routines" hidden></section>
+  <section class="routines day" id="routines" data-testid="routines" aria-label="The picked day" hidden></section>
   <section class="done" id="done" data-testid="done-today" aria-label="Done today" hidden></section>
   <section class="inbox" id="inbox" data-testid="inbox" hidden></section>
 
