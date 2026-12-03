@@ -592,20 +592,10 @@ function workName(w) {
   return String(w).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || w;
 }
 
-/* To do / In progress / Done. Labels only show once a section holds more than one kind,
-   so a section of only open projects looks as it always did. */
-const GROUP = { doing: 'In progress', todo: 'To do' };
-
+// Ongoing rows come first; each card's meter says where it stands, so there are no group labels.
 function groupedRows(rows, doneCount, sections) {
-  const kinds = new Set(rows.map(rowState));
-  const label = kinds.size > 1 || doneCount > 0;
-  let last = null;
-  return rows.map((i) => {
-    const k = rowState(i);
-    const head = label && k !== last ? `<div class="group-label" data-testid="group-label">${GROUP[k]}</div>` : '';
-    last = k;
-    return head + rowHtml(i, sections);
-  }).join('');
+  void doneCount;
+  return rows.map((i) => rowHtml(i, sections)).join('');
 }
 
 let openDone = new Set();
@@ -639,35 +629,52 @@ function reopen(item) {
   toast(`Reopened ${item.title}`, () => api.updateItem(item.id, { doneAt: item.doneAt }));
 }
 
+/** New / Ongoing / Finished, one click each, on every card that isn't a routine. */
+const STAGES = [['todo', 'new', 'New'], ['doing', 'ongoing', 'Ongoing'], ['done', 'finished', 'Finished']];
+function meterHtml(i) {
+  const cur = rowState(i);
+  return `<div class="meter" role="radiogroup" aria-label="Progress of ${esc(i.title)}" data-testid="meter" data-at="${cur}">${STAGES.map(([k, v, l]) =>
+    `<button type="button" role="radio" aria-checked="${k === cur}" data-a="stage" data-stage="${v}">${l}</button>`).join('')}</div>`;
+}
+
+function setStage(item, stage, anchor) {
+  if (stage === 'finished') { if (item.kind === 'task') touch(item, anchor); else finish(item); return; }
+  if (rowState(item) === (stage === 'new' ? 'todo' : 'doing')) return;
+  const before = { stage: item.stage ?? null, stageAt: item.stageAt ?? null };
+  act(() => api.updateItem(item.id, { stage, stageAt: Date.now() }));
+  toast(`${item.title}: ${stage === 'new' ? 'New' : 'Ongoing'}`, () => api.updateItem(item.id, before));
+}
+
 function rowHtml(i, sections) {
   const d = daysSince(i.lastTouched);
-  const age = d == null ? 'new' : d === 0 ? 'today' : `${d}d`;
   const rs = isRecurring(i) ? routineStatus(i) : null;
   const on = rs ? rs.done : d === 0;
-  // A row is the title, its first step, how long it's been, and the tick. Everything else
-  // (kind, repeat days, cue, steps) lives in the edit panel; priority, focus and parked are
-  // quiet marks on the row rather than words.
+  // A card is the title, its first step, the New / Ongoing / Finished meter, and the tick for
+  // "worked on it today" (one-offs finish from the meter). Everything else lives in the edit
+  // panel; priority, focus and parked are quiet marks on the row rather than words.
   const marks = [i.priority && 'priority', isFocus(i) && 'focus', i.parked && 'parked'].filter(Boolean).join(' ');
   const markTitle = [i.priority && 'Priority', isFocus(i) && 'Focus this week', i.parked && 'Parked: never suggested'].filter(Boolean).join(' · ');
   let h = `<div class="row" data-testid="item-row" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}"${marks ? ` data-marks="${marks}" title="${markTitle}"` : ''}>
     ${grip(`Drag to reorder ${esc(i.title)}`)}<span class="dot"></span>
     <span class="title" data-a="open">${esc(i.title)}${i.nextStep ? `<span class="row-step">${esc(i.nextStep)}</span>` : ''}</span>
-    <span class="age" title="${i.touches30} days worked in the last 30">${age}</span>
-    <button class="check${on ? ' on' : ''}" data-a="touch" aria-label="${i.kind === 'task' ? 'Mark done' : 'Did it today'}" title="${i.kind === 'task' ? 'Done' : d === 0 ? 'Undo today' : 'Did it today'}">${CHECK}</button>`;
+    ${rs ? '<span></span>' : meterHtml(i)}
+    ${i.kind === 'task' ? '<span></span>' : `<button class="check${on ? ' on' : ''}" data-a="touch" aria-label="Did it today" title="${d === 0 ? 'Undo today' : 'Did it today'}">${CHECK}</button>`}`;
   if (openItem === i.id) {
     // The everyday fields up front; everything else waits under More.
     const project = i.kind !== 'task' && !rs;
     // A routine shows steps it has (the weekly mix); they reopen each time it's due.
     const hasSteps = i.kind !== 'task' && (state.steps || []).some((st) => st.itemId === i.id);
+    // Up front: the title and the next step. Steps show when it has some. The rest waits under More.
     h += `<div class="edit">
       <input data-f="title" value="${esc(i.title)}" aria-label="Title">
       <input data-f="nextStep" value="${esc(i.nextStep || '')}" aria-label="Next tiny step" placeholder="Next tiny step (optional)">
-      <select data-f="sectionId" aria-label="Section">${sections.map((s) => `<option value="${s.id}"${s.id === i.sectionId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
-      ${i.kind !== 'task' ? `<div class="work-edit"><input data-f="work" value="${esc(i.work || '')}" aria-label="Open when I start" placeholder="Start opens… a file, folder or link (optional)"><button class="small" data-a="pickWork" title="Choose a file">Choose…</button></div>` : ''}
       ${hasSteps ? momentum.stepsEditHtml(i) : ''}
+      <div class="edit-foot">
       <details class="edit-more" data-testid="edit-more"${openMore.has(i.id) ? ' open' : ''}>
         <summary>More</summary>
         <div class="edit-more-body">
+          <select data-f="sectionId" aria-label="Section">${sections.map((s) => `<option value="${s.id}"${s.id === i.sectionId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+          ${i.kind !== 'task' ? `<div class="work-edit"><input data-f="work" value="${esc(i.work || '')}" aria-label="Open when I start" placeholder="Start opens… a file, folder or link (optional)"><button class="small" data-a="pickWork" title="Choose a file">Choose…</button></div>` : ''}
           <select data-f="kind" aria-label="Kind"><option value="project"${i.kind !== 'task' && !rs ? ' selected' : ''}>Ongoing</option><option value="task"${i.kind === 'task' ? ' selected' : ''}>One-off</option><option value="repeat"${rs ? ' selected' : ''}>Repeats</option></select>
           ${rs ? `<div class="days" role="group" aria-label="Repeat on">${daysHtml(repeatDays(i))}</div>` : ''}
           ${i.kind !== 'task' ? `<div class="cue-edit"><input data-f="cue" value="${esc(i.cue || '')}" aria-label="When (optional)" placeholder="When? e.g. after the dog walk"><input type="time" data-f="cueTime" value="${esc(i.cueTime || '')}" aria-label="Reminder time (optional)" title="Optional: a gentle reminder at this time, and it moves to the top for a few hours"></div>` : ''}
@@ -678,9 +685,7 @@ function rowHtml(i, sections) {
           ${project ? `<button class="small" data-a="park" title="Parked projects stay on the list but are never suggested">${i.parked ? 'Unpark' : 'Park'}</button>` : ''}
         </div>
       </details>
-      <div class="edit-actions">
-        ${project ? '<button class="small" data-a="finish" title="Moves it to Done. You can reopen it from there.">Mark finished</button>' : ''}
-        <button class="small danger" data-a="delete">Delete</button>
+      <button class="small danger" data-a="delete">Delete</button>
       </div>
     </div>`;
   }
@@ -1039,6 +1044,7 @@ $('sections').addEventListener('click', (e) => {
     case 'open': openItem = openItem === item.id ? null : item.id; render(); break;
     case 'priority': act(() => api.updateItem(item.id, { priority: item.priority ? 0 : 1 })); break;
     case 'finish': finish(item); break;
+    case 'stage': setStage(item, a.dataset.stage, a); break;
     case 'saveTemplate': templatesUi.saveFrom(item); break;
     case 'pickWork': api.pickWork().then((w) => { if (w) act(() => api.updateItem(item.id, { work: w })); }); break;
     case 'park': act(() => api.updateItem(item.id, { parked: !item.parked })); toast(item.parked ? `Unparked ${item.title}` : `Parked ${item.title}. It won't be suggested.`); break;

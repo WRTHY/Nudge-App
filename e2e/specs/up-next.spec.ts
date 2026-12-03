@@ -60,7 +60,7 @@ test.describe('Up next', () => {
     await expect(nudge.upNext.root.locator('.next-label')).toContainText('Focusing');
     await expect(nudge.upNext.clock.locator('#clock')).toHaveText(/^(10:00|9:5\d)$/);
     // Starting counts as working on it today.
-    await expect(nudge.sections.row('Write the newsletter').locator('.age')).toHaveText('today');
+    await expect(nudge.sections.row('Write the newsletter').locator('.check')).toHaveClass(/\bon\b/);
 
     await nudge.upNext.stop();
     await expect(nudge.upNext.root.locator('.worked')).toHaveText('You worked 1 min. You guessed 30 min.');

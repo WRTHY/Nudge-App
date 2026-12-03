@@ -1,8 +1,16 @@
 // Ordering for drag and drop. Pure, so it's easy to test.
 import { daysSince, isRecurring } from './scoring.mjs';
 
-/** Where an item stands: 'todo' (never started), 'doing' (started, or a routine) or 'done'. */
-export const rowState = (i) => (i.doneAt ? 'done' : i.lastTouched != null || isRecurring(i) ? 'doing' : 'todo');
+/**
+ * Where an item stands: 'todo' (New), 'doing' (Ongoing) or 'done' (Finished). Worked on means
+ * Ongoing, unless you set it back to New since; picking Ongoing counts even before any work.
+ */
+export function rowState(i) {
+  if (i.doneAt) return 'done';
+  if (isRecurring(i) || i.stage === 'ongoing') return 'doing';
+  const worked = i.lastTouched != null && (i.stage !== 'new' || i.lastTouched > (i.stageAt ?? 0));
+  return worked ? 'doing' : 'todo';
+}
 
 /** Stalest first: never-touched items, then longest idle; ties by age. */
 const byStaleness = (now) => (a, b) =>
