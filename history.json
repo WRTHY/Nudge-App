@@ -544,5 +544,62 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-03T05:37:36.996Z",
+  "sha": "6d79927",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/47042935282",
+  "unit": {
+   "tests": 148,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 94,
+   "branches": 83.6
+  },
+  "e2e": {
+   "tests": 145,
+   "passed": 144,
+   "failed": 0,
+   "flaky": 1,
+   "skipped": 0,
+   "minutes": 2.7,
+   "flakyTests": [
+    "horizon.spec.ts › life goals › a new goal counts from today, and logging on the year view moves it"
+   ],
+   "slowest": [
+    {
+     "name": "life goals › a new goal counts from today, and logging on the year view moves it",
+     "file": "horizon.spec.ts",
+     "seconds": 13.6,
+     "flaky": true
+    },
+    {
+     "name": "first-run setup › takes a fresh install from empty to projects with a focus",
+     "file": "setup.spec.ts",
+     "seconds": 4,
+     "flaky": false
+    },
+    {
+     "name": "drag and drop › reorders rows inside a section, and the order sticks",
+     "file": "drag-drop.spec.ts",
+     "seconds": 3.9,
+     "flaky": false
+    },
+    {
+     "name": "AI breakdown (Anthropic API mocked) › rejects something that is not an Anthropic key",
+     "file": "ai.spec.ts",
+     "seconds": 3.8,
+     "flaky": false
+    },
+    {
+     "name": "themes › a 7-day streak unlocks Sunset; Ocean stays locked; the pick survives a restart",
+     "file": "momentum.spec.ts",
+     "seconds": 3.7,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
