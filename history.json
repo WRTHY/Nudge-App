@@ -768,5 +768,62 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-03T19:41:54.696Z",
+  "sha": "8c3e1b1",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/47185909930",
+  "unit": {
+   "tests": 170,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 94.4,
+   "branches": 84.7
+  },
+  "e2e": {
+   "tests": 150,
+   "passed": 149,
+   "failed": 0,
+   "flaky": 1,
+   "skipped": 0,
+   "minutes": 4.2,
+   "flakyTests": [
+    "momentum.spec.ts › milestones › a milestone goes into this week's journal; steps can be added and starred"
+   ],
+   "slowest": [
+    {
+     "name": "milestones › a milestone goes into this week's journal; steps can be added and starred",
+     "file": "momentum.spec.ts",
+     "seconds": 15.8,
+     "flaky": true
+    },
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 11.2,
+     "flaky": false
+    },
+    {
+     "name": "life goals › a project goal follows its steps",
+     "file": "horizon.spec.ts",
+     "seconds": 6.4,
+     "flaky": false
+    },
+    {
+     "name": "a weekly template › makes its project by itself, once a day",
+     "file": "templates.spec.ts",
+     "seconds": 6.4,
+     "flaky": false
+    },
+    {
+     "name": "templates › Save as template on a project, then edit it in Settings and use it",
+     "file": "templates.spec.ts",
+     "seconds": 6.2,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
