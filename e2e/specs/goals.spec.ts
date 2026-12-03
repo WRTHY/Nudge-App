@@ -48,4 +48,17 @@ test.describe('goals', () => {
     await nudge.toast.undo();
     await expect(goal(page, 'Monthly live set')).toBeVisible();
   });
+
+  test('a card made on Today can join a goal from its Goal picker', async ({ nudge }) => {
+    const page = nudge.page;
+    await page.getByRole('tab', { name: 'Goals' }).click();
+    await goals(page).getByLabel('New goal').fill('Release a 4-song EP');
+    await goals(page).getByRole('button', { name: 'Add goal' }).click();
+    await page.getByRole('tab', { name: 'Today' }).click();
+    await nudge.add('Mix song 3', { section: 'Music', kind: 'One-off' });
+    const panel = await nudge.sections.edit('Mix song 3');
+    await panel.getByLabel('Goal').selectOption({ label: 'Release a 4-song EP' });
+    await page.getByRole('tab', { name: 'Goals' }).click();
+    await expect(goal(page, 'Release a 4-song EP').getByTestId('aim-card')).toHaveText(['Mix song 3']);
+  });
 });

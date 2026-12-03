@@ -33,14 +33,8 @@ export class Sections {
     if (!(await row.getByTestId('task-edit').isVisible())) await this.open(title);
     return row.getByTestId('task-edit');
   }
-  /** A routine's edit panel and its More fold (kind, repeat days, cue). Task cards have no More. */
-  async more(title: string) {
-    const row = this.row(title);
-    if (!(await row.getByTestId('edit-more').isVisible())) await this.open(title);
-    const more = row.getByTestId('edit-more');
-    if ((await more.getAttribute('open')) === null) await more.locator('summary').click();
-    return more;
-  }
+  /** A repeating card's edit panel (days, time, steps), opened if it isn't. */
+  async more(title: string) { return this.edit(title); }
   /** The square Start button on a task card: moves it to Ongoing and opens its link. */
   startButton(title: string) { return this.row(title).getByTestId('start-task'); }
   async start(title: string) { await this.startButton(title).click(); }

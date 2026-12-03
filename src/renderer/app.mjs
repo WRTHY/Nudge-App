@@ -835,7 +835,7 @@ function setStage(item, stage, anchor) {
  * Routines (repeat days) keep their own card until the week view takes them over.
  */
 function rowHtml(i, sections) {
-  if (isRecurring(i)) return routineRowHtml(i, sections);
+  if (isRecurring(i)) return routineRowHtml(i);
   const due = dueLabel(i.due);
   const open = openItem === i.id;
   // Focus (from the weekly review) and parked stay quiet marks on the row, not fields on the card.
@@ -854,54 +854,50 @@ function rowHtml(i, sections) {
         <label class="fld"><span>Due</span><input type="datetime-local" data-f="due" value="${esc(i.due || '')}"></label>
         <div class="fld grow"><label for="work-${i.id}">Start opens</label><div class="work-edit"><input id="work-${i.id}" data-f="work" value="${esc(i.work || '')}" placeholder="A link, file or folder"><button type="button" class="small" data-a="pickWork" title="Choose a file">Choose…</button></div></div>
       </div>
+      ${goalPick(i)}
       <div class="edit-foot"><button type="button" class="small danger" data-a="delete">Delete</button><button type="button" class="small" data-a="open">Close</button></div>
     </div>`;
   }
   return h + '</div>';
 }
 
-function routineRowHtml(i, sections) {
-  const d = daysSince(i.lastTouched);
-  const rs = isRecurring(i) ? routineStatus(i) : null;
-  const on = rs ? rs.done : d === 0;
-  // A card is the title, its first step, the New / Ongoing / Finished meter, and the tick for
-  // "worked on it today" (one-offs finish from the meter). Everything else lives in the edit
-  // panel; priority, focus and parked are quiet marks on the row rather than words.
-  const marks = [i.priority && 'priority', isFocus(i) && 'focus', i.parked && 'parked'].filter(Boolean).join(' ');
-  const markTitle = [i.priority && 'Priority', isFocus(i) && 'Focus this week', i.parked && 'Parked: never suggested'].filter(Boolean).join(' · ');
-  let h = `<div class="row" data-testid="item-row" data-id="${i.id}" data-f="${rs ? (rs.late ? 'slipping' : rs.done ? 'fresh' : 'ok') : freshness(i)}"${marks ? ` data-marks="${marks}" title="${markTitle}"` : ''}>
+/** The goal a card counts toward, when there are goals to pick from. */
+function goalPick(i) {
+  const goals = (state.aims || []).filter((a) => a.kind === 'goal' && (!a.doneAt || a.id === i.aimId));
+  if (!goals.length) return '';
+  return `<label class="fld"><span>Goal</span><select data-f="aimId" aria-label="Goal"><option value="">None</option>${goals.map((a) => `<option value="${a.id}"${a.id === i.aimId ? ' selected' : ''}>${esc(a.title)}</option>`).join('')}</select></label>`;
+}
+
+/**
+ * A repeating card (Mix Monday, the weigh-in): the same simple card, with when it comes round
+ * in place of a due date and a tick for this time in place of the status. Start opens its link
+ * without ticking it off. Open: title, description, the days and time it repeats on, what Start
+ * opens, its steps (they reopen every time it comes round), and Delete.
+ */
+function routineRowHtml(i) {
+  const rs = routineStatus(i);
+  const open = openItem === i.id;
+  const when = `${repeatLabel(i)}${i.cueTime ? ` · ${timeLabel(i.cueTime).toUpperCase()}` : ''}`;
+  const late = rs && rs.late;
+  const done = rs ? rs.done : false;
+  const marks = [i.priority && 'priority', i.parked && 'parked'].filter(Boolean).join(' ');
+  let h = `<div class="row task-card routine-card${open ? ' open' : ''}" data-testid="item-row" data-id="${i.id}" data-f="${late ? 'slipping' : done ? 'fresh' : 'ok'}"${late ? ' data-due="overdue"' : ''}${marks ? ` data-marks="${marks}"` : ''}>
     ${grip(`Drag to reorder ${esc(i.title)}`)}<span class="dot"></span>
-    <span class="title" data-a="open">${esc(i.title)}${i.nextStep ? `<span class="row-step">${esc(i.nextStep)}</span>` : ''}</span>
-    ${rs ? '<span></span>' : meterHtml(i)}
-    ${i.kind === 'task' ? '<span></span>' : `<button class="check${on ? ' on' : ''}" data-a="touch" aria-label="Did it today" title="${d === 0 ? 'Undo today' : 'Did it today'}">${CHECK}</button>`}`;
-  if (openItem === i.id) {
-    // The everyday fields up front; everything else waits under More.
-    const project = i.kind !== 'task' && !rs;
-    // A routine shows steps it has (the weekly mix); they reopen each time it's due.
-    const hasSteps = i.kind !== 'task' && (state.steps || []).some((st) => st.itemId === i.id);
-    // Up front: the title and the next step. Steps show when it has some. The rest waits under More.
-    h += `<div class="edit">
-      <input data-f="title" value="${esc(i.title)}" aria-label="Title">
-      <input data-f="nextStep" value="${esc(i.nextStep || '')}" aria-label="Next tiny step" placeholder="Next tiny step (optional)">
-      ${hasSteps ? momentum.stepsEditHtml(i) : ''}
-      <div class="edit-foot">
-      <details class="edit-more" data-testid="edit-more"${openMore.has(i.id) ? ' open' : ''}>
-        <summary>More</summary>
-        <div class="edit-more-body">
-          <select data-f="sectionId" aria-label="Section">${sections.map((s) => `<option value="${s.id}"${s.id === i.sectionId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
-          ${i.kind !== 'task' ? `<div class="work-edit"><input data-f="work" value="${esc(i.work || '')}" aria-label="Open when I start" placeholder="Start opens… a file, folder or link (optional)"><button class="small" data-a="pickWork" title="Choose a file">Choose…</button></div>` : ''}
-          <select data-f="kind" aria-label="Kind"><option value="project"${i.kind !== 'task' && !rs ? ' selected' : ''}>Ongoing</option><option value="task"${i.kind === 'task' ? ' selected' : ''}>One-off</option><option value="repeat"${rs ? ' selected' : ''}>Repeats</option></select>
-          ${rs ? `<div class="days" role="group" aria-label="Repeat on">${daysHtml(repeatDays(i))}</div>` : ''}
-          ${i.kind !== 'task' ? `<div class="cue-edit"><input data-f="cue" value="${esc(i.cue || '')}" aria-label="When (optional)" placeholder="When? e.g. after the dog walk"><input type="time" data-f="cueTime" value="${esc(i.cueTime || '')}" aria-label="Reminder time (optional)" title="Optional: a gentle reminder at this time, and it moves to the top for a few hours"></div>` : ''}
-          ${project && !hasSteps ? momentum.stepsEditHtml(i) : ''}
-          ${i.kind !== 'task' ? `<label class="music-pick"><input type="checkbox" data-f="music"${i.music ? ' checked' : ''}> Play my playlist when I start this${momentumSettings(settings).playlist ? '' : ' (add one in Settings → General → Look &amp; badges)'}</label>` : ''}
-          <button class="small" data-a="priority">${i.priority ? 'Remove priority' : 'Mark priority'}</button>
-          ${!rs ? '<button class="small" data-a="saveTemplate" title="Make this again by typing a word in the add box">Save as template</button>' : ''}
-          ${project ? `<button class="small" data-a="park" title="Parked projects stay on the list but are never suggested">${i.parked ? 'Unpark' : 'Park'}</button>` : ''}
-        </div>
-      </details>
-      <button class="small danger" data-a="delete">Delete</button>
+    <button type="button" class="title" data-a="open" aria-expanded="${open}">${esc(i.title)}${i.nextStep && !done ? `<span class="row-step">${esc(i.nextStep)}</span>` : ''}</button>
+    <span class="due-chip cadence" data-testid="cadence" title="${late ? `Still open from ${esc(WEEKDAY_SHORT[new Date(`${rs.due}T12:00:00`).getDay()])}` : 'Repeats'}">${late ? `from ${esc(WEEKDAY_SHORT[new Date(`${rs.due}T12:00:00`).getDay()])}` : esc(when)}</span>
+    <button class="check${done ? ' on' : ''}" data-a="touch" aria-label="Did it today" title="${done ? 'Undo' : 'Done for this time'}">${CHECK}</button>
+    <button type="button" class="start-sq" data-a="start" data-testid="start-task" aria-label="Start ${esc(i.title)}" title="${i.work ? `Start: opens ${esc(linkName(i.work))}` : 'Start (add a link to open it too)'}">${START_ICON}</button>`;
+  if (open) {
+    h += `<div class="edit task-edit" data-testid="task-edit">
+      <label class="fld"><span>Title</span><input data-f="title" value="${esc(i.title)}"></label>
+      <label class="fld"><span>Description</span><textarea data-f="description" rows="2" placeholder="Notes, ideas, anything">${esc(i.description || '')}</textarea></label>
+      <div class="fld-row">
+        <div class="fld"><span id="rep-${i.id}">Repeats on</span><div class="days" role="group" aria-label="Repeat on">${daysHtml(repeatDays(i))}</div></div>
+        <label class="fld"><span>Time</span><input type="time" data-f="cueTime" value="${esc(i.cueTime || '')}" aria-label="Time"></label>
       </div>
+      <div class="fld"><label for="work-${i.id}">Start opens</label><div class="work-edit"><input id="work-${i.id}" data-f="work" value="${esc(i.work || '')}" placeholder="A link, file or folder"><button type="button" class="small" data-a="pickWork" title="Choose a file">Choose…</button></div></div>
+      <div class="fld"><span>Steps <em class="fld-hint">reopen every time it comes round</em></span>${momentum.stepsEditHtml(i)}</div>
+      <div class="edit-foot"><span><button type="button" class="small danger" data-a="delete">Delete</button> <button type="button" class="small" data-a="stopRepeat" title="Keep it as a one-off card">Stop repeating</button></span><button type="button" class="small" data-a="open">Close</button></div>
     </div>`;
   }
   return h + '</div>';
@@ -1264,6 +1260,10 @@ $('sections').addEventListener('click', (e) => {
     case 'pickWork': api.pickWork().then((w) => { if (w) act(() => api.updateItem(item.id, { work: w })); }); break;
     case 'park': act(() => api.updateItem(item.id, { parked: !item.parked })); toast(item.parked ? `Unparked ${item.title}` : `Parked ${item.title}. It won't be suggested.`); break;
     case 'delete': deleteItem(item); break;
+    case 'stopRepeat':
+      act(() => api.updateItem(item.id, { repeatDays: null, kind: 'task' }));
+      toast(`${item.title} no longer repeats`, () => api.updateItem(item.id, { repeatDays: repeatDays(item), kind: 'project' }));
+      break;
   }
 });
 
@@ -1309,6 +1309,7 @@ $('sections').addEventListener('change', (e) => {
   if (!f || !row) return;
   if (f === 'music') { act(() => api.updateItem(Number(row.dataset.id), { music: e.target.checked })); return; }
   let v = e.target.value.trim();
+  if (f === 'aimId') { act(() => api.updateItem(Number(row.dataset.id), { aimId: v ? Number(v) : null })); return; }
   if (f === 'nextStep' || f === 'cue' || f === 'cueTime' || f === 'work' || f === 'description' || f === 'due') { act(() => api.updateItem(Number(row.dataset.id), { [f]: v })); return; }
   if (!v) return;
   if (f === 'sectionId') v = Number(v);
@@ -1366,7 +1367,12 @@ function renderGeneral() {
   $('stPomo').checked = !!settings.pomodoro;
   document.querySelector('[aria-label="Focus length in minutes"]').classList.toggle('off', !!settings.pomodoro);
   for (const b of document.querySelectorAll('[data-st-len]')) b.setAttribute('aria-pressed', String(Number(b.dataset.stLen) === focusMinutes));
+  for (const b of document.querySelectorAll('[data-st-remind]')) b.setAttribute('aria-pressed', String(Number(b.dataset.stRemind) === (settings.dueReminder ?? 30)));
 }
+document.querySelector('[aria-label="Due reminders"]').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-st-remind]');
+  if (b) saveGeneral('dueReminder', Number(b.dataset.stRemind));
+});
 document.querySelector('[aria-label="Focus length in minutes"]').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-st-len]');
   if (!b) return;

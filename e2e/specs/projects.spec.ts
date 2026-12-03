@@ -22,8 +22,7 @@ test.describe('projects and the smart adder', () => {
     await expect(row).toBeVisible();
     // The row shows priority as a quiet mark; the repeat days are in its edit panel.
     await expect(row).toHaveAttribute('data-marks', 'priority');
-    await nudge.sections.open('Practice scales');
-    await nudge.sections.more('Practice scales');
+    await nudge.sections.edit('Practice scales');
     await expect(row.getByRole('group', { name: 'Repeat on' }).getByRole('button', { name: 'Mon' })).toHaveAttribute('aria-pressed', 'true');
   });
 
