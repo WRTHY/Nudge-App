@@ -2,7 +2,7 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/desktop-task-tracker/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-03 23:34 UTC from [dde1cf1](https://github.com/WRTHY/desktop-task-tracker/commit/dde1cf1c346406553a36e92f6c072a2621b8be89) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47227076814)).
+Last updated 2026-12-04 07:18 UTC from [dde1cf1](https://github.com/WRTHY/desktop-task-tracker/commit/dde1cf1c346406553a36e92f6c072a2621b8be89) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47288031941)).
 
 | | Now | What it means |
 |---|---|---|
@@ -11,6 +11,8 @@ Last updated 2026-12-03 23:34 UTC from [dde1cf1](https://github.com/WRTHY/deskto
 | E2E tests | 160 / 160 passing | Playwright driving the real Electron app on Windows |
 | E2E flaky | 0 in the last run | Failed, then passed on the retry. Should be 0 |
 | E2E duration | 4.4 min | Whole suite, 2 workers |
+| Intents | off | Needs an `ANTHROPIC_API_KEY` repository secret, so for now only the harness self-tests run ([how](https://github.com/WRTHY/desktop-task-tracker/blob/main/e2e/intents/README.md)) |
+| Intent harness self-tests | 19 / 20 passing | The intent harness and each intent's checks, with a scripted stand-in for Claude. No key needed |
 
 ## Trends
 
