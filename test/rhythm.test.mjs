@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import {
   rhythmSettings, eveningDay, isAfter, eveningCard, launchPick, lastFelt, windDownItem, journalAppend,
   mondayOf, reviewWeek, reviewDue, lookBack, parkCandidates, isStuck, isWelcomeBack, nudgeStyleFor, nudgeCopy,
-  nudgeStats, nudgeSummary, trayWarmth, earnRule,
+  nudgeStats, nudgeSummary, trayWarmth, earnRule, bigDayProgress, roundsDone,
 } from '../src/renderer/rhythm.mjs';
 import { suggest, isFocus, snoozed, dayKey } from '../src/renderer/scoring.mjs';
 
@@ -199,4 +199,29 @@ test('paintDot draws a coloured dot in the corner and leaves the rest alone', ()
 test('reward rules read plainly', () => {
   assert.equal(earnRule('small'), '10 minutes of focus');
   assert.equal(earnRule('big'), '60 minutes of focus in one day');
+});
+
+test('the pomodoro break shows how far today is from the big reward', () => {
+  const now = at('2026-12-04T15:00:00');
+  const s = (from, mins) => ({ startedAt: at(from), endedAt: at(from) + mins * 60000 });
+  const rewards = [{ id: 1, label: 'A Spindrift', size: 'small' }, { id: 4, label: 'A Slay the Spire run', size: 'big' }];
+  const sessions = [s('2026-12-03T22:00:00', 50), s('2026-12-04T13:00:00', 25), s('2026-12-04T14:00:00', 10), { startedAt: at('2026-12-04T14:40:00'), endedAt: null }];
+  const p = bigDayProgress({ sessions, rewards, earned: [], now });
+  assert.equal(p.minutes, 35); // yesterday and the running session don't count
+  assert.equal(p.left, 25);
+  assert.equal(p.big.label, 'A Slay the Spire run');
+  assert.equal(p.earned, null);
+  const got = bigDayProgress({ sessions, rewards, earned: [{ size: 'big', label: 'A Slay the Spire run', earnedAt: at('2026-12-04T14:10:00') }], now });
+  assert.equal(got.earned.label, 'A Slay the Spire run');
+  assert.equal(bigDayProgress({ sessions: [s('2026-12-04T09:00:00', 70)], now }).left, 0);
+  assert.equal(bigDayProgress({ now }).big, null);
+});
+
+test('pomodoro rounds fill four dots, then start a fresh set', () => {
+  assert.equal(roundsDone(1, false), 0);
+  assert.equal(roundsDone(1, true), 1);
+  assert.equal(roundsDone(3, false), 2);
+  assert.equal(roundsDone(4, true), 4);
+  assert.equal(roundsDone(5, false), 0);
+  assert.equal(roundsDone(5, true), 1);
 });

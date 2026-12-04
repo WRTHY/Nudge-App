@@ -80,3 +80,23 @@
 .panel-actions .danger { color: var(--stale); margin-right: auto; }
 kbd { font: 600 10.5px/1 var(--font); padding: 2px 5px; border-radius: 4px; background: rgb(127 127 127 / .18); margin-left: 6px; opacity: .8; }
 code { font-size: .92em; background: var(--surface-2); padding: 0 4px; border-radius: 4px; }
+
+/* ---------- timer choice: plain or pomodoro, right next to Start ---------- */
+.next .timer-pick { align-self: center; background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .18); border-radius: 99px; padding: 3px; }
+.next .timer-pick button { border-radius: 99px; padding: 5px 11px; font: 600 12.5px/1 var(--font); color: var(--mute); }
+.next .timer-pick button:hover { color: #fff; }
+.next .timer-pick button[aria-pressed="true"] { background: #fffaf0; color: var(--violet-3); box-shadow: 0 1px 0 rgb(30 10 70 / .35), 0 3px 8px -3px rgb(20 5 50 / .5); }
+.next .next-actions .ghost + .timer-pick { margin-left: 0; }
+.next.primed .next-actions .ghost { margin-left: 0; }
+.next.primed .timer-pick { margin-left: auto; }
+
+/* ---------- pomodoro rounds: four dots per set ---------- */
+.next-label .pomo-dots { display: inline-flex; gap: 5px; margin-left: auto; }
+.pomo-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgb(255 255 255 / .2); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .3); }
+.pomo-dots i.on { background: #fffaf0; box-shadow: 0 0 0 3px rgb(255 255 255 / .12); }
+@media (prefers-reduced-motion: no-preference) {
+  .pomo-dots i.on:last-of-type, .pomo-dots i.on:has(+ i:not(.on)) { animation: dot-pop .45s cubic-bezier(.34, 1.56, .64, 1); }
+}
+@keyframes dot-pop { from { transform: scale(.4); } to { transform: scale(1); } }
+.next .pomo-toward { margin: 8px 0 0; font-size: 13.5px; color: var(--mute); }
+.next .pomo-toward b { color: #fde68a; font-weight: 650; }

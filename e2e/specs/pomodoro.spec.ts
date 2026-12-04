@@ -13,11 +13,15 @@ test.describe('pomodoro', () => {
     await expect(nudge.upNext.startButton).toHaveText('Start 25 min');
     await nudge.upNext.start();
     await expect(nudge.upNext.root.locator('.next-label .chip')).toHaveText('Round 1');
+    await expect(nudge.upNext.root.getByTestId('pomo-dots')).toHaveAttribute('aria-label', '0 of 4 rounds done');
 
     await finishTimer(app);
     await nudge.upNext.button('Take a 5 min break').click();
     await expect(nudge.upNext.root.locator('.next-label')).toContainText('Break after round 1');
     await expect(nudge.upNext.clock.locator('#clock')).toHaveText(/^(5:00|4:5\d)$/);
+    await expect(nudge.upNext.root.getByTestId('pomo-dots')).toHaveAttribute('aria-label', '1 of 4 rounds done');
+    // Round 1 was 25 minutes of focus: 35 more to the big reward.
+    await expect(nudge.upNext.root.getByTestId('pomo-toward')).toContainText('more earns');
 
     await finishTimer(app);
     await expect(nudge.upNext.root.locator('.next-label')).toContainText("Break's over");
@@ -40,6 +44,41 @@ test.describe('pomodoro', () => {
     await nudge.settings.getByLabel('Pomodoro', { exact: true }).uncheck();
     await nudge.closeSettings();
     await expect(nudge.upNext.startButton).toHaveText('Start 10 min');
+  });
+});
+
+test.describe('picking the timer where you start', () => {
+  test.use(withData((s) => { s.withoutStarterRoutine(); s.item('Write the newsletter', { section: 'Work', nextStep: 'Open the draft' }); }));
+
+  test('Up next switches between a plain session and pomodoro, and Settings follows', async ({ nudge }) => {
+    const pick = nudge.upNext.root.getByTestId('timer-pick');
+    await expect(nudge.upNext.startButton).toHaveText('Start 10 min');
+    await pick.getByRole('radio', { name: 'Pomodoro' }).click();
+    await expect(nudge.upNext.startButton).toHaveText('Start 25 min');
+    await expect(pick.getByRole('radio', { name: 'Pomodoro' })).toHaveAttribute('aria-checked', 'true');
+    await nudge.openSettings('General');
+    await expect(nudge.settings.getByLabel('Pomodoro', { exact: true })).toBeChecked();
+    await nudge.closeSettings();
+    await pick.getByRole('radio', { name: '10 min' }).click();
+    await expect(nudge.upNext.startButton).toHaveText('Start 10 min');
+  });
+
+  test("Start on a card offers a round right away, and No timer leaves it be", async ({ nudge }) => {
+    await nudge.sections.start('Write the newsletter');
+    await expect(nudge.upNext.root).toContainText('You started it');
+    await nudge.upNext.root.getByTestId('timer-pick').getByRole('radio', { name: 'Pomodoro' }).click();
+    await nudge.upNext.button('Start round 1 · 25 min').click();
+    await expect(nudge.upNext.clock.locator('#clock')).toHaveText(/^(25:00|24:5\d)$/);
+    await expect(nudge.upNext.root.locator('.next-label .chip')).toHaveText('Round 1');
+    await nudge.upNext.button('Stop (still counts)').click();
+    await expect(nudge.upNext.nextStepForm).toBeVisible();
+  });
+
+  test('No timer puts Up next back', async ({ nudge }) => {
+    await nudge.sections.start('Write the newsletter');
+    await nudge.upNext.button('No timer').click();
+    await expect(nudge.upNext.root).not.toContainText('You started it');
+    await expect(nudge.upNext.clock).toHaveCount(0);
   });
 });
 
