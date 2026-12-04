@@ -2,7 +2,7 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/desktop-task-tracker/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-04 09:32 UTC from [dde1cf1](https://github.com/WRTHY/desktop-task-tracker/commit/dde1cf1c346406553a36e92f6c072a2621b8be89) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47285155375)).
+Last updated 2026-12-04 17:37 UTC from [dde1cf1](https://github.com/WRTHY/desktop-task-tracker/commit/dde1cf1c346406553a36e92f6c072a2621b8be89) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47388420349)).
 
 | | Now | What it means |
 |---|---|---|
@@ -62,7 +62,13 @@ xychart-beta
 ```
 
 
-_Mutation score: the chart starts after two runs._
+```mermaid
+xychart-beta
+    title "E2E mutation score (%)"
+    x-axis ["12-04", "12-04"]
+    y-axis 0 --> 100
+    line [41.8, 41.8]
+```
 
 
 _Intents achieved: the chart starts after two runs._
@@ -79,7 +85,7 @@ Each target pairs app modules with the specs meant to cover them. *Not reached* 
 | momentum | 38.3% | 324 | 289 | 234 | 2026-12-04 |
 | quick-add | 26.3% | 103 | 167 | 122 | 2026-12-04 |
 | rhythm | 41.9% | 377 | 337 | 185 | 2026-12-04 |
-| streaks | 45.1% | 175 | 185 | 28 | 2026-12-04 |
+| streaks | 45.1% | 175 | 189 | 24 | 2026-12-04 |
 | up-next | 33.9% | 134 | 187 | 74 | 2026-12-04 |
 | windows | 68% | 119 | 46 | 10 | 2026-12-04 |
 
