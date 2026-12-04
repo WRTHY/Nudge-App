@@ -1109,5 +1109,60 @@
    }
   },
   "intents": null
+ },
+ {
+  "date": "2026-12-04T18:02:08.344Z",
+  "sha": "8f6eab5",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/47391363920",
+  "unit": {
+   "tests": 199,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 89,
+   "branches": 84.9
+  },
+  "e2e": {
+   "tests": 166,
+   "passed": 166,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 4.7,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "wind-down › shows what moved, saves a journal line and tomorrow's first step",
+     "file": "rhythm.spec.ts",
+     "seconds": 9.1,
+     "flaky": false
+    },
+    {
+     "name": "evening launch: your own words from last time › shows how a session in that section felt",
+     "file": "rhythm.spec.ts",
+     "seconds": 8.7,
+     "flaky": false
+    },
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 8.6,
+     "flaky": false
+    },
+    {
+     "name": "weekly review › looks back, parks a dead project and sets a focus project with a step",
+     "file": "rhythm.spec.ts",
+     "seconds": 7.2,
+     "flaky": false
+    },
+    {
+     "name": "rewards › the reward menu can be edited and keeps after a restart",
+     "file": "rhythm.spec.ts",
+     "seconds": 6.1,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
