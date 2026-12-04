@@ -12,6 +12,7 @@ const { paintDot, DOT_COLORS } = require('./traydot');
 const os = require('os');
 const crypto = require('crypto');
 const { createSync, isFresh, clearForJoin } = require('./sync');
+const { createArt } = require('./art');
 
 // Pure logic shared with the window (ES modules), loaded once the app is ready.
 let R = null; // rhythm.mjs
@@ -42,6 +43,7 @@ let sessionId = null; // the focus session being timed, in the database
 let aiKeys = null;
 let tray = null;
 let db = null;
+let art = null; // public-domain paintings for the focus screen (art.js)
 let quitting = false;
 
 // Broadcast to every open window (the main window, and later the strip).
@@ -96,6 +98,7 @@ const WINDOW_SETTINGS = {
   showEnergy: (v) => typeof v === 'boolean',
   showGuess: (v) => typeof v === 'boolean',
   pomodoro: (v) => typeof v === 'boolean',
+  artFocus: (v) => typeof v === 'boolean',
   onboarded: (v) => typeof v === 'boolean',
 };
 
@@ -736,6 +739,8 @@ function registerIpc() {
     return done;
   });
   handle('timer:get', () => timer.get());
+  // The focus screen's painting: from the pool on disk, or null (the window paints its own).
+  handle('art:next', () => (art ? art.next() : null));
   handle('capture:save', (text) => {
     const res = db.capture(text);
     broadcast('refresh');
@@ -798,6 +803,9 @@ function start() {
     if (readSettings().strip !== false) createStrip();
     if (readSettings().startWithWindows) app.setLoginItemSettings({ openAtLogin: true, path: exePath() });
     scheduleUpdateChecks();
+    // Tests stay offline unless they point the museum API somewhere on purpose.
+    art = createArt({ dir: app.getPath('userData'), fetch: (url, opts) => require('electron').net.fetch(url, opts), offline: process.env.NODE_ENV === 'test' });
+    if (readSettings().artFocus !== false) setTimeout(() => art.fill(), 20 * 1000);
     [R, S, M, T] = await Promise.all([import('../renderer/rhythm.mjs'), import('../renderer/scoring.mjs'), import('../renderer/momentum.mjs'), import('../renderer/task.mjs')]);
     updateTrayDot();
     scheduleTicks();

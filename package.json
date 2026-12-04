@@ -1,6 +1,6 @@
 {
   "name": "desktop-task-tracker",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "description": "Nudge: a desktop tracker that helps you start, built around how ADHD brains work.",
   "main": "src/main/main.js",
   "author": "James Usher",

@@ -102,6 +102,27 @@ export function earnRule(size) {
   return `${EARN.bigDay} minutes of focus in one day`;
 }
 
+/**
+ * Where today's focus stands against the big reward (60 minutes in a day), for the pomodoro break.
+ * Counts finished sessions that started today. `big` is the big reward that would come next, if any.
+ */
+export function bigDayProgress({ sessions = [], rewards = [], earned = [], now = Date.now() } = {}) {
+  const d = new Date(now);
+  const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const minutes = sessions
+    .filter((s) => s.endedAt && s.startedAt >= dayStart)
+    .reduce((a, s) => a + Math.round((s.endedAt - s.startedAt) / 60000), 0);
+  const got = earned.find((e) => e.size === 'big' && e.earnedAt >= dayStart) || null;
+  const big = rewards.find((r) => r.size === 'big') || null;
+  return { minutes, left: Math.max(0, EARN.bigDay - minutes), earned: got, big };
+}
+
+/** Pomodoro rounds go in sets of four: how many of this set are done. Mid-round, the current one isn't. */
+export function roundsDone(round = 1, onBreak = false) {
+  const r = Math.max(1, round);
+  return onBreak ? ((r - 1) % 4) + 1 : (r - 1) % 4;
+}
+
 /* ---------- wind-down ---------- */
 
 /** The project to set tomorrow's step for: the last one you worked on today, else the top personal pick. */

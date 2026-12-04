@@ -113,6 +113,7 @@ contextBridge.exposeInMainWorld('tracker', {
     takeBreak: call('timer:break'),
     get: call('timer:get'),
   },
+  art: { next: call('art:next') },
   capture: call('capture:save'),
   closeCapture: call('capture:close'),
   openCapture: call('capture:show'),
