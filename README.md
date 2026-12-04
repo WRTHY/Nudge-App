@@ -2,7 +2,7 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/desktop-task-tracker/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-04 07:18 UTC from [dde1cf1](https://github.com/WRTHY/desktop-task-tracker/commit/dde1cf1c346406553a36e92f6c072a2621b8be89) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47288031941)).
+Last updated 2026-12-04 09:32 UTC from [dde1cf1](https://github.com/WRTHY/desktop-task-tracker/commit/dde1cf1c346406553a36e92f6c072a2621b8be89) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47285155375)).
 
 | | Now | What it means |
 |---|---|---|
@@ -13,6 +13,7 @@ Last updated 2026-12-04 07:18 UTC from [dde1cf1](https://github.com/WRTHY/deskto
 | E2E duration | 4.4 min | Whole suite, 2 workers |
 | Intents | off | Needs an `ANTHROPIC_API_KEY` repository secret, so for now only the harness self-tests run ([how](https://github.com/WRTHY/desktop-task-tracker/blob/main/e2e/intents/README.md)) |
 | Intent harness self-tests | 19 / 20 passing | The intent harness and each intent's checks, with a scripted stand-in for Claude. No key needed |
+| E2E mutation score | 41.8% | Share of deliberate bugs the e2e specs catch ([how](https://github.com/WRTHY/desktop-task-tracker/blob/main/e2e/mutation/README.md)) |
 
 ## Trends
 
@@ -66,6 +67,21 @@ _Mutation score: the chart starts after two runs._
 
 _Intents achieved: the chart starts after two runs._
 
+
+## Mutation score by area
+
+Each target pairs app modules with the specs meant to cover them. *Not reached* means no test in those specs runs that code at all.
+
+| Area | Score | Caught | Missed | Not reached | Last run |
+|---|---|---|---|---|---|
+| horizon | 54.6% | 547 | 358 | 96 | 2026-12-04 |
+| life | 32.6% | 227 | 264 | 206 | 2026-12-04 |
+| momentum | 38.3% | 324 | 289 | 234 | 2026-12-04 |
+| quick-add | 26.3% | 103 | 167 | 122 | 2026-12-04 |
+| rhythm | 41.9% | 377 | 337 | 185 | 2026-12-04 |
+| streaks | 45.1% | 175 | 185 | 28 | 2026-12-04 |
+| up-next | 33.9% | 134 | 187 | 74 | 2026-12-04 |
+| windows | 68% | 119 | 46 | 10 | 2026-12-04 |
 
 ## Slowest e2e tests (last run)
 
