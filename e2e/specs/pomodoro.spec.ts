@@ -91,3 +91,49 @@ test.describe('without pomodoro', () => {
     await expect(nudge.upNext.root.getByRole('button', { name: /break/ })).toHaveCount(0);
   });
 });
+
+test.describe('focus screen', () => {
+  test.use({ settings: { pomodoro: true, artFocus: true } });
+  test.use(withData((s) => { s.withoutStarterRoutine(); s.item('Finish the song', { section: 'Music', nextStep: 'Open the session' }); }));
+
+  test('covers the app while a round runs, names the painting at the end, and steps back for the break', async ({ app, nudge }) => {
+    const cover = nudge.page.getByTestId('focus-cover');
+    await nudge.upNext.start();
+    await expect(cover).toBeVisible();
+    await expect(cover.getByTestId('cover-time')).toHaveText(/^(25:00|24:5\d)$/);
+    await expect(cover.getByTestId('cover-caption')).toHaveText('A painting comes into focus as you work.');
+    // Offline in tests, so it paints its own colour study.
+    await expect(cover).toHaveAttribute('data-source', 'study');
+
+    await finishTimer(app);
+    await expect(cover.getByTestId('cover-time')).toHaveText('25 minutes done');
+    await expect(cover.getByTestId('cover-caption')).toContainText('A colour study painted by Nudge');
+    await cover.getByRole('button', { name: 'Take a 5 min break' }).click();
+    await expect(cover).toBeHidden();
+    await expect(nudge.upNext.root.locator('.next-label')).toContainText('Break after round 1');
+  });
+
+  test('Esc goes back to the app with the timer still running, and Focus screen brings it back', async ({ nudge }) => {
+    const cover = nudge.page.getByTestId('focus-cover');
+    await nudge.upNext.start();
+    await expect(cover).toBeVisible();
+    await nudge.page.keyboard.press('Escape');
+    await expect(cover).toBeHidden();
+    await expect(nudge.upNext.clock).toBeVisible();
+    await nudge.upNext.button('Focus screen').click();
+    await expect(cover).toBeVisible();
+    await cover.hover();
+    await nudge.page.mouse.move(10, 10);
+    await cover.getByRole('button', { name: 'Stop (still counts)' }).click();
+    await expect(cover).toBeHidden();
+    await expect(nudge.upNext.nextStepForm).toBeVisible();
+  });
+
+  test('can be switched off in Settings', async ({ nudge }) => {
+    await nudge.openSettings('General');
+    await nudge.settings.getByLabel('Focus screen', { exact: true }).uncheck();
+    await nudge.closeSettings();
+    await nudge.upNext.start();
+    await expect(nudge.page.getByTestId('focus-cover')).toBeHidden();
+  });
+});

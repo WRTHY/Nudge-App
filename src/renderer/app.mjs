@@ -14,6 +14,7 @@ import { suggestOptions, momentumSettings } from './momentum.mjs';
 import { createHorizon } from './horizon-ui.mjs';
 import { createGoals } from './goals-ui.mjs';
 import { layoutBento, watchBento } from './bento.mjs';
+import { createCover } from './cover.mjs';
 import { dueLabel, linkName, dueDate, timeShort } from './task.mjs';
 import { weekOf, addDays as shiftDay, dayPlan, weekCounts, workoutFor, weighIn, dayTitle, bodyMetrics, BODY } from './week.mjs';
 
@@ -59,6 +60,12 @@ let undoFn = null;
 let toastTimer = 0;
 
 let tab = 'today';
+const cover = createCover({
+  api,
+  root: document.getElementById('cover'),
+  getSettings: () => settings,
+  heroButton: (f) => document.querySelector(`#next [data-f="${f}"]`)?.click(),
+});
 const life = createLife({ api, getProjects: () => state, toast: (m) => toast(m), trendsExtra: () => momentum.insightsHtml(), weekExtra: () => horizon.socialHtml() });
 const rhythm = createRhythm({
   api, act, toast, load, render, askAi, notInbox: (items) => notInbox(items),
@@ -189,6 +196,7 @@ function render() {
   $('energy').hidden = !settings.showEnergy || !$('launch').hidden;
   $('next').hidden = evening && !focus && !askStep; // one thing at a time: the evening card, or Up next
   renderNext(sections, items, today);
+  cover.update(focus);
   renderPulse(sections, items);
   renderWeekBar(items);
   renderDay(items);
@@ -368,10 +376,12 @@ function renderFocus(el, item) {
       ${done
         ? `<button class="${pomo ? 'secondary' : 'primary'}" data-f="extend">Keep going, +10 min</button><button class="${pomo ? 'ghost' : 'secondary'}" data-f="stop">Stop here</button>`
         : '<button class="secondary" data-f="extend">+10 min</button><button class="ghost" data-f="stop">Stop (still counts)</button>'}
+      ${settings.artFocus !== false && !done ? '<button type="button" class="link cover-link" data-f="cover">Focus screen</button>' : ''}
     </div>`;
   el.querySelector('.next-title').textContent = focus.title;
   if (item && item.nextStep) el.querySelector('.step-text').textContent = item.nextStep;
   momentum.wireFocusCheckIn(el);
+  el.querySelector('[data-f=cover]')?.addEventListener('click', () => cover.show());
   tickClock();
   el.querySelector('[data-f=extend]').onclick = () => api.timer.extend(10);
   el.querySelector('[data-f=break]')?.addEventListener('click', async () => { focus = await api.timer.takeBreak(); await load(); });
@@ -388,6 +398,7 @@ function renderFocus(el, item) {
 
 function tickClock() {
   const c = $('clock'), bar = $('clockBar'), ring = $('clockRing');
+  cover.tick();
   if (!focus || !c || focus.finished) { if (bar) bar.style.width = '100%'; if (ring) ring.style.setProperty('--p', '100'); return; }
   const left = Math.max(0, focus.endsAt - Date.now());
   const pct = Math.round((1 - left / (focus.endsAt - focus.startedAt)) * 100);
@@ -1411,6 +1422,7 @@ function renderGeneral() {
   $('stEnergy').checked = !!settings.showEnergy;
   $('stGuess').checked = !!settings.showGuess;
   $('stPomo').checked = !!settings.pomodoro;
+  $('stArt').checked = settings.artFocus !== false;
   document.querySelector('[aria-label="Focus length in minutes"]').classList.toggle('off', !!settings.pomodoro);
   for (const b of document.querySelectorAll('[data-st-len]')) b.setAttribute('aria-pressed', String(Number(b.dataset.stLen) === focusMinutes));
   for (const b of document.querySelectorAll('[data-st-remind]')) b.setAttribute('aria-pressed', String(Number(b.dataset.stRemind) === (settings.dueReminder ?? 30)));
@@ -1434,6 +1446,7 @@ $('stStrip').onchange = (e) => saveGeneral('strip', e.target.checked);
 $('stEnergy').onchange = (e) => saveGeneral('showEnergy', e.target.checked);
 $('stGuess').onchange = (e) => saveGeneral('showGuess', e.target.checked);
 $('stPomo').onchange = (e) => saveGeneral('pomodoro', e.target.checked);
+$('stArt').onchange = (e) => saveGeneral('artFocus', e.target.checked);
 $('stCapture').onclick = () => { closeSettings(); api.openCapture(); };
 $('stImport').onclick = async () => {
   try {
