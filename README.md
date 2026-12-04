@@ -2,7 +2,7 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/desktop-task-tracker/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-04 18:02 UTC from [8f6eab5](https://github.com/WRTHY/desktop-task-tracker/commit/8f6eab5a55d970ea5def9ff2273735fd160e7522) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47391363920)).
+Last updated 2026-12-04 19:32 UTC from [8f6eab5](https://github.com/WRTHY/desktop-task-tracker/commit/8f6eab5a55d970ea5def9ff2273735fd160e7522) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47409103124)).
 
 | | Now | What it means |
 |---|---|---|
@@ -71,7 +71,16 @@ xychart-beta
 ```
 
 
-_Intents achieved: the chart starts after two runs._
+```mermaid
+xychart-beta
+    title "Intents achieved"
+    x-axis ["12-04", "12-04"]
+    y-axis 0 --> 1
+    line [0, 0]
+    line [0, 0]
+```
+
+First line: achieved. Second line: intents.
 
 
 ## Mutation score by area
