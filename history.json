@@ -1179,5 +1179,52 @@
    },
    "intents": null
   }
+ },
+ {
+  "date": "2026-12-05T17:41:11.696Z",
+  "sha": "8f6eab5",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/47548961212",
+  "unit": null,
+  "e2e": null,
+  "mutation": {
+   "targets": {
+    "horizon": {
+     "killed": 547,
+     "survived": 358,
+     "noCoverage": 96
+    },
+    "momentum": {
+     "killed": 324,
+     "survived": 289,
+     "noCoverage": 234
+    },
+    "quick-add": {
+     "killed": 103,
+     "survived": 167,
+     "noCoverage": 122
+    },
+    "rhythm": {
+     "killed": 377,
+     "survived": 337,
+     "noCoverage": 227
+    },
+    "streaks": {
+     "killed": 176,
+     "survived": 188,
+     "noCoverage": 24
+    },
+    "up-next": {
+     "killed": 134,
+     "survived": 187,
+     "noCoverage": 74
+    },
+    "windows": {
+     "killed": 119,
+     "survived": 46,
+     "noCoverage": 10
+    }
+   }
+  },
+  "intents": null
  }
 ]

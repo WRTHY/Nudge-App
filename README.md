@@ -2,7 +2,7 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/desktop-task-tracker/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-04 19:32 UTC from [8f6eab5](https://github.com/WRTHY/desktop-task-tracker/commit/8f6eab5a55d970ea5def9ff2273735fd160e7522) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47409103124)).
+Last updated 2026-12-05 17:41 UTC from [8f6eab5](https://github.com/WRTHY/desktop-task-tracker/commit/8f6eab5a55d970ea5def9ff2273735fd160e7522) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47548961212)).
 
 | | Now | What it means |
 |---|---|---|
@@ -13,7 +13,7 @@ Last updated 2026-12-04 19:32 UTC from [8f6eab5](https://github.com/WRTHY/deskto
 | E2E duration | 4.7 min | Whole suite, 2 workers |
 | Intents | off | Needs an `ANTHROPIC_API_KEY` repository secret, so for now only the harness self-tests run ([how](https://github.com/WRTHY/desktop-task-tracker/blob/main/e2e/intents/README.md)) |
 | Intent harness self-tests | 19 / 20 passing | The intent harness and each intent's checks, with a scripted stand-in for Claude. No key needed |
-| E2E mutation score | 41.8% | Share of deliberate bugs the e2e specs catch ([how](https://github.com/WRTHY/desktop-task-tracker/blob/main/e2e/mutation/README.md)) |
+| E2E mutation score | 41.5% | Share of deliberate bugs the e2e specs catch ([how](https://github.com/WRTHY/desktop-task-tracker/blob/main/e2e/mutation/README.md)) |
 
 ## Trends
 
@@ -65,9 +65,9 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "E2E mutation score (%)"
-    x-axis ["12-04", "12-04"]
+    x-axis ["12-04", "12-04", "12-05"]
     y-axis 0 --> 100
-    line [41.8, 41.8]
+    line [41.8, 41.8, 41.5]
 ```
 
 
@@ -89,14 +89,14 @@ Each target pairs app modules with the specs meant to cover them. *Not reached* 
 
 | Area | Score | Caught | Missed | Not reached | Last run |
 |---|---|---|---|---|---|
-| horizon | 54.6% | 547 | 358 | 96 | 2026-12-04 |
+| horizon | 54.6% | 547 | 358 | 96 | 2026-12-05 |
 | life | 32.6% | 227 | 264 | 206 | 2026-12-04 |
-| momentum | 38.3% | 324 | 289 | 234 | 2026-12-04 |
-| quick-add | 26.3% | 103 | 167 | 122 | 2026-12-04 |
-| rhythm | 41.9% | 377 | 337 | 185 | 2026-12-04 |
-| streaks | 45.1% | 175 | 189 | 24 | 2026-12-04 |
-| up-next | 33.9% | 134 | 187 | 74 | 2026-12-04 |
-| windows | 68% | 119 | 46 | 10 | 2026-12-04 |
+| momentum | 38.3% | 324 | 289 | 234 | 2026-12-05 |
+| quick-add | 26.3% | 103 | 167 | 122 | 2026-12-05 |
+| rhythm | 40.1% | 377 | 337 | 227 | 2026-12-05 |
+| streaks | 45.4% | 176 | 188 | 24 | 2026-12-05 |
+| up-next | 33.9% | 134 | 187 | 74 | 2026-12-05 |
+| windows | 68% | 119 | 46 | 10 | 2026-12-05 |
 
 ## Slowest e2e tests (last run)
 
