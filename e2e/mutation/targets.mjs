@@ -39,6 +39,12 @@ export const TARGETS = [
     break: null,
   },
   {
+    name: 'breakdown',
+    mutate: ['src/renderer/breakdown.mjs'],
+    specs: ['breakdown', 'ai'],
+    break: null,
+  },
+  {
     name: 'rhythm',
     mutate: ['src/renderer/rhythm.mjs', 'src/renderer/rhythm-ui.mjs'],
     specs: ['rhythm'],
