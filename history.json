@@ -1575,5 +1575,62 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-07T07:13:12.100Z",
+  "sha": "682df26",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/47768546374",
+  "unit": {
+   "tests": 219,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 86.7,
+   "branches": 85.4
+  },
+  "e2e": {
+   "tests": 185,
+   "passed": 184,
+   "failed": 0,
+   "flaky": 1,
+   "skipped": 0,
+   "minutes": 5.1,
+   "flakyTests": [
+    "breakdown.spec.ts › free break it down in the stuck flow › Too big opens the step to shrink, with starter moves underneath"
+   ],
+   "slowest": [
+    {
+     "name": "free break it down in the stuck flow › Too big opens the step to shrink, with starter moves underneath",
+     "file": "breakdown.spec.ts",
+     "seconds": 12.7,
+     "flaky": true
+    },
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 8.7,
+     "flaky": false
+    },
+    {
+     "name": "rewards › the reward menu can be edited and keeps after a restart",
+     "file": "rhythm.spec.ts",
+     "seconds": 5.8,
+     "flaky": false
+    },
+    {
+     "name": "first-run setup › takes a fresh install from empty to projects with a focus",
+     "file": "setup.spec.ts",
+     "seconds": 5.7,
+     "flaky": false
+    },
+    {
+     "name": "AI weekly review (Anthropic API mocked) › reads the week, talks it through and fills in the focus projects",
+     "file": "horizon.spec.ts",
+     "seconds": 5.5,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
