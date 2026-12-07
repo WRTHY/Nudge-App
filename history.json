@@ -1463,5 +1463,62 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-07T06:58:57.433Z",
+  "sha": "8acb865",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/47766949795",
+  "unit": {
+   "tests": 219,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 86.7,
+   "branches": 85.4
+  },
+  "e2e": {
+   "tests": 185,
+   "passed": 184,
+   "failed": 0,
+   "flaky": 1,
+   "skipped": 0,
+   "minutes": 3.3,
+   "flakyTests": [
+    "life.spec.ts › This week and Trends › logs a measurement this week and sees it on Trends"
+   ],
+   "slowest": [
+    {
+     "name": "This week and Trends › logs a measurement this week and sees it on Trends",
+     "file": "life.spec.ts",
+     "seconds": 12,
+     "flaky": true
+    },
+    {
+     "name": "pomodoro › 25 minute rounds, a break in between, and the next round in one click",
+     "file": "pomodoro.spec.ts",
+     "seconds": 5.6,
+     "flaky": false
+    },
+    {
+     "name": "daily variety › rotates the Up next wording and the hero texture, and keeps the layout",
+     "file": "momentum.spec.ts",
+     "seconds": 5.5,
+     "flaky": false
+    },
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 4.8,
+     "flaky": false
+    },
+    {
+     "name": "AI breakdown (Anthropic API mocked) › without a key, it never calls the API (the free route is in breakdown.spec)",
+     "file": "ai.spec.ts",
+     "seconds": 3.5,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
