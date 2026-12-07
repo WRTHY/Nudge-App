@@ -2,15 +2,15 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/desktop-task-tracker/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-06 18:59 UTC from [8f6eab5](https://github.com/WRTHY/desktop-task-tracker/commit/8f6eab5a55d970ea5def9ff2273735fd160e7522) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47688468383)).
+Last updated 2026-12-07 05:25 UTC from [26347bc](https://github.com/WRTHY/desktop-task-tracker/commit/26347bc2bd5309bf1d774427105451b21dc9d35a) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47755032892)).
 
 | | Now | What it means |
 |---|---|---|
-| Unit tests | 199 / 199 passing | Logic in isolation: scoring, rhythm, the data layer, the AI client |
-| Unit line coverage | 89% (branches 84.9%) | Lines covered in the modules the unit tests load (UI glue is left to e2e) |
-| E2E tests | 166 / 166 passing | Playwright driving the real Electron app on Windows |
+| Unit tests | 204 / 204 passing | Logic in isolation: scoring, rhythm, the data layer, the AI client |
+| Unit line coverage | 89.3% (branches 85%) | Lines covered in the modules the unit tests load (UI glue is left to e2e) |
+| E2E tests | 172 / 172 passing | Playwright driving the real Electron app on Windows |
 | E2E flaky | 0 in the last run | Failed, then passed on the retry. Should be 0 |
-| E2E duration | 4.7 min | Whole suite, 2 workers |
+| E2E duration | 3.2 min | Whole suite, 2 workers |
 | Intents | off | Needs an `ANTHROPIC_API_KEY` repository secret, so for now only the harness self-tests run ([how](https://github.com/WRTHY/desktop-task-tracker/blob/main/e2e/intents/README.md)) |
 | Intent harness self-tests | 19 / 20 passing | The intent harness and each intent's checks, with a scripted stand-in for Claude. No key needed |
 | E2E mutation score | 41.6% | Share of deliberate bugs the e2e specs catch ([how](https://github.com/WRTHY/desktop-task-tracker/blob/main/e2e/mutation/README.md)) |
@@ -20,45 +20,45 @@ Last updated 2026-12-06 18:59 UTC from [8f6eab5](https://github.com/WRTHY/deskto
 ```mermaid
 xychart-beta
     title "Tests"
-    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04"]
-    y-axis 0 --> 191
-    line [122, 127, 127, 127, 131, 135, 140, 142, 145, 145, 145, 147, 147, 148, 150, 150, 157, 160, 166]
+    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07"]
+    y-axis 0 --> 198
+    line [122, 127, 127, 127, 131, 135, 140, 142, 145, 145, 145, 147, 147, 148, 150, 150, 157, 160, 166, 172]
 ```
 
 
 ```mermaid
 xychart-beta
     title "Unit tests"
-    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04"]
-    y-axis 0 --> 229
-    line [130, 132, 132, 132, 134, 135, 143, 143, 148, 148, 148, 150, 150, 168, 170, 170, 188, 190, 199]
+    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07"]
+    y-axis 0 --> 235
+    line [130, 132, 132, 132, 134, 135, 143, 143, 148, 148, 148, 150, 150, 168, 170, 170, 188, 190, 199, 204]
 ```
 
 
 ```mermaid
 xychart-beta
     title "Unit line coverage (%)"
-    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04"]
+    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07"]
     y-axis 0 --> 100
-    line [97.6, 97.6, 97.6, 97.6, 94.1, 94.1, 94.2, 94.2, 94, 94, 94, 94, 94, 94.4, 94.4, 94.4, 91.4, 91.5, 89]
+    line [97.6, 97.6, 97.6, 97.6, 94.1, 94.1, 94.2, 94.2, 94, 94, 94, 94, 94, 94.4, 94.4, 94.4, 91.4, 91.5, 89, 89.3]
 ```
 
 
 ```mermaid
 xychart-beta
     title "E2E suite duration (minutes)"
-    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04"]
+    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07"]
     y-axis 0 --> 6
-    line [3.8, 3.8, 2.9, 3.9, 3.2, 2.4, 3.4, 4.2, 3.5, 4.5, 2.7, 4.5, 2.5, 4, 4.2, 2.8, 4.1, 4.4, 4.7]
+    line [3.8, 3.8, 2.9, 3.9, 3.2, 2.4, 3.4, 4.2, 3.5, 4.5, 2.7, 4.5, 2.5, 4, 4.2, 2.8, 4.1, 4.4, 4.7, 3.2]
 ```
 
 
 ```mermaid
 xychart-beta
     title "Flaky e2e tests per run"
-    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04"]
+    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07"]
     y-axis 0 --> 2
-    bar [0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0]
+    bar [0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0]
 ```
 
 
@@ -102,10 +102,10 @@ Each target pairs app modules with the specs meant to cover them. *Not reached* 
 
 | Test | Seconds |
 |---|---|
-| rhythm.spec.ts › wind-down › shows what moved, saves a journal line and tomorrow's first step | 9.1 |
-| rhythm.spec.ts › evening launch: your own words from last time › shows how a session in that section felt | 8.7 |
-| sync.spec.ts › sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back | 8.6 |
-| rhythm.spec.ts › weekly review › looks back, parks a dead project and sets a focus project with a step | 7.2 |
-| rhythm.spec.ts › rewards › the reward menu can be edited and keeps after a restart | 6.1 |
+| sync.spec.ts › sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back | 4.9 |
+| setup.spec.ts › first-run setup › takes a fresh install from empty to projects with a focus | 4.1 |
+| rhythm.spec.ts › rewards › the reward menu can be edited and keeps after a restart | 4 |
+| settings.spec.ts › settings › Today extras › the energy check and time guesses are off until switched on, and stay on after a restart | 3.8 |
+| drag-drop.spec.ts › drag and drop › reorders rows inside a section, and the order sticks | 3.7 |
 
 The raw numbers are in [`history.json`](history.json); badge data is in [`badges/`](badges).
