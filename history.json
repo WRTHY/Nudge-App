@@ -1632,5 +1632,60 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-07T18:11:16.275Z",
+  "sha": "eb8d2f1",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/47885647125",
+  "unit": {
+   "tests": 219,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 87,
+   "branches": 85.5
+  },
+  "e2e": {
+   "tests": 185,
+   "passed": 185,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 4.3,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 17,
+     "flaky": false
+    },
+    {
+     "name": "next-up strip, nothing to pick › with a starting streak › shows the starting streak, lit once today counts",
+     "file": "strip.spec.ts",
+     "seconds": 15.2,
+     "flaky": false
+    },
+    {
+     "name": "next-up strip › + adds ten minutes to the running session",
+     "file": "strip.spec.ts",
+     "seconds": 13.8,
+     "flaky": false
+    },
+    {
+     "name": "next-up strip › a session ends on its own when the time is up",
+     "file": "strip.spec.ts",
+     "seconds": 13,
+     "flaky": false
+    },
+    {
+     "name": "next-up strip › starting from the strip starts the focus session in the main window too",
+     "file": "strip.spec.ts",
+     "seconds": 8.1,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
