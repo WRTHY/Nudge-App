@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { gridFor, revealOrder, tilesShown, studyFor, STUDIES } from '../src/renderer/cover.mjs';
+import { areaInside, revealRadius, studyFor, STUDIES } from '../src/renderer/cover.mjs';
 
 const require = createRequire(import.meta.url);
 const { createArt, fits, POOL } = require('../src/main/art.js');
@@ -79,31 +79,28 @@ test('skips works with no image and very tall or very wide ones', () => {
   assert.equal(fits({ image_id: 'a' }), true);
 });
 
-test('the puzzle has about 16 pieces on the long side, whatever the shape', () => {
-  assert.deepEqual(gridFor(1600, 1000), { cols: 16, rows: 10 });
-  assert.deepEqual(gridFor(800, 1200), { cols: 11, rows: 16 });
-  assert.deepEqual(gridFor(3000, 400), { cols: 16, rows: 4 }); // never thinner than 4
+test('the share of the picture inside the oval: none at the centre, all once it reaches the corners', () => {
+  assert.equal(areaInside(0), 0);
+  assert.ok(Math.abs(areaInside(Math.SQRT1_2) - Math.PI / 4) < 1e-9); // touches the middle of each side
+  assert.equal(areaInside(1), 1);
+  assert.equal(areaInside(3), 1);
+  for (let r = 0.05; r < 1; r += 0.05) assert.ok(areaInside(r) < areaInside(r + 0.05) || areaInside(r) === 1);
 });
 
-test('pieces go down from the centre outwards, every one exactly once, the same way for the same session', () => {
-  const order = revealOrder(16, 10, 42);
-  assert.equal(order.length, 160);
-  assert.equal(new Set(order).size, 160);
-  const dist = (i) => Math.hypot((i % 16) - 7.5, Math.floor(i / 16) - 4.5);
-  const first = order.slice(0, 10).map(dist), last = order.slice(-10).map(dist);
-  assert.ok(Math.max(...first) < Math.min(...last), 'the first pieces are nearer the centre than the last');
-  assert.ok(first.every((d) => d < 3.2));
-  assert.deepEqual(revealOrder(16, 10, 42), order);
-  assert.notDeepEqual(revealOrder(16, 10, 43), order); // a new session, a slightly different edge
+test('the focus grows evenly with time: half the time, about half the picture in focus', () => {
+  const plain = (p) => revealRadius(p, 0); // with no soft edge, the half-sharp line is the whole story
+  for (const p of [0.1, 0.25, 0.5, 0.75, 0.9]) assert.ok(Math.abs(areaInside(plain(p)) - p) < 0.01, `at ${p}`);
 });
 
-test('one piece the moment you start, all of them at the end', () => {
-  assert.equal(tilesShown(0, 160), 1);
-  assert.equal(tilesShown(0.5, 160), 81);
-  assert.equal(tilesShown(0.999, 160), 160);
-  assert.equal(tilesShown(1, 160), 160);
-  assert.equal(tilesShown(5, 160), 160);
-  assert.equal(tilesShown(-1, 160), 1);
+test('a soft glimpse at the start, every corner sharp at the end, and it only ever grows', () => {
+  const f = 0.4;
+  assert.ok(revealRadius(0, f) > 0, 'something to see the moment you start');
+  assert.ok(revealRadius(0, f) - f / 2 <= 0, 'but nothing fully sharp yet');
+  assert.ok(Math.abs(revealRadius(1, f) - f / 2 - 1) < 1e-6, 'the soft edge has cleared the corners');
+  let last = -1;
+  for (let i = 0; i <= 200; i++) { const r = revealRadius(i / 200, f); assert.ok(r > last, `grows at ${i}`); last = r; }
+  assert.equal(revealRadius(-1, f), revealRadius(0, f));
+  assert.equal(revealRadius(5, f), revealRadius(1, f));
 });
 
 test('a session keeps the same colour study', () => {

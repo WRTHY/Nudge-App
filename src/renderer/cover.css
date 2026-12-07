@@ -1,4 +1,4 @@
-/* ---------- the focus screen: a painting is pieced together from the centre as the time runs down ---------- */
+/* ---------- the focus screen: a painting comes into focus from the centre as the time runs down ---------- */
 .cover {
   --cv-p: 0;
   position: fixed; inset: 0; z-index: 900; overflow: hidden;

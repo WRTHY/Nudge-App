@@ -1,39 +1,32 @@
-// The focus screen: while a focus session runs, the app steps back and a public-domain painting is
-// pieced together, tile by tile from the centre out, as the time runs down. Its name is the reward at the end.
+// The focus screen: while a focus session runs, the app steps back and a public-domain painting comes
+// into focus from the centre outwards as the time runs down. Its name is the reward at the end.
 // The controls stay hidden until you move the mouse; Esc (or "Show app") steps back to the app.
 // With no painting on disk yet (first run offline), it paints a colour study of its own.
 
-/** The puzzle: how many tiles across and down, about 16 on the long side, for an image of this shape. */
-export function gridFor(width, height, long = 16) {
-  const w = Math.max(1, Number(width) || 1), h = Math.max(1, Number(height) || 1);
-  return w >= h
-    ? { cols: long, rows: Math.max(4, Math.round(long * h / w)) }
-    : { cols: Math.max(4, Math.round(long * w / h)), rows: long };
+/** How wide the soft edge between the sharp centre and the blurred rest is, as a share of the reach. */
+export const FEATHER = 0.4;
+
+/**
+ * Share of a rectangle inside an ellipse of its own shape, centred on it, whose radius r is measured
+ * in "corner units" (r = 1 just touches the corners). The same for any aspect ratio.
+ */
+export function areaInside(r) {
+  const p = Math.max(0, Number(r) || 0) * Math.SQRT2; // radius on a [-1, 1] square
+  if (p >= Math.SQRT2) return 1;
+  if (p <= 1) return Math.PI * p * p / 4;
+  return Math.sqrt(p * p - 1) + (p * p / 2) * (Math.PI / 2 - 2 * Math.acos(1 / p));
 }
 
 /**
- * The order the pieces go in: from the centre outwards, with a little seeded jitter so the edge of
- * the revealed area is ragged like a puzzle being filled in, not a perfect circle.
+ * Where the half-sharp line sits at progress p (0..1), in corner units: placed so the share of the
+ * painting in focus grows evenly with time (not racing out early, as a plain growing circle would),
+ * with a soft glimpse at the centre the moment you start and the corners clear exactly at the end.
  */
-export function revealOrder(cols, rows, seed = 1) {
-  let r = (Math.abs(Math.floor(Number(seed) || 1)) % 2147483646) + 1;
-  const rand = () => { r = (r * 48271) % 2147483647; return r / 2147483647; };
-  const cx = (cols - 1) / 2, cy = (rows - 1) / 2;
-  const tiles = [];
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      // normalise so a wide image still fills in as an oval that matches its shape
-      const d = Math.hypot((x - cx) / cols, (y - cy) / rows);
-      tiles.push({ i: y * cols + x, k: d + rand() * 0.09 });
-    }
-  }
-  return tiles.sort((a, b) => a.k - b.k).map((t) => t.i);
-}
-
-/** How many pieces are in place at progress p (0..1). The first goes down as soon as you start. */
-export function tilesShown(p, total) {
+export function revealRadius(p, feather = FEATHER) {
   const x = Math.min(1, Math.max(0, Number(p) || 0));
-  return x >= 1 ? total : Math.min(total, 1 + Math.floor(x * total));
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (areaInside(m) < x) lo = m; else hi = m; }
+  return lo * (1 + feather / 2) + (1 - x) * feather * 0.15;
 }
 
 /** Colour fields for the offline study, picked by the session so a session keeps its painting. */
@@ -82,81 +75,63 @@ export function createCover({ api, root, getSettings, heroButton }) {
   let piece = null;     // { title, artist, date, src, study }
   let idle = 0;
   let current = null;
-  let puzzle = null;    // { img, canvas size, grid, order, shown, popping }
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let focus = null;     // { img, w, h, soft, mask, layer, drawn }
 
-  /** Size the canvas to the painting and make the faint, pixelated board the pieces land on. */
-  function makePuzzle(img, seed) {
+  /** Size the canvas to the painting and make the soft, out-of-focus version the sharp centre grows over. */
+  function makeFocus(img) {
     const canvas = $('.cv-art');
     const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
     const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
     canvas.width = w; canvas.height = h;
-    const { cols, rows } = gridFor(w, h);
-    // each tile's average colour: the painting shrunk to one pixel per tile
-    const tiny = document.createElement('canvas');
-    tiny.width = cols; tiny.height = rows;
-    tiny.getContext('2d').drawImage(img, 0, 0, cols, rows);
-    const board = document.createElement('canvas');
-    board.width = w; board.height = h;
-    const g = board.getContext('2d');
-    g.imageSmoothingEnabled = false;
-    g.filter = 'saturate(.35) brightness(.45)';
-    g.drawImage(tiny, 0, 0, w, h);
-    g.filter = 'none';
-    // thin seams between the pieces still to come
-    g.strokeStyle = 'rgba(12, 11, 16, .9)';
-    g.lineWidth = Math.max(1, Math.round(w / 700));
-    for (let x = 1; x < cols; x++) { const px = Math.round(x * w / cols); g.beginPath(); g.moveTo(px, 0); g.lineTo(px, h); g.stroke(); }
-    for (let y = 1; y < rows; y++) { const py = Math.round(y * h / rows); g.beginPath(); g.moveTo(0, py); g.lineTo(w, py); g.stroke(); }
-    return { img, w, h, cols, rows, board, order: revealOrder(cols, rows, seed), shown: -1, pop: new Map(), raf: 0 };
+    const sheet = () => Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const soft = sheet();
+    const g = soft.getContext('2d');
+    const blur = Math.round(Math.max(w, h) / 45);
+    g.filter = `blur(${blur}px) saturate(.55) brightness(.42)`;
+    // overdraw past the edges so the blur doesn't pull dark in from outside the frame
+    g.drawImage(img, -blur * 2, -blur * 2, w + blur * 4, h + blur * 4);
+    const sharp = sheet();
+    sharp.getContext('2d').drawImage(img, 0, 0, w, h);
+    return { img: sharp, w, h, soft, mask: sheet(), drawn: -1 };
   }
 
-  const tileRect = (i) => {
-    const { w, h, cols, rows } = puzzle;
-    const x = i % cols, y = Math.floor(i / cols);
-    const x0 = Math.round(x * w / cols), y0 = Math.round(y * h / rows);
-    return [x0, y0, Math.round((x + 1) * w / cols) - x0, Math.round((y + 1) * h / rows) - y0];
-  };
-
-  /** Put down the first n pieces. New ones pop in with a short squash and settle. */
-  function drawPuzzle(n) {
-    const pz = puzzle;
-    if (n === pz.shown && !pz.pop.size) return;
-    const fresh = pz.shown >= 0 && n > pz.shown && !still.matches;
-    if (fresh) for (const i of pz.order.slice(pz.shown, n)) pz.pop.set(i, performance.now());
-    pz.shown = n;
-    if (fresh || pz.pop.size) { if (!pz.raf) pz.raf = requestAnimationFrame(frame); } else frame(performance.now());
-  }
-
-  function frame(t) {
-    const pz = puzzle;
-    if (!pz) return;
-    pz.raf = 0;
+  /** The sharp painting, seen through a soft-edged oval the shape of the frame, over the blurred one. */
+  function drawFocus(p) {
+    const fc = focus;
+    const r = p >= 1 ? Infinity : revealRadius(p);
+    const key = Math.round((p >= 1 ? 2 : r) * 2000); // skip redraws too small to see
+    if (key === fc.drawn) return;
+    fc.drawn = key;
     const g = $('.cv-art').getContext('2d');
-    g.drawImage(pz.board, 0, 0);
-    for (const i of pz.order.slice(0, pz.shown)) {
-      const [x, y, w, h] = tileRect(i);
-      const t0 = pz.pop.get(i);
-      if (t0 == null) { g.drawImage(pz.img, x * pz.img.naturalWidth / pz.w, y * pz.img.naturalHeight / pz.h, w * pz.img.naturalWidth / pz.w, h * pz.img.naturalHeight / pz.h, x, y, w, h); continue; }
-      const k = Math.min(1, (t - t0) / 700);
-      if (k >= 1) pz.pop.delete(i);
-      // ease-out-back: overshoots a touch, then settles
-      const e = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2;
-      const s = 0.6 + 0.4 * e;
-      g.save();
-      g.globalAlpha = Math.min(1, k * 1.6);
-      g.translate(x + w / 2, y + h / 2);
-      g.scale(s, s);
-      g.drawImage(pz.img, x * pz.img.naturalWidth / pz.w, y * pz.img.naturalHeight / pz.h, w * pz.img.naturalWidth / pz.w, h * pz.img.naturalHeight / pz.h, -w / 2, -h / 2, w, h);
-      g.restore();
+    g.globalCompositeOperation = 'source-over';
+    if (r === Infinity) { g.drawImage(fc.img, 0, 0); return; }
+    const m = fc.mask.getContext('2d');
+    m.globalCompositeOperation = 'source-over';
+    m.clearRect(0, 0, fc.w, fc.h);
+    m.save();
+    m.translate(fc.w / 2, fc.h / 2);
+    m.scale(fc.w / 2 * Math.SQRT2, fc.h / 2 * Math.SQRT2);
+    const outer = r + FEATHER / 2, inner = Math.max(0, r - FEATHER / 2) / outer;
+    const grad = m.createRadialGradient(0, 0, 0, 0, 0, outer);
+    grad.addColorStop(0, '#000');
+    grad.addColorStop(inner, '#000');
+    for (let k = 1; k <= 8; k++) { // a smoothstep falloff: no visible line anywhere on the edge
+      const t = k / 8;
+      grad.addColorStop(inner + (1 - inner) * t, `rgba(0,0,0,${1 - t * t * (3 - 2 * t)})`);
     }
-    if (pz.pop.size) pz.raf = requestAnimationFrame(frame);
+    m.fillStyle = grad;
+    m.fillRect(-1.5, -1.5, 3, 3);
+    m.restore();
+    m.globalCompositeOperation = 'source-in';
+    m.drawImage(fc.img, 0, 0);
+    g.drawImage(fc.soft, 0, 0);
+    g.drawImage(fc.mask, 0, 0);
   }
 
   root.innerHTML = `
     <div class="cv-ambient" aria-hidden="true"></div>
     <div class="cv-top"><span class="cv-task"></span><span class="cv-round"></span></div>
-    <figure class="cv-frame"><canvas class="cv-art" data-testid="cover-art" role="img" aria-label="A painting, revealed piece by piece"></canvas></figure>
+    <figure class="cv-frame"><canvas class="cv-art" data-testid="cover-art" role="img" aria-label="A painting, coming into focus from the centre"></canvas></figure>
     <div class="cv-bottom">
       <b class="cv-time" data-testid="cover-time"></b>
       <p class="cv-caption" data-testid="cover-caption"></p>
@@ -179,7 +154,7 @@ export function createCover({ api, root, getSettings, heroButton }) {
 
   async function load(f) {
     piece = null;
-    puzzle = null;
+    focus = null;
     $('.cv-art').classList.remove('ready');
     let got = null;
     try { got = await api.art.next(); } catch { got = null; }
@@ -189,7 +164,7 @@ export function createCover({ api, root, getSettings, heroButton }) {
     const img = new Image();
     img.onload = () => {
       if (shownFor !== f.startedAt) return;
-      puzzle = makePuzzle(img, f.startedAt);
+      focus = makeFocus(img);
       $('.cv-art').classList.add('ready');
       paint(current || f);
     };
@@ -200,7 +175,7 @@ export function createCover({ api, root, getSettings, heroButton }) {
 
   function caption(f) {
     if (!piece) return '';
-    if (!f.finished) return 'A painting comes together, piece by piece, as you work.';
+    if (!f.finished) return 'A painting comes into focus, from the centre out, as you work.';
     return `<span class="cv-title"></span>${piece.artist ? ' <span class="cv-by"></span>' : ''}${piece.study ? '' : '<span class="cv-credit">Art Institute of Chicago, public domain</span>'}`;
   }
 
@@ -208,7 +183,7 @@ export function createCover({ api, root, getSettings, heroButton }) {
     const left = Math.max(0, f.endsAt - Date.now());
     const p = f.finished ? 1 : 1 - left / Math.max(1, f.endsAt - f.startedAt);
     root.style.setProperty('--cv-p', String(Math.round(p * 100) / 100));
-    if (puzzle) drawPuzzle(tilesShown(p, puzzle.order.length));
+    if (focus) drawFocus(p);
     $('.cv-time').textContent = f.finished ? `${f.minutes} minutes done` : mmss(left);
     root.classList.toggle('cv-done', !!f.finished);
   }
