@@ -15,7 +15,7 @@ const ENERGY = [['low', 'Low'], ['ok', 'OK'], ['high', 'Charged']];
 /**
  * deps: api, getState, getSettings, setSetting(key, value), act(fn), load(), render(), toast(msg, undo),
  *       notInbox(items), sessionLength(), startFocus(item, minutes), aiReady(), askAi(item, section),
- *       aiHtml(item), clearAi(item), saveStep(item, text)
+ *       aiHtml(item), wireAi(el, item, section, saveStep), saveStep(item, text)
  */
 export function createRhythm(deps) {
   const { api, act, toast } = deps;
@@ -62,7 +62,7 @@ export function createRhythm(deps) {
       ${small || big ? `<p class="ev-rewards">${small ? `${EARN.small} minutes earns <b>${esc(small.label)}</b>.` : ''} ${big ? `An hour tonight earns <b>${esc(big.label)}</b>.` : ''}</p>` : ''}
       ${item ? `<div class="ev-actions">
         <button type="button" class="primary" data-ev="start">Start ${mins} min</button>
-        ${deps.aiReady() ? '<button type="button" class="secondary" data-ev="ai">Break it down</button>' : ''}
+        <button type="button" class="secondary" data-ev="ai">Break it down</button>
         <button type="button" class="ghost" data-ev="other">Something else</button>
       </div>` : ''}`;
     const day = eveningDay();
@@ -83,8 +83,7 @@ export function createRhythm(deps) {
       deps.startFocus(item, mins);
     };
     el.querySelector('[data-ev=ai]')?.addEventListener('click', () => deps.askAi(item, sec));
-    el.querySelectorAll('[data-use-step]').forEach((b) => { b.onclick = () => { deps.clearAi(item); deps.saveStep(item, b.dataset.useStep); }; });
-    el.querySelector('[data-a=aiClose]')?.addEventListener('click', () => { deps.clearAi(item); deps.render(); });
+    deps.wireAi(el, item, sec, (t) => deps.saveStep(item, t));
     el.querySelector('[data-ev=other]').onclick = async () => {
       const skipId = await api.skip(item.id);
       await deps.load();
@@ -283,6 +282,8 @@ export function createRhythm(deps) {
         <span class="rs-inline"><input id="rsLaunchOn" type="checkbox"${s.launch ? ' checked' : ''}><input id="rsProject" type="time" value="${esc(s.projectTime)}" aria-label="Project time starts"${s.launch ? '' : ' disabled'}></span>
         <label for="rsWindOn">Wind-down</label>
         <span class="rs-inline"><input id="rsWindOn" type="checkbox"${s.windDown ? ' checked' : ''}><input id="rsWind" type="time" value="${esc(s.windDownTime)}" aria-label="Wind-down time"${s.windDown ? '' : ' disabled'}></span>
+        <label for="rsBarOn">Time bar</label>
+        <span class="rs-inline"><input id="rsBarOn" type="checkbox"${deps.getSettings().timeBar !== false ? ' checked' : ''}${s.windDown ? '' : ' disabled'}><span class="rs-hint">Shows how much of project time is left</span></span>
         <label for="rsReview">Weekly review</label>
         <select id="rsReview"><option value="0"${s.reviewDay === 0 ? ' selected' : ''}>Sunday evening</option><option value="1"${s.reviewDay === 1 ? ' selected' : ''}>Monday</option></select>
       </div>
@@ -313,6 +314,7 @@ export function createRhythm(deps) {
     if (t.id === 'rsProject' && t.value) saveSetting('projectTime', t.value);
     if (t.id === 'rsWind' && t.value) saveSetting('windDownTime', t.value);
     if (t.id === 'rsWindOn') saveSetting('windDown', t.checked);
+    if (t.id === 'rsBarOn') saveSetting('timeBar', t.checked);
     if (t.id === 'rsLaunchOn') saveSetting('launch', t.checked);
     if (t.id === 'rsReview') saveSetting('reviewDay', Number(t.value));
     const rw = t.dataset.rw;
