@@ -18,7 +18,9 @@ test.describe('a calm Today', () => {
   const zones = (page: import('@playwright/test').Page) => page.evaluate(() =>
     [...document.querySelectorAll('#view-today > *, #todayMain > *')]
       .filter((e) => !(e as HTMLElement).hidden && e.id !== 'todayMain' && (e as HTMLElement).offsetParent !== null)
-      .map((e) => e.getAttribute('data-testid')));
+      .map((e) => e.getAttribute('data-testid'))
+      // The weekly review offer shows on review days (Sunday and Monday) only, so it's left out here.
+      .filter((id) => id !== 'review-prompt'));
 
   test('shows the week, Up next, the day card, the add box and the sections, and nothing else', async ({ nudge }) => {
     await nudge.page.setViewportSize({ width: 1280, height: 900 });

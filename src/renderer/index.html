@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="goals.css">
   <link rel="stylesheet" href="bento.css">
   <link rel="stylesheet" href="cover.css">
+  <link rel="stylesheet" href="timebar.css">
 </head>
 <body>
   <header class="top">
@@ -61,6 +62,10 @@
 
   <div id="view-today">
   <nav class="weekbar" id="weekbar" data-testid="week-bar" aria-label="This week"></nav>
+  <section class="timebar" id="timebar" data-testid="time-bar" aria-label="Evening time bar" hidden>
+    <span class="tb-text"><b id="timebarLeft"></b><span class="tb-focus" id="timebarFocus"></span></span>
+    <span class="tb-track" id="timebarTrack" role="meter" aria-valuemin="0"></span>
+  </section>
   <div class="review-prompt" id="reviewPrompt" data-testid="review-prompt" hidden></div>
   <section class="evening" id="launch" data-testid="evening-launch" aria-label="Project time" hidden></section>
   <section class="evening wind" id="winddown" data-testid="wind-down" aria-label="Wind down" hidden></section>
@@ -210,7 +215,7 @@
         <section class="st-pane st-sub" id="aiPanel" data-pane="general" data-testid="ai-helper" aria-label="AI helper">
           <h3 class="rs-h">AI helper</h3>
           <form id="aiForm" autocomplete="off">
-            <p class="panel-sub">"Break it down for me" asks Claude for a first move you could start in two minutes, plus a few next steps. It's optional and off until you add your own Anthropic API key (console.anthropic.com). You pay for what you use; each breakdown costs a fraction of a cent to a few cents.</p>
+            <p class="panel-sub">"Break it down for me" is free without a key: it offers starter first moves, and Ask Claude copies a prompt you paste into Claude on your own plan, then turns the reply into steps. A key is optional. With your own Anthropic API key (console.anthropic.com), it asks Claude directly instead. You pay for what you use; each breakdown costs a fraction of a cent to a few cents.</p>
             <p class="panel-sub">Only the project's name, its section name and its current first step are sent. The key is encrypted by your system (Windows data protection, or the Keychain on a Mac) and stays on this computer.</p>
             <input id="aiKey" type="password" placeholder="sk-ant-…" aria-label="Anthropic API key" spellcheck="false">
             <p class="panel-state" id="aiState" role="status"></p>
