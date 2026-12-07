@@ -1353,5 +1353,60 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-07T05:38:43.381Z",
+  "sha": "b4fae5b",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/47756490432",
+  "unit": {
+   "tests": 213,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 89.2,
+   "branches": 85.1
+  },
+  "e2e": {
+   "tests": 176,
+   "passed": 176,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 5.3,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 16.8,
+     "flaky": false
+    },
+    {
+     "name": "templates › edit a template in Settings and use it",
+     "file": "templates.spec.ts",
+     "seconds": 9,
+     "flaky": false
+    },
+    {
+     "name": "a weekly template › makes its project by itself, once a day",
+     "file": "templates.spec.ts",
+     "seconds": 8.4,
+     "flaky": false
+    },
+    {
+     "name": "evening time bar › the Time bar switch turns it off, and it stays off after a restart",
+     "file": "timebar.spec.ts",
+     "seconds": 8.1,
+     "flaky": false
+    },
+    {
+     "name": "the weekly mix › lives on the Monday routine, with its steps, Download music first",
+     "file": "templates.spec.ts",
+     "seconds": 7.1,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
