@@ -1520,5 +1520,60 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-07T06:59:55.071Z",
+  "sha": "6eb565b",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/47766904424",
+  "unit": {
+   "tests": 217,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 87.9,
+   "branches": 85.4
+  },
+  "e2e": {
+   "tests": 185,
+   "passed": 185,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 4.2,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "the pulse dashboard › shows how much moved this week and which sections are slipping",
+     "file": "streaks.spec.ts",
+     "seconds": 7.1,
+     "flaky": false
+    },
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 6.1,
+     "flaky": false
+    },
+    {
+     "name": "streaks and freezes › without a freeze › a missed day resets the streak",
+     "file": "streaks.spec.ts",
+     "seconds": 5.8,
+     "flaky": false
+    },
+    {
+     "name": "the starting streak › counts days you pressed Start on something personal, on Today and Progress",
+     "file": "streaks.spec.ts",
+     "seconds": 5.5,
+     "flaky": false
+    },
+    {
+     "name": "settings › Today extras › the energy check and time guesses are off until switched on, and stay on after a restart",
+     "file": "settings.spec.ts",
+     "seconds": 4.7,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
