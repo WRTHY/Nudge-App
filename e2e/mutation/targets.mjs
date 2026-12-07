@@ -33,6 +33,12 @@ export const TARGETS = [
     break: null,
   },
   {
+    name: 'time-bar',
+    mutate: ['src/renderer/timebar.mjs'],
+    specs: ['timebar'],
+    break: null,
+  },
+  {
     name: 'breakdown',
     mutate: ['src/renderer/breakdown.mjs'],
     specs: ['breakdown', 'ai'],
