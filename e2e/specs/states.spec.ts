@@ -1,6 +1,6 @@
 import { test, expect, withData } from '../fixtures';
 
-// New / Ongoing / Finished: the meter on each card, one click each.
+// Each card's progress bar: red (new) to green (done). Anything past the start is Ongoing; the green finishes it.
 test.describe('project states', () => {
   test.use(withData((s) => {
     s.withoutStarterRoutine();
@@ -9,42 +9,52 @@ test.describe('project states', () => {
     s.touchOn(s.item('Quarterly report', { section: 'Work' }), [1]); // Work has only open, started work
   }));
 
-  const at = (nudge: { sections: { meter(t: string): import('@playwright/test').Locator } }, title: string) =>
-    nudge.sections.meter(title).getByRole('radio', { checked: true });
+  const at = (nudge: { sections: { row(t: string): import('@playwright/test').Locator } }, title: string) => nudge.sections.row(title);
+  const ONGOING = ['data-state', 'doing'] as const;
+  const NEW = ['data-state', 'todo'] as const;
 
-  test('each card shows where it stands; Ongoing sits above New', async ({ nudge }) => {
-    await expect(at(nudge, 'Website')).toHaveText('Ongoing');
-    await expect(at(nudge, 'Start a podcast')).toHaveText('New');
+  test('each card is its name over a progress bar; Ongoing sits above New', async ({ nudge }) => {
+    await expect(at(nudge, 'Website')).toHaveAttribute(...ONGOING);
+    await expect(at(nudge, 'Start a podcast')).toHaveAttribute(...NEW);
+    await expect(nudge.sections.progress('Start a podcast')).toHaveAttribute('aria-valuenow', '0');
+    await expect(nudge.sections.progress('Start a podcast')).toHaveAttribute('aria-valuetext', 'Not started');
+    await expect(nudge.sections.row('Start a podcast').getByTestId('meter')).toHaveCount(0);
     expect(await nudge.sections.titles('Personal')).toEqual(['Website', 'Start a podcast']);
     await expect(nudge.sections.doneList('Work')).toHaveCount(0);
   });
 
   test('working on something moves it to Ongoing', async ({ nudge }) => {
     await nudge.sections.tick('Start a podcast');
-    await expect(at(nudge, 'Start a podcast')).toHaveText('Ongoing');
+    await expect(at(nudge, 'Start a podcast')).toHaveAttribute(...ONGOING);
     expect(await nudge.sections.titles('Personal')).toEqual(['Website', 'Start a podcast']); // stalest first
   });
 
-  test('one click sets Ongoing or New, without opening the card, and Undo puts it back', async ({ nudge }) => {
-    await nudge.sections.setStage('Start a podcast', 'Ongoing');
-    await expect(at(nudge, 'Start a podcast')).toHaveText('Ongoing');
+  test('dragging the handle sets how close it is, without opening the card; back to the start is New again', async ({ nudge }) => {
+    await nudge.sections.dragProgress('Start a podcast', 50);
+    await expect(nudge.sections.progress('Start a podcast')).toHaveAttribute('aria-valuenow', /^(4[6-9]|5[0-4])$/);
+    await expect(at(nudge, 'Start a podcast')).toHaveAttribute(...ONGOING);
     await expect(nudge.sections.row('Start a podcast').getByLabel('Title')).toBeHidden();
-    await nudge.sections.setStage('Website', 'New');
-    await expect(at(nudge, 'Website')).toHaveText('New');
+    await nudge.sections.setProgress('Website', 0);
+    await expect(at(nudge, 'Website')).toHaveAttribute(...NEW);
     expect(await nudge.sections.titles('Personal')).toEqual(['Start a podcast', 'Website']);
-    await nudge.toast.undo();
-    await expect(at(nudge, 'Website')).toHaveText('Ongoing');
+  });
+
+  test('the handle keeps its place after a restart', async ({ nudge, relaunch }) => {
+    await nudge.sections.setProgress('Website', 35);
+    const again = await relaunch();
+    await expect(again.sections.progress('Website')).toHaveAttribute('aria-valuenow', '35');
+    await expect(again.sections.progress('Website')).toHaveAttribute('aria-valuetext', '35% there');
   });
 
   test('working on a card set back to New moves it on again', async ({ nudge }) => {
-    await nudge.sections.setStage('Website', 'New');
-    await expect(at(nudge, 'Website')).toHaveText('New');
+    await nudge.sections.setProgress('Website', 0);
+    await expect(at(nudge, 'Website')).toHaveAttribute(...NEW);
     await nudge.sections.tick('Website');
-    await expect(at(nudge, 'Website')).toHaveText('Ongoing');
+    await expect(at(nudge, 'Website')).toHaveAttribute(...ONGOING);
   });
 
   test('a finished project folds into Done, can be undone and reopened', async ({ nudge }) => {
-    await nudge.sections.finish('Website');
+    await nudge.sections.dragProgress('Website', 97);
     await nudge.toast.expectMessage('Finished: Website');
     await expect(nudge.sections.row('Website')).toHaveCount(0);
     await expect(nudge.sections.doneList('Personal').locator('summary')).toHaveText('Done 1');
@@ -60,6 +70,16 @@ test.describe('project states', () => {
     await nudge.toast.expectMessage('Reopened Website');
     await expect(nudge.sections.row('Website')).toBeVisible();
     await expect(nudge.sections.doneList('Personal')).toHaveCount(0);
+    // Back, just short of the green.
+    await expect(nudge.sections.progress('Website')).toHaveAttribute('aria-valuenow', '89');
+  });
+
+  test('Undo after finishing puts the handle back where it was', async ({ nudge }) => {
+    await nudge.sections.setProgress('Website', 60);
+    await nudge.sections.finish('Website');
+    await nudge.toast.expectMessage('Finished: Website');
+    await nudge.toast.undo();
+    await expect(nudge.sections.progress('Website')).toHaveAttribute('aria-valuenow', '60');
   });
 
   test('a finished project is no longer suggested', async ({ nudge }) => {

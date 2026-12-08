@@ -106,8 +106,14 @@ test.describe('goals that track a number', () => {
     await expect(nudge.goals.numberText('EP out')).toHaveText('0 of 2 steps');
 
     await nudge.goTo('Today');
-    await nudge.upNext.expectSuggesting('Finish the EP');
-    await nudge.upNext.root.getByRole('button', { name: 'Tick off this step' }).click();
+    // Steps are ticked off on the evening card or by the app; here, straight through the app's own API.
+    await nudge.page.evaluate(async () => {
+      const t = (window as any).tracker;
+      const snap = await t.snapshot();
+      const ep = snap.items.find((i: any) => i.title === 'Finish the EP');
+      const step = snap.steps.find((x: any) => x.itemId === ep.id && !x.doneAt);
+      await t.steps.toggle(step.id, true);
+    });
     await nudge.goTo('Goals');
     await expect(nudge.goals.numberText('EP out')).toHaveText('1 of 2 steps');
   });

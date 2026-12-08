@@ -101,7 +101,7 @@ export class NudgePage {
     await this.settings.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(this.settings).toBeHidden();
   }
-  async setSetting(label: 'Next-up strip' | 'Energy check' | 'Time guesses', on: boolean) {
+  async setSetting(label: 'Next-up strip' | 'Energy check', on: boolean) {
     await this.openSettings('General');
     await this.settings.getByLabel(label, { exact: true }).setChecked(on);
   }

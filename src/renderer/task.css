@@ -65,3 +65,59 @@
 }
 
 .task-edit select { font: inherit; font-size: 13px; padding: 5px 8px; border-radius: var(--radius-sm, 6px); border: 1px solid var(--line); background: var(--surface); color: inherit; max-width: 320px; }
+
+/* ---------- the progress bar (2026-12-08) ----------
+   Under each card's name: red on the left, green on the right, a handle you drag. The handle's
+   shake, swell and glow come from --eager (0-1), set in progress.mjs as it nears the green. */
+.row.task-card:not(.routine-card) { grid-template-columns: 16px 0 minmax(0, 1fr) auto 30px; }
+.card-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.card-main > .title { align-self: flex-start; }
+
+.prog {
+  --p: 0%; --hue: 0; --eager: 0;
+  --red: #ef4b4b; --amber: #f2b33d; --green: #2fbf7f;
+  position: relative; height: 18px; width: 100%; max-width: 340px; cursor: pointer; touch-action: none;
+  border-radius: 9px; outline: none; user-select: none; -webkit-user-select: none;
+}
+.prog-track {
+  position: absolute; left: 0; right: 0; top: 50%; height: 6px; transform: translateY(-50%); border-radius: 99px;
+  background: linear-gradient(90deg, var(--red), var(--amber) 55%, var(--green) 90%);
+  overflow: hidden;
+}
+/* The part still to go is the same gradient, faded, so you can see the green waiting. */
+.prog-track::before { content: ""; position: absolute; inset: 0; background: var(--surface, #fff); opacity: .78; clip-path: inset(0 0 0 var(--p)); }
+.prog-fill { display: none; }
+/* Where the green starts: a quiet notch. */
+.prog-goal { position: absolute; top: 0; bottom: 0; left: 90%; width: 2px; background: color-mix(in srgb, var(--green) 70%, #fff); opacity: .9; }
+.prog-knob {
+  position: absolute; top: 50%; left: var(--p); width: 14px; height: 14px; border-radius: 50%;
+  transform: translate(-50%, -50%); box-sizing: border-box;
+  background: #fff; border: 3px solid hsl(var(--hue) 72% 50%);
+  box-shadow: 0 1px 3px rgb(0 0 0 / .25), 0 0 calc(var(--eager) * 16px) calc(var(--eager) * 3px) hsl(var(--hue) 85% 55% / calc(var(--eager) * .9));
+  will-change: transform; pointer-events: none;
+}
+.prog:not(.held):hover .prog-knob { box-shadow: 0 1px 3px rgb(0 0 0 / .25), 0 0 0 5px hsl(var(--hue) 70% 50% / .18); }
+.prog:focus-visible .prog-knob { box-shadow: 0 0 0 3px var(--bg, #fff), 0 0 0 5px var(--accent); }
+.prog.in-green .prog-knob { background: var(--green); border-color: #fff; }
+/* Landing in the green: a ring bursts from the handle. */
+.prog-knob::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--green); opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .prog.arrive .prog-knob::after { animation: prog-burst .6s cubic-bezier(.2, .8, .3, 1); }
+  .prog.arrive .prog-track { animation: prog-flash .6s ease-out; }
+}
+@keyframes prog-burst { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(3.2); } }
+@keyframes prog-flash { 0% { box-shadow: 0 0 0 0 rgb(47 191 127 / .6); } 100% { box-shadow: 0 0 0 8px rgb(47 191 127 / 0); } }
+
+/* The big one, on Up next when a timer ends. */
+.prog.big { height: 34px; max-width: none; }
+.prog.big .prog-track { height: 12px; }
+.prog.big .prog-track::before { background: rgb(30 10 70); opacity: .55; }
+.prog.big .prog-knob { width: 28px; height: 28px; border-width: 5px; }
+.prog.big .prog-goal { background: #fff; opacity: .7; }
+
+@media (max-width: 520px) {
+  .row.task-card:not(.routine-card) > .card-main { grid-column: 3; grid-row: 1; }
+  .row.task-card:not(.routine-card) > .due-chip { grid-column: 4; grid-row: 1; margin-left: 0; }
+  .row.task-card:not(.routine-card) > .start-sq { grid-column: 5; grid-row: 1; }
+  .row.task-card:not(.routine-card) > .due-chip.none { display: none; }
+}

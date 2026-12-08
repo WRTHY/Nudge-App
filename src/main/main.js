@@ -80,7 +80,7 @@ const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 // Settings the window may change directly, each with a check. Anything else goes through its own IPC call.
 const isTime = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v));
 const WINDOW_SETTINGS = {
-  focusMinutes: (v) => [5, 10, 25].includes(v),
+  focusMinutes: (v) => [5, 10, 25, 45, 60].includes(v),
   dueReminder: (v) => [0, 10, 30, 60].includes(v),
   launch: (v) => typeof v === 'boolean',
   projectTime: isTime,
@@ -708,8 +708,12 @@ function registerIpc() {
   // Starting a timer counts as working on the project today: the win is starting.
   handle('timer:start', (itemId, title, minutes, guessMin, round) => {
     const touchedToday = db.touchesFor(itemId).some((t) => t.day === localDay(Date.now()));
-    if (!touchedToday) db.touch(itemId);
-    db.logStart(itemId); // the starting streak
+    // Ongoing, worked on today, and a start for the streak. A one-off task isn't finished by starting
+    // a timer any more: when the time is up you say how close it is, and the green finishes it.
+    let started = null;
+    try { started = db.startItem(itemId); } catch { db.logStart(itemId); }
+    // A repeating card still counts as done for this time once you sit down to it, as before.
+    if (!touchedToday && !(started && started.touchId)) db.touch(itemId);
     if (sessionId) db.endSession(sessionId);
     // No length given (the strip): 5 minutes on a low-energy day, else your usual length.
     const s = readSettings();

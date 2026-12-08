@@ -352,6 +352,7 @@ test('upgrading folds the starter mix template into the routine, keeping its his
   old.run('ALTER TABLE items DROP COLUMN description');
   old.run('ALTER TABLE items DROP COLUMN due');
   old.run('ALTER TABLE items DROP COLUMN aim_id');
+  old.run('ALTER TABLE items DROP COLUMN progress');
   old.run('ALTER TABLE goals DROP COLUMN aim_id');
   old.run('DROP TABLE aims');
   old.run('DROP TABLE starts');
@@ -520,6 +521,7 @@ test('upgrading gives the Monday mix its real steps and 6:00 AM, unless you chan
     old.run('ALTER TABLE items DROP COLUMN description');
     old.run('ALTER TABLE items DROP COLUMN due');
     old.run('ALTER TABLE items DROP COLUMN aim_id');
+    old.run('ALTER TABLE items DROP COLUMN progress');
     old.run('ALTER TABLE goals DROP COLUMN aim_id');
     old.run('DROP TABLE aims');
     old.run('DROP TABLE starts');
@@ -643,9 +645,49 @@ test('migration 18 fills the starting streak in from past focus sessions', async
   old.run('INSERT INTO sessions (item_id, started_at, ended_at, planned_min, gid) VALUES (?, ?, ?, 10, ?)', [song, yesterday, yesterday + 600000, 'g-1']);
   old.run('INSERT INTO sessions (item_id, started_at, ended_at, planned_min) VALUES (NULL, ?, ?, 10)', [yesterday, yesterday + 600000]);
   old.run('DROP TABLE starts');
+  old.run('ALTER TABLE items DROP COLUMN progress');
   old.run('PRAGMA user_version = 17');
   fs.writeFileSync(file, Buffer.from(old.export()));
   const db = await openDatabase(file);
   assert.deepEqual(db.snapshot().starts.map((x) => x.itemId), [song], 'a session with no item is skipped');
   db.close();
+});
+
+test('a card keeps how close it is to done, 0-100, through undo of a delete', async () => {
+  const db = await openDatabase(tmpFile());
+  const s = db.snapshot().sections[0].id;
+  const id = db.addItem({ sectionId: s, title: 'EP cover art' });
+  assert.equal(find(db, id).progress, null, 'never set');
+  db.updateItem(id, { progress: 42.6 });
+  assert.equal(find(db, id).progress, 43);
+  db.updateItem(id, { progress: 250 });
+  assert.equal(find(db, id).progress, 100);
+  db.updateItem(id, { progress: -3 });
+  assert.equal(find(db, id).progress, 0);
+  db.updateItem(id, { progress: 'lots' });
+  assert.equal(find(db, id).progress, null);
+  db.updateItem(id, { progress: 60 });
+  const item = find(db, id);
+  db.deleteItem(id);
+  db.restoreItem(item, [], []);
+  assert.equal(find(db, id).progress, 60);
+});
+
+test('migration 19 adds progress and leaves every description where it was', async () => {
+  const initSqlJs = require('sql.js');
+  const SQL = await initSqlJs();
+  const file = tmpFile();
+  const first = await openDatabase(file);
+  const s = first.snapshot().sections[0].id;
+  const id = first.addItem({ sectionId: s, title: 'Mix Monday' });
+  first.updateItem(id, { description: 'Download, record, edit, upload' });
+  first.close();
+  const old = new SQL.Database(fs.readFileSync(file));
+  old.run('ALTER TABLE items DROP COLUMN progress');
+  old.run('PRAGMA user_version = 18');
+  fs.writeFileSync(file, Buffer.from(old.export()));
+  const db = await openDatabase(file);
+  const it = find(db, id);
+  assert.equal(it.progress, null);
+  assert.equal(it.description, 'Download, record, edit, upload', 'the field left the card, not the database');
 });

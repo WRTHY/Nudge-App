@@ -1,0 +1,84 @@
+/* Up next, slimmed (2026-12-08): a task picker, a time picker on a dashed clock ring, and Start.
+   The same ring fills while the timer runs. Both pickers are customizable <select>s
+   (appearance: base-select), so they're native for keys and screen readers and styled like the app. */
+
+.next.timer { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.next.timer .next-label { justify-content: space-between; }
+.next.timer .next-title { margin: 4px 0 0; font-size: 24px; }
+.next.timer .next-actions { justify-content: center; margin-top: 6px; }
+.next.timer .next-actions .go { flex: 1; min-height: 46px; font-size: 16px; border-radius: 14px; }
+.next.timer .pomo-toward { text-align: center; color: var(--mute); font-size: 12.5px; margin: 0; }
+
+/* ---------- the pickers ---------- */
+.next select, .next select::picker(select) { appearance: base-select; }
+.next select {
+  font: inherit; color: var(--ink); background: transparent; border: 0; padding: 0; cursor: pointer;
+}
+.next select::picker(select) {
+  border: 0; border-radius: 16px; padding: 6px; margin-top: 6px;
+  background: var(--hero); color: #fffaf0;
+  box-shadow: 0 18px 40px -12px rgb(20 5 50 / .6), inset 0 0 0 1px rgb(255 255 255 / .16);
+  max-height: min(340px, 60vh); overflow: auto;
+}
+.next select option {
+  display: flex; align-items: baseline; gap: 10px; padding: 9px 12px; border-radius: 10px; min-height: 40px; box-sizing: border-box;
+  color: #fffaf0; background: transparent; cursor: pointer;
+}
+.next select option::checkmark { display: none; }
+.next select option:hover, .next select option:focus-visible { background: rgb(255 255 255 / .12); outline: none; }
+.next select option:checked { background: rgb(255 255 255 / .2); }
+.next select::picker-icon { display: none; }
+
+/* Task: the name, big, with a chevron; the section in small type. */
+.task-pick { width: 100%; margin: 4px 0 0; border-radius: 12px; }
+.task-pick > button {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; margin: 0 -8px; box-sizing: content-box;
+  border-radius: 12px; text-align: left; transition: background .15s;
+}
+.task-pick > button:hover { background: rgb(255 255 255 / .1); }
+.task-pick selectedcontent { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.task-pick selectedcontent .tp-title { font: 750 24px/1.15 var(--font-display); letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.task-pick selectedcontent .tp-sec { font-size: 12.5px; font-weight: 600; color: var(--mute); margin-top: 2px; }
+.task-pick .chev { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--mute); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.task-pick:open .chev { transform: rotate(180deg); }
+.task-pick::picker(select) { min-width: anchor-size(width); }
+.task-pick option .tp-title { flex: 1; font-weight: 600; }
+.task-pick option .tp-sec { font-size: 12px; color: rgb(255 250 240 / .65); white-space: nowrap; }
+
+/* ---------- the dial: a dashed ring like a watch face ---------- */
+.dial { --p: 0; position: relative; width: 196px; aspect-ratio: 1; margin: 8px auto 2px; display: grid; place-items: center; }
+.dial-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; pointer-events: none; }
+.dial-dash { fill: none; stroke: rgb(255 255 255 / .42); stroke-width: 3; stroke-linecap: round; stroke-dasharray: .32 .68; }
+.dial-arc {
+  fill: none; stroke: #fffaf0; stroke-width: 5; stroke-linecap: round;
+  stroke-dasharray: calc(var(--p) * 1) 100; opacity: 0; transition: stroke-dasharray 1s linear;
+}
+.dial.running .dial-arc { opacity: 1; }
+.next.fresh .dial-arc { stroke: var(--fresh); }
+.dial-face { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.dial b, .dial-pick selectedcontent b { font: 750 46px/1 var(--font-display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+
+/* Time: the dial's middle is the button. */
+.dial-pick > button {
+  width: 150px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; padding: 0;
+  transition: background .2s, transform .25s var(--spring, ease);
+}
+.dial-pick > button:hover { background: rgb(255 255 255 / .08); }
+.dial-pick > button:active { transform: scale(.94); }
+.dial-pick selectedcontent { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.dial-pick selectedcontent b { font-size: 54px; }
+.dial-pick selectedcontent span { font-size: 13px; font-weight: 600; color: var(--mute); }
+.dial-pick::picker(select) { display: grid; grid-template-columns: repeat(3, 64px); gap: 4px; }
+.dial-pick:not(:open)::picker(select) { display: none; }
+.next .dial-pick option { flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0; padding: 8px 4px; min-height: 58px; }
+.dial-pick option b { font: 700 20px/1.1 var(--font-display); }
+.dial-pick option span { font-size: 11px; color: rgb(255 250 240 / .7); }
+
+.next .pomo-dots { justify-content: center; }
+.next .cover-link { color: var(--mute); }
+.next .cover-link svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+
+/* ---------- when the time is up: how close is it? ---------- */
+.ask-progress { display: flex; flex-direction: column; gap: 10px; padding: 18px 4px 6px; }
+.ask-q { font-size: 15px; font-weight: 650; }
+.ask-ends { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--mute); font-weight: 600; }

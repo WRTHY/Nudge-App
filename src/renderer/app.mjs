@@ -1,21 +1,22 @@
 import { suggest, sectionQuiet, daysSince, dayKey, freshness, checklist, isRecurring, repeatLabel, routineStatus, repeatDays, WEEKDAY_SHORT, timeLabel, isFocus } from './scoring.mjs';
 import { createLife } from './life.mjs';
 import { dailyMoves, streakInfo, startStreakInfo, startStreakText, startDays, doneToday, weekCoverage, sectionHealth, areaPaths, greeting, weekBars, sectionMomentum } from './pulse.mjs';
-import { sectionRows, doneRows, rowState, isManual, moveId } from './order.mjs';
+import { sectionRows, doneRows, isManual, moveId, rowState } from './order.mjs';
 import { createSortable } from './sortable.mjs';
 import { parseSmart, guessSection, completions, suggestedTasks, parseLog } from './smart.mjs';
 import { createRhythm } from './rhythm-ui.mjs';
 import { createOnboarding } from './onboarding.mjs';
 import { matchTemplate, describeTemplate, templateWeek } from './templates.mjs';
 import { createTemplatesUi } from './templates-ui.mjs';
-import { isStuck, isWelcomeBack, STUCK_REASONS, NOT_NOW_DAYS, bigDayProgress, roundsDone, lastFelt, isWorkSection } from './rhythm.mjs';
+import { bigDayProgress, roundsDone, isWelcomeBack } from './rhythm.mjs';
 import { createMomentum } from './momentum-ui.mjs';
-import { suggestOptions, momentumSettings } from './momentum.mjs';
+import { suggestOptions } from './momentum.mjs';
 import { createHorizon } from './horizon-ui.mjs';
 import { createGoals } from './goals-ui.mjs';
 import { layoutBento, watchBento } from './bento.mjs';
 import { createCover } from './cover.mjs';
-import { dueLabel, linkName, dueDate, timeShort } from './task.mjs';
+import { dueLabel, linkName, dueDate, timeShort, progressOf, progressUpdate, GREEN } from './task.mjs';
+import { progressHtml, paintAll, installProgress } from './progress.mjs';
 import { eveningBar, drawBar, durationLabel } from './timebar.mjs';
 import { starterSteps, buildPrompt, parsePasted, claudeUrl } from './breakdown.mjs';
 import { weekOf, addDays as shiftDay, dayPlan, weekCounts, workoutFor, weighIn, dayTitle, bodyMetrics, BODY } from './week.mjs';
@@ -31,20 +32,15 @@ let state = { sections: [], items: [], energy: null, sessions: [], steps: [], rh
 let settings = {};         // settings.json, as the main process last gave it
 let focusMinutes = 10;     // last length you picked for a focus session
 let chosenLength = null;   // a length picked on the card wins over the energy default for that start
-let guess = null;          // optional guess (minutes) for the next session
+
 let aiReady = false;       // an API key is saved
 const aiResult = {};       // item id -> { first, next, free?, label?, fromClaude? } | { loading } | { error }
-const FOCUS_LENGTHS = [5, 10, 25];
-const GUESSES = [[15, '15m'], [30, '30m'], [60, '1h'], [120, '2h+']];
+const FOCUS_LENGTHS = [5, 10, 25, 45, 60];
 const ENERGY = [['low', 'Low'], ['ok', 'OK'], ['high', 'Charged']];
 const opts = () => suggestOptions(state, settings);
 /** Low energy defaults to the shortest session; otherwise the last length you used. */
 const plainLength = () => (settings.showEnergy && state.energy === 'low' ? 5 : focusMinutes);
 const sessionLength = () => (settings.pomodoro ? 25 : plainLength());
-/** Plain timer or pomodoro, picked right where you start. The same choice as the Settings switch. */
-const timerPickHtml = () => `<div class="seg seg-sm timer-pick" role="radiogroup" aria-label="Timer" data-testid="timer-pick">
-    <button type="button" role="radio" data-timer="plain" aria-checked="${!settings.pomodoro}" aria-pressed="${!settings.pomodoro}" title="One session. Add 10 minutes any time.">${plainLength()} min</button>
-    <button type="button" role="radio" data-timer="pomo" aria-checked="${!!settings.pomodoro}" aria-pressed="${!!settings.pomodoro}" title="25 minute rounds, a 5 minute break between, 15 after every fourth">Pomodoro</button></div>`;
 /** Four dots for the set of four rounds: filled for the ones done. */
 const roundDotsHtml = (done) => `<span class="pomo-dots" data-testid="pomo-dots" role="img" aria-label="${done} of 4 rounds done">${[0, 1, 2, 3].map((i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</span>`;
 let primed = null; // item id: just Started from its card, so Up next offers a timer for it
@@ -114,7 +110,6 @@ const goals = createGoals({
 goals.bind();
 const relayoutProgress = watchBento($('view-progress'));
 $('view-progress').addEventListener('click', () => setTimeout(relayoutProgress, 0)); // forms and picked days change card heights
-let stepEditFor = null; // item id: open the "change first step" box on Up next (after "Too big" without AI)
 
 let selectedDay = dayKey(); // the day picked on the week bar
 let metricList = []; // your measurements, so the add box knows "squat 315" is a log, not a task
@@ -126,7 +121,7 @@ async function load() {
   try { const l = await api.lifeSnapshot(); body = { metrics: l.metrics || [], entries: l.entries || [] }; metricList = body.metrics; } catch { /* keep what we had */ }
   momentum.applyLook();
   // A refresh (window focus, the strip, the 30-minute tick) mid-drag waits until the drop.
-  if (sortable.active()) { renderAfterDrag = true; return; }
+  if (sortable.active() || bars.busy()) { renderAfterDrag = true; return; }
   render();
   if (tab !== 'today') { await life.load(); renderTab(); } // Goals shows numbers from the measurements too
   momentum.checkBadges();
@@ -174,7 +169,7 @@ $('toastUndo').onclick = () => { askStep = null; const f = undoFn; undoFn = null
 function render() {
   // Re-rendering mid-drag would swap out the row being dragged. Anything that renders
   // directly (the timer, AI status) waits for the drop too.
-  if (sortable.active()) { renderAfterDrag = true; return; }
+  if (sortable.active() || bars.busy()) { renderAfterDrag = true; return; }
   const { sections, items } = state;
   const today = dayKey();
   const moved = items.filter((i) => daysSince(i.lastTouched) === 0).length;
@@ -365,37 +360,91 @@ $('done').addEventListener('click', (e) => {
 
 const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
+/* ---------- Up next: the timer ----------
+   Two fields and a Start: which task (the suggestion is picked for you) and how long, on a dashed
+   clock ring. Running, the same ring fills as the time goes. When the time is up, or you stop, it
+   asks how close the task is, on the same red-to-green bar as the cards. */
+
+/** How long a session can be, as the time picker offers it. 'pomo' is 25 minute rounds with breaks. */
+const TIME_CHOICES = [5, 10, 25, 45, 60, 'pomo'];
+let picked = null; // item id picked in the task picker; null follows the suggestion
+
+const RING = `<svg class="dial-ring" viewBox="0 0 200 200" aria-hidden="true">
+    <circle class="dial-dash" cx="100" cy="100" r="92" pathLength="60"/>
+    <circle class="dial-arc" cx="100" cy="100" r="92" pathLength="100"/></svg>`;
+
+/** The open cards the picker offers: the suggestion order first, then the rest by section. */
+function pickable(sections, items) {
+  const open = notInbox(items).filter((i) => !i.doneAt && !i.parked);
+  const ranked = suggest(open, sections, Date.now(), opts()).map((r) => r.item);
+  const seen = new Set(ranked.map((i) => i.id));
+  const order = new Map(sections.map((s, k) => [s.id, k]));
+  const rest = open.filter((i) => !seen.has(i.id)).sort((a, b) => (order.get(a.sectionId) ?? 0) - (order.get(b.sectionId) ?? 0) || (a.position ?? 1e9) - (b.position ?? 1e9) || a.id - b.id);
+  return { list: [...ranked, ...rest], top: ranked[0] || null };
+}
+
+const timeValue = () => (settings.pomodoro ? 'pomo' : String(plainLength()));
+function timePickHtml() {
+  const cur = timeValue();
+  return `<select class="dial-pick" id="timePick" data-testid="time-pick" aria-label="How long">
+    <button type="button"><selectedcontent></selectedcontent></button>
+    ${TIME_CHOICES.map((t) => `<option value="${t}"${String(t) === cur ? ' selected' : ''}><b>${t === 'pomo' ? 25 : t}</b><span>${t === 'pomo' ? 'pomodoro' : 'min'}</span></option>`).join('')}
+  </select>`;
+}
+
+function taskPickHtml(list, item, top) {
+  const secName = (i) => state.sections.find((s) => s.id === i.sectionId)?.name || '';
+  return `<select class="task-pick" id="taskPick" data-testid="task-pick" aria-label="Task">
+    <button type="button"><selectedcontent></selectedcontent><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+    ${list.map((i) => `<option value="${i.id}"${i.id === item.id ? ' selected' : ''}><span class="tp-title">${esc(i.title)}</span><span class="tp-sec">${i === top ? 'Suggested' : esc(secName(i))}</span></option>`).join('')}
+  </select>`;
+}
+
+/** The card's top line: the task, as text, while a timer runs or when it asks about progress. */
+const taskLine = (title) => `<p class="next-title">${esc(title)}</p>`;
+
 /** Pomodoro: a break between rounds. When it ends, the next round is one click. */
 function renderBreak(el) {
   const done = focus.finished;
   const next = focus.round + 1;
-  el.className = `next focus break${done ? ' fresh' : ''}`;
+  el.className = `next timer break${done ? ' fresh' : ''}`;
   const prog = bigDayProgress({ sessions: state.sessions, rewards: state.rhythm.rewards, earned: state.rhythm.earned });
-  const toward = prog.earned ? `Today's big reward is earned: <b>${esc(prog.earned.label)}</b>.`
-    : prog.big ? `${fmtMin(prog.minutes)} of focus today. ${fmtMin(prog.left)} more earns <b>${esc(prog.big.label)}</b>.` : '';
-  el.innerHTML = `<div class="next-label"><span>${done ? "Break's over" : `Break after round ${focus.round}`}</span>${roundDotsHtml(roundsDone(focus.round, true))}<span class="chip">Pomodoro</span></div>
-    <p class="next-title"></p>
-    <p class="next-why">${done ? `Round ${next} is ready when you are.` : 'Stand up, get water, look away from the screen.'}</p>
+  const toward = prog.earned ? `Big reward earned: <b>${esc(prog.earned.label)}</b>`
+    : prog.big ? `${fmtMin(prog.left)} more earns <b>${esc(prog.big.label)}</b>` : '';
+  el.innerHTML = `<div class="next-label"><span>${done ? "Break's over" : 'Break'}</span></div>
+    ${taskLine(focus.title)}
+    <div class="dial running" id="clockRing" data-testid="focus-clock">${RING}<span class="dial-face"><b id="clock">${done ? '0:00' : mmss(focus.remainingMs)}</b>${roundDotsHtml(roundsDone(focus.round, true))}</span></div>
     ${toward ? `<p class="pomo-toward" data-testid="pomo-toward">${toward}</p>` : ''}
-    <div class="clock" id="clockRing" data-testid="focus-clock"><span class="clock-face"><span class="clock-label">Break</span><b id="clock">${done ? 'Done' : mmss(focus.remainingMs)}</b></span><div class="clock-bar"><i id="clockBar"></i></div></div>
     <div class="next-actions">
-      <button class="${done ? 'primary' : 'secondary'}" data-f="round">${done ? `Start round ${next}` : 'Skip the break'} · 25 min</button>
+      <button class="${done ? 'primary' : 'secondary'}" data-f="round">${done ? `Start round ${next}` : 'Skip the break'}</button>
       <button class="ghost" data-f="stop">Stop for now</button>
     </div>`;
-  el.querySelector('.next-title').textContent = focus.title;
   tickClock();
   el.querySelector('[data-f=round]').onclick = async () => {
     const { itemId, title } = focus;
     focus = await api.timer.start(itemId, title, 25, null, next);
     await load();
   };
-  el.querySelector('[data-f=stop]').onclick = async () => {
-    const id = focus.itemId;
-    focus = null;
-    askStep = id; // leave yourself a step for next time
-    await api.timer.stop();
-    await load();
-  };
+  el.querySelector('[data-f=stop]').onclick = () => endSession(true);
+}
+
+/** Stop the session. `ask`: then ask how close it is (unless it was just marked). */
+async function endSession(ask) {
+  if (!focus) return;
+  const id = focus.itemId;
+  focus = null;
+  askStep = ask ? id : null;
+  const ended = await api.timer.stop();
+  momentum.celebrate('session', $('next'));
+  await load();
+  if (ended) momentum.endCheckIn(id, ended.workedMin);
+}
+
+/** How close is it: the bar, big, for the task the timer was on. */
+function progressAskHtml(item) {
+  return `<div class="ask-progress" data-testid="progress-ask"><span class="ask-q">How close is it?</span>
+    ${progressHtml(item, cardProgress(item), { big: true, where: 'focus' })}
+    <span class="ask-ends" aria-hidden="true"><span>Not started</span><span>Done</span></span></div>`;
 }
 
 function renderFocus(el, item) {
@@ -403,215 +452,94 @@ function renderFocus(el, item) {
   const done = focus.finished;
   const pomo = !!settings.pomodoro;
   const breakMins = focus.round % 4 === 0 ? 15 : 5;
-  const look = momentum.look();
-  el.className = `next focus mode-${look.mode}${done ? ' fresh' : ''}`;
-  el.innerHTML = `<div class="next-label"><span>${done ? `${focus.minutes} minutes done. That's a win.` : look.focusLabel}</span>${pomo ? roundDotsHtml(roundsDone(focus.round || 1, false)) : ''}<span class="chip">${pomo ? `Round ${focus.round || 1}` : done ? 'Logged for today' : 'Counts already'}</span></div>
-    <p class="next-title"></p>
-    ${item && item.nextStep ? '<div class="step"><span class="step-label">Start with</span><span class="step-text"></span></div>' : ''}
+  el.className = `next timer${done ? ' fresh ended' : ''}`;
+  el.innerHTML = `<div class="next-label"><span>${done ? `${focus.minutes} minutes done` : pomo ? `Round ${focus.round || 1}` : 'Focus'}</span>${done ? '<span class="chip">Counts</span>' : ''}</div>
+    ${taskLine(focus.title)}
     ${momentum.focusCheckInHtml(focus.itemId)}
-    <div class="clock" id="clockRing" data-testid="focus-clock"><span class="clock-face"><span class="clock-label">Focus</span><b id="clock">${done ? 'Done' : mmss(focus.remainingMs)}</b></span><div class="clock-bar"><i id="clockBar"></i></div></div>
+    ${done && item
+      ? progressAskHtml(item)
+      : `<div class="dial running" id="clockRing" data-testid="focus-clock">${RING}<span class="dial-face"><b id="clock">${mmss(focus.remainingMs)}</b>${pomo ? roundDotsHtml(roundsDone(focus.round || 1, false)) : ''}</span></div>`}
     <div class="next-actions">
       ${done && pomo ? `<button class="primary" data-f="break">Take a ${breakMins} min break</button>` : ''}
       ${done
-        ? `<button class="${pomo ? 'secondary' : 'primary'}" data-f="extend">Keep going, +10 min</button><button class="${pomo ? 'ghost' : 'secondary'}" data-f="stop">Stop here</button>`
-        : '<button class="secondary" data-f="extend">+10 min</button><button class="ghost" data-f="stop">Stop (still counts)</button>'}
-      ${settings.artFocus !== false && !done ? '<button type="button" class="link cover-link" data-f="cover">Focus screen</button>' : ''}
+        ? `<button class="secondary" data-f="extend">+10 min</button><button class="${pomo ? 'ghost' : 'primary'}" data-f="close">Finish</button><button hidden data-f="stop"></button>`
+        : `<button class="secondary" data-f="extend">+10 min</button><button class="ghost" data-f="stop">Stop</button>
+           ${settings.artFocus !== false ? '<button type="button" class="icon-btn cover-link" data-f="cover" aria-label="Focus screen" title="Focus screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>' : ''}`}
     </div>`;
-  el.querySelector('.next-title').textContent = focus.title;
-  if (item && item.nextStep) el.querySelector('.step-text').textContent = item.nextStep;
   momentum.wireFocusCheckIn(el);
   el.querySelector('[data-f=cover]')?.addEventListener('click', () => cover.show());
-  tickClock();
+  if (!done) tickClock();
+  paintAll(el);
   el.querySelector('[data-f=extend]').onclick = () => api.timer.extend(10);
   el.querySelector('[data-f=break]')?.addEventListener('click', async () => { focus = await api.timer.takeBreak(); await load(); });
-  el.querySelector('[data-f=stop]').onclick = async () => {
-    const id = focus.itemId;
-    focus = null;
-    askStep = id; // leave yourself a step for next time
-    const ended = await api.timer.stop();
-    momentum.celebrate('session', el);
-    await load();
-    if (ended) momentum.endCheckIn(id, ended.workedMin);
-  };
+  el.querySelector('[data-f=close]')?.addEventListener('click', () => endSession(false));
+  // Stop mid-session, or "Stop here" on the focus screen once time is up: ask how close it is.
+  el.querySelector('[data-f=stop]').onclick = () => endSession(true);
 }
 
 function tickClock() {
-  const c = $('clock'), bar = $('clockBar'), ring = $('clockRing');
+  const c = $('clock'), ring = $('clockRing');
   cover.tick();
-  if (!focus || !c || focus.finished) { if (bar) bar.style.width = '100%'; if (ring) ring.style.setProperty('--p', '100'); return; }
+  if (!focus || !c || !ring) return;
+  if (focus.finished) { ring.style.setProperty('--p', '100'); return; }
   const left = Math.max(0, focus.endsAt - Date.now());
-  const pct = Math.round((1 - left / (focus.endsAt - focus.startedAt)) * 100);
+  const pct = (1 - left / (focus.endsAt - focus.startedAt)) * 100;
   c.textContent = mmss(left);
-  bar.style.width = `${pct}%`;
-  ring.style.setProperty('--p', String(pct));
+  ring.style.setProperty('--p', pct.toFixed(2));
 }
 setInterval(tickClock, 1000);
 
 function renderNext(sections, items) {
   const el = $('next');
   if (focus) { renderFocus(el, items.find((i) => i.id === focus.itemId)); return; }
-  const started = primed && items.find((i) => i.id === primed && !i.doneAt);
-  if (started) { renderPrimed(el, started); return; }
   const asked = askStep && items.find((i) => i.id === askStep);
   if (asked) {
-    el.className = 'next fresh';
+    el.className = 'next timer fresh ended';
     const last = state.sessions.find((x) => x.itemId === asked.id && Date.now() - x.endedAt < 15 * 60000);
     const worked = last ? Math.max(1, Math.round((last.endedAt - last.startedAt) / 60000)) : null;
-    const vs = last && last.guessMin ? ` You guessed ${fmtMin(last.guessMin)}.` : '';
     const earned = last ? rhythm.earnedForSession(last.id) : [];
-    el.innerHTML = `<div class="next-label"><span>Nice, that counts</span></div>
-      <p class="next-title"></p>
-      ${worked ? `<p class="next-why worked">You worked ${fmtMin(worked)}.${vs}</p>` : ''}
-      ${earned.length ? `<p class="earned-now" data-testid="session-reward">You earned ${earned.map((r) => `<b>${esc(r.label)}</b>`).join(' and ')}. Go enjoy it.</p>` : ''}
+    el.innerHTML = `<div class="next-label"><span>${worked ? `${fmtMin(worked)} in. That counts.` : 'That counts'}</span></div>
+      ${taskLine(asked.title)}
+      ${earned.length ? `<p class="earned-now" data-testid="session-reward">You earned ${earned.map((r) => `<b>${esc(r.label)}</b>`).join(' and ')}.</p>` : ''}
       ${momentum.afterCheckInHtml(asked.id)}
-      <form class="step-form" id="stepForm" data-testid="next-step-form">
-        <label for="stepInput">What's the next tiny step? Make it something you could start in two minutes.</label>
-        <input id="stepInput" maxlength="140" placeholder="e.g. Open the session and listen to the chorus once">
-        ${last ? '<label for="feltInput">How did it feel? (optional, you\'ll see this next time)</label><input id="feltInput" maxlength="140" placeholder="e.g. Glad I started, the chorus finally works">' : ''}
-        <div class="next-actions"><button class="primary">Save step</button><button type="button" class="ghost" id="stepSkip">Skip</button></div>
-      </form>`;
-    el.querySelector('.next-title').textContent = asked.title;
-    const input = el.querySelector('#stepInput');
-    const typed = renderNext.draft && renderNext.draft.id === asked.id ? renderNext.draft.value : null;
-    input.value = typed ?? asked.nextStep ?? '';
-    input.oninput = () => { renderNext.draft = { id: asked.id, value: input.value }; };
-    momentum.wireAfterCheckIn(el, input);
-    input.focus();
-    if (typed == null) input.select();
-    el.querySelector('#stepForm').onsubmit = (e) => {
-      e.preventDefault();
-      const v = input.value;
-      const felt = el.querySelector('#feltInput')?.value.trim();
-      askStep = null;
-      renderNext.draft = null;
-      momentum.clearCheckIn();
-      act(async () => {
-        await api.updateItem(asked.id, { nextStep: v });
-        if (felt && last) await api.setFelt(last.id, felt);
-      });
-    };
-    el.querySelector('#stepSkip').onclick = () => { askStep = null; renderNext.draft = null; momentum.clearCheckIn(); render(); };
+      ${asked.doneAt ? '' : progressAskHtml(asked)}
+      <div class="next-actions"><button class="primary" data-a="askClose">Done</button></div>`;
+    // A step the check-in suggests is saved for next time in one click.
+    momentum.wireAfterCheckIn(el, { focus() {}, set value(v) { act(() => api.updateItem(asked.id, { nextStep: v })); toast(`Next time, start with: ${v}`); } });
+    paintAll(el);
+    el.querySelector('[data-a=askClose]').onclick = () => { askStep = null; momentum.clearCheckIn(); render(); };
     return;
   }
-  const [top] = suggest(notInbox(items), sections, Date.now(), opts());
-  const live = items.filter((i) => !i.doneAt).length;
-  if (!top) {
+  const { list, top } = pickable(sections, items);
+  if (primed && !list.some((i) => i.id === primed)) primed = null;
+  if (picked && !list.some((i) => i.id === picked)) picked = null;
+  const item = list.find((i) => i.id === (primed ?? picked)) || top || list[0];
+  if (!item) {
     el.className = 'next empty';
     el.innerHTML = `<div class="next-label"><span>Up next</span></div>
-      <p class="next-title">${live ? 'All caught up for today' : 'Add something to get started'}</p>
-      <p class="next-why">${live ? 'Everything has been touched or skipped today.' : 'Work, side projects, the song you keep meaning to finish. Add them below and this will tell you what to pick up.'}</p>`;
+      <p class="next-title">${items.some((i) => !i.doneAt) ? 'All caught up' : 'Add something to get started'}</p>`;
     return;
   }
-  const { item, reason } = top;
-  const sec = sections.find((s) => s.id === item.sectionId);
-  if (isStuck(item)) { renderStuck(el, item, sec); return; }
-  const welcome = isWelcomeBack(item);
-  const mins = chosenLength ?? sessionLength();
-  // A project with no first move asks for one up front: that's the part that makes starting possible.
-  const needsStep = !item.nextStep && item.kind !== 'task';
-  const music = sec && /music|song|mix/i.test(sec.name);
-  const ai = aiResult[item.id];
-  const cueLine = item.cue || item.cueTime ? '<p class="cue-line">When: <span class="cue-text"></span></p>' : '';
-  el.className = `next ${welcome ? 'welcome' : freshness(item)}`;
-  const cur = momentum.currentStep(item);
-  el.innerHTML = `<div class="next-label"><span>${welcome ? 'Welcome back' : momentum.look().label}</span>${item.music && momentumSettings(settings).playlist ? '<span class="music-on" title="Your playlist opens when you start" data-testid="music-on">♪ Playlist</span>' : ''}${item.work ? `<span class="work-on" data-testid="work-on" title="Start opens ${esc(item.work)}">↗ ${esc(workName(item.work))}</span>` : ''}<span class="chip"></span></div>
-    <p class="next-title"></p>
-    <p class="next-why"></p>
-    ${cueLine}
-    ${feltHtml(item, sec)}
-    <div class="step${needsStep ? ' ask' : ''}" data-step>${item.nextStep
-      ? `<span class="step-label">Start with</span><span class="step-text"></span>${cur ? '<button class="link" data-a="tickStep" aria-label="Tick off this step">Done</button>' : ''}<button class="link" data-a="editStep">Change</button>`
-      : needsStep
-        ? `<form class="step-ask"><label for="firstStep">${welcome ? "What's the smallest way back in?" : "First, what's a 2-minute first move?"}</label>
-            <div class="step-inline"><input id="firstStep" maxlength="140" placeholder="${music ? 'e.g. Open the session. That&#39;s it.' : 'Something you could start in two minutes'}"><button class="btn-sm primary">Save</button></div>
-            ${music ? '<button type="button" class="chip-btn" data-a="useMusic">Open the session. That&#39;s it.</button>' : ''}</form>`
-        : '<button class="link" data-a="editStep">+ Add a tiny first step</button>'}
-      ${item.kind !== 'task' ? '<button type="button" class="link ai-link" data-a="ai">Break it down for me</button>' : ''}</div>
-    ${ai ? aiHtml(ai) : ''}
-    ${momentum.upNextProgressHtml(item)}
-    ${settings.showGuess ? `<div class="next-meter"><span class="guess" role="group" aria-label="Optional: guess how long this takes"><span>Guess</span>${GUESSES.map(([m, l]) => `<button type="button" class="chip-btn" data-guess="${m}" aria-pressed="${guess === m}">${l}</button>`).join('')}</span></div>` : ''}
-    <div class="next-actions">
-      <button class="primary" data-a="start">Start ${mins} min</button>
-      <button class="secondary" data-a="touch">${item.kind === 'task' ? 'Done' : 'Did it today'}</button>
-      <button class="ghost" data-a="pass" title="Show the next suggestion. This one comes back in a few hours.">Not now</button>
-      ${chosenLength ? '' : timerPickHtml()}
-    </div>`;
-  el.querySelector('.chip').textContent = sec ? sec.name : '';
-  el.querySelector('.next-title').textContent = item.title;
-  el.querySelector('.next-why').textContent = welcome ? 'No catching up needed. Just one small way back in.' : reason;
-  if (cueLine) el.querySelector('.cue-text').textContent = [item.cue, timeLabel(item.cueTime)].filter(Boolean).join(' · ');
-  if (item.nextStep) el.querySelector('.step-text').textContent = item.nextStep;
-  const saveStep = (text) => act(() => api.updateItem(item.id, { nextStep: text }));
-  el.querySelector('.step-ask')?.addEventListener('submit', (e) => { e.preventDefault(); const t = e.target.querySelector('input').value.trim(); if (t) saveStep(t); });
-  el.querySelector('[data-a=useMusic]')?.addEventListener('click', () => saveStep("Open the session. That's it."));
-  const editStep = () => {
-    const box = el.querySelector('[data-step]');
-    box.innerHTML = '<form class="step-inline"><input maxlength="140" aria-label="Next tiny step" placeholder="Something you could start in two minutes"><button class="btn-sm primary">Save</button></form>';
-    const inp = box.querySelector('input');
-    inp.value = item.nextStep || '';
-    inp.focus();
-    box.querySelector('form').onsubmit = (e) => { e.preventDefault(); saveStep(inp.value); };
-    inp.onkeydown = (e) => { if (e.key === 'Escape') render(); };
+  el.className = `next timer mode-${momentum.look().mode}${primed ? ' primed fresh' : ''}`;
+  el.innerHTML = `<div class="next-label"><span>${primed ? 'You started it' : isWelcomeBack(item) ? 'Welcome back' : momentum.look().label}</span></div>
+    ${taskPickHtml(list, item, top)}
+    <div class="dial" id="clockRing">${RING}${timePickHtml()}</div>
+    <div class="next-actions"><button class="primary go" data-a="start">Start</button></div>`;
+  el.querySelector('#taskPick').onchange = (e) => { picked = Number(e.target.value); primed = null; render(); };
+  el.querySelector('#timePick').onchange = (e) => {
+    const v = e.target.value;
+    if (v === 'pomo') { if (!settings.pomodoro) saveGeneral('pomodoro', true); return; }
+    focusMinutes = Number(v);
+    chosenLength = null;
+    saveGeneral('focusMinutes', focusMinutes);
+    if (settings.pomodoro) saveGeneral('pomodoro', false); else render();
   };
-  el.querySelector('[data-a=editStep]')?.addEventListener('click', editStep);
-  el.querySelector('[data-a=tickStep]')?.addEventListener('click', (e) => momentum.toggleStep(cur.id, true, e.currentTarget));
-  momentum.sizeBars(el);
-  if (stepEditFor === item.id) { stepEditFor = null; if (item.nextStep) editStep(); }
-  el.querySelector('[data-a=ai]')?.addEventListener('click', () => askAi(item, sec));
-  wireAi(el, item, sec, saveStep);
-  el.querySelectorAll('[data-guess]').forEach((b) => { b.onclick = () => { const m = Number(b.dataset.guess); guess = guess === m ? null : m; render(); }; });
-  el.querySelector('[data-a=touch]').onclick = (e) => { if (item.kind !== 'task') askStep = item.id; touch(item, e.currentTarget); };
-  el.querySelector('[data-a=start]').onclick = () => startFocus(item, mins, guess);
-  el.querySelector('[data-a=pass]').onclick = async () => {
-    const skipId = await api.skip(item.id);
-    await load();
-    // Not now = a few hours. The toast offers the longer "rest of today" without a second button on the card.
-    const prev = item.snoozedUntil ?? null;
-    toast(`Passed on ${item.title} for a few hours`, () => api.unskip(skipId), ['Not today', () => {
-      act(async () => { await api.unskip(skipId); await api.updateItem(item.id, { snoozedUntil: dayKey() }); });
-      toast(`${item.title} is off until tomorrow`, () => api.updateItem(item.id, { snoozedUntil: prev }));
-    }]);
-  };
-}
-
-$('next').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-timer]');
-  if (!b) return;
-  const on = b.dataset.timer === 'pomo';
-  if (on !== !!settings.pomodoro) saveGeneral('pomodoro', on);
-});
-
-/**
- * Your own words on how a session on this felt, played back when you're about to start, so the
- * good part is in view before the hard part. Personal projects only: it's there for the ones that slip.
- */
-function feltHtml(item, sec) {
-  if (!item || isWorkSection(sec)) return '';
-  const felt = lastFelt(item, state.sessions || [], state.items);
-  return felt ? `<p class="ev-felt" data-testid="felt-replay">Last time you wrote: <q>${esc(felt)}</q></p>` : '';
-}
-
-/** Started from its card: the link is open, so offer the timer while the start is fresh. */
-function renderPrimed(el, item) {
-  const mins = sessionLength();
-  el.className = 'next primed fresh';
-  el.innerHTML = `<div class="next-label"><span>You started it</span><span class="chip">Ongoing</span></div>
-    <p class="next-title"></p>
-    ${feltHtml(item, state.sections.find((x) => x.id === item.sectionId))}
-    <p class="next-why">${settings.pomodoro ? 'One round of 25, then a break. Stopping early still counts.' : `Give it ${mins} minutes. Stopping early still counts.`}</p>
-    <div class="next-actions">
-      <button class="primary" data-a="primedGo">${settings.pomodoro ? 'Start round 1 · 25 min' : `Focus ${mins} min`}</button>
-      <button class="ghost" data-a="primedNo">No timer</button>
-      ${timerPickHtml()}
-    </div>`;
-  el.querySelector('.next-title').textContent = item.title;
-  el.querySelector('[data-a=primedGo]').onclick = () => { primed = null; startFocus(item, mins); };
-  el.querySelector('[data-a=primedNo]').onclick = () => { primed = null; render(); };
+  el.querySelector('[data-a=start]').onclick = () => { picked = null; startFocus(item, settings.pomodoro ? 25 : plainLength()); };
 }
 
 /** Start a focus session on an item. Starting counts as working on it today. */
 async function startFocus(item, mins, g = null) {
-  guess = null;
+
   chosenLength = null;
   primed = null;
   const counted = startInfo().today;
@@ -620,47 +548,6 @@ async function startFocus(item, mins, g = null) {
   const win = startWinLine(counted);
   if (win) { momentum.celebrate('session'); toast(win); }
   momentum.beginCheckIn(item, mins);
-}
-
-/** Passed on three times: ask once what's in the way, and offer a fix for each answer. */
-function renderStuck(el, item, sec) {
-  el.className = 'next stuck';
-  el.innerHTML = `<div class="next-label"><span>Up next</span><span class="chip"></span></div>
-    <p class="next-title"></p>
-    <p class="next-why">This one keeps sliding, which happens. What would make it easier?</p>
-    <div class="stuck-why" role="group" aria-label="What's in the way">${STUCK_REASONS.map(([k, l]) => `<button type="button" class="chip-btn" data-stuck="${k}">${esc(l)}</button>`).join('')}</div>
-    <div class="next-actions"><button type="button" class="ghost" data-stuck="dismissed">Show it anyway</button></div>`;
-  el.querySelector('.chip').textContent = sec ? sec.name : '';
-  el.querySelector('.next-title').textContent = item.title;
-  el.querySelectorAll('[data-stuck]').forEach((b) => {
-    b.onclick = async () => {
-      const why = b.dataset.stuck;
-      if (why === 'notnow') {
-        const until = dayKey(Date.now() + NOT_NOW_DAYS * 86400000);
-        const prev = item.snoozedUntil ?? null;
-        await act(() => api.markStuck(item.id, 'notnow', until));
-        toast(`${item.title} is resting for ${NOT_NOW_DAYS} days. No penalty.`, () => api.updateItem(item.id, { snoozedUntil: prev }));
-        return;
-      }
-      await act(() => api.markStuck(item.id, why));
-      if (why === 'big' || why === 'unclear') {
-        if (aiReady && item.kind !== 'task') { askAi(item, sec); toast('Asking for a smaller first move.'); }
-        else {
-          // Free route: open the step to shrink it, with starter moves (and Ask Claude) underneath.
-          stepEditFor = item.id;
-          if (item.kind !== 'task') askAi(item, sec); else render();
-          toast('Make the first step so small it feels silly.');
-        }
-      }
-      if (why === 'boring') {
-        chosenLength = 5;
-        // Music pairing: a dull one gets your playlist when it starts.
-        if (momentumSettings(settings).playlist && !item.music) await act(() => api.updateItem(item.id, { music: true }));
-        else render();
-        toast(`Make it a race: 5 minutes${momentumSettings(settings).playlist ? ' with your playlist on' : ''}, then you are free to stop.`);
-      }
-    };
-  });
 }
 
 function aiHtml(r) {
@@ -942,12 +829,7 @@ function renderSections(sections, items) {
   const r = document.querySelector('[data-rename]');
   if (r) { r.focus(); r.select(); }
   markDropped();
-}
-
-/** A short name for a project's work: the file or folder name, or the site for a link. */
-function workName(w) {
-  if (/^https?:\/\//i.test(w)) { try { return new URL(w).hostname.replace(/^www\./, ''); } catch { return w; } }
-  return String(w).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || w;
+  paintAll($('sections'));
 }
 
 // Ongoing rows come first; each card's meter says where it stands, so there are no group labels.
@@ -987,27 +869,41 @@ function reopen(item) {
   toast(`Reopened ${item.title}`, () => api.updateItem(item.id, { doneAt: item.doneAt }));
 }
 
-/** New / Ongoing / Finished, one click each, on every card that isn't a routine. */
-const STAGES = [['todo', 'new', 'New'], ['doing', 'ongoing', 'Ongoing'], ['done', 'finished', 'Finished']];
-function meterHtml(i) {
-  const cur = rowState(i);
-  return `<div class="meter" role="radiogroup" aria-label="Progress of ${esc(i.title)}" data-testid="meter" data-at="${cur}">${STAGES.map(([k, v, l]) =>
-    `<button type="button" role="radio" aria-checked="${k === cur}" data-a="stage" data-stage="${v}">${l}</button>`).join('')}</div>`;
-}
+/* ---------- the progress bar ----------
+   Every card that isn't a routine has one under its name: drag the handle toward the green as it
+   gets closer to done, and let go in the green to finish it. The same bar comes up when a timer ends. */
 
-function setStage(item, stage, anchor) {
-  if (stage === 'finished') { if (item.kind === 'task') touch(item, anchor); else finish(item); return; }
-  if (rowState(item) === (stage === 'new' ? 'todo' : 'doing')) return;
-  const before = { stage: item.stage ?? null, stageAt: item.stageAt ?? null };
-  act(() => api.updateItem(item.id, { stage, stageAt: Date.now() }));
-  toast(`${item.title}: ${stage === 'new' ? 'New' : 'Ongoing'}`, () => api.updateItem(item.id, before));
-}
+/** A card's progress as the bar shows it: a card already under way starts a little past the start. */
+const cardProgress = (i) => progressOf(i, rowState(i) === 'doing');
 
+const bars = installProgress({ onCommit: (id, v, el) => setProgress(id, v, el) });
+
+function setProgress(id, v, el) {
+  const item = state.items.find((i) => i.id === id);
+  if (!item) return;
+  const where = el?.dataset.where;
+  const refocus = () => document.querySelector(`.prog[data-id="${id}"][data-where="${where}"]`)?.focus({ preventScroll: true });
+  if (v === cardProgress(item) || (v >= GREEN && item.doneAt)) { if (renderAfterDrag) { renderAfterDrag = false; render(); } return; }
+  const { done, fields } = progressUpdate(item, v);
+  const before = { progress: item.progress ?? null, stage: item.stage ?? null, stageAt: item.stageAt ?? null };
+  if (!done) { act(() => api.updateItem(item.id, fields)).then(refocus); return; }
+  if (openItem === item.id) openItem = null;
+  momentum.celebrate('touch', el);
+  if (item.kind === 'task') {
+    act(async () => { await api.touch(item.id); await api.updateItem(item.id, fields); });
+    toast(`Done: ${item.title}`, async () => { await api.untouchToday(item.id); await api.updateItem(item.id, before); });
+  } else {
+    act(() => api.updateItem(item.id, { ...fields, doneAt: Date.now() }));
+    toast(`Finished: ${item.title}`, () => api.updateItem(item.id, { ...before, doneAt: null }));
+  }
+  // Finished from the end-of-timer bar: the session is done too.
+  if (where === 'focus' && focus && focus.itemId === item.id) endSession();
+}
 
 /**
- * A task card. Collapsed: title, due date, status (New / Ongoing / Finished) and the square Start
- * button, which opens the task's link and moves it to Ongoing. Open: title, description, due date,
- * what Start opens, and Delete. Nothing else: the card grows from here only as it earns it.
+ * A task card. Collapsed: its name with the progress bar under it, the due date and the square
+ * Start button, which opens the task's link and moves it to Ongoing. Open: title, due date,
+ * what Start opens, and Delete. (The description field left on 2026-12-08; it stays in the database.) Nothing else: the card grows from here only as it earns it.
  * Routines (repeat days) keep their own card until the week view takes them over.
  */
 function rowHtml(i, sections) {
@@ -1016,16 +912,14 @@ function rowHtml(i, sections) {
   const open = openItem === i.id;
   // Focus (from the weekly review) and parked stay quiet marks on the row, not fields on the card.
   const marks = [i.priority && 'priority', isFocus(i) && 'focus', i.parked && 'parked'].filter(Boolean).join(' ');
-  let h = `<div class="row task-card${open ? ' open' : ''}" data-testid="item-row" data-id="${i.id}" data-f="${freshness(i)}"${due ? ` data-due="${due.state}"` : ''}${marks ? ` data-marks="${marks}"` : ''}>
+  let h = `<div class="row task-card${open ? ' open' : ''}" data-testid="item-row" data-id="${i.id}" data-state="${rowState(i)}" data-f="${freshness(i)}"${due ? ` data-due="${due.state}"` : ''}${marks ? ` data-marks="${marks}"` : ''}>
     ${grip(`Drag to reorder ${esc(i.title)}`)}<span class="dot"></span>
-    <button type="button" class="title" data-a="open" aria-expanded="${open}">${esc(i.title)}</button>
+    <div class="card-main"><button type="button" class="title" data-a="open" aria-expanded="${open}">${esc(i.title)}</button>${progressHtml(i, cardProgress(i))}</div>
     ${due ? `<span class="due-chip" data-testid="due" title="${due.state === 'overdue' ? 'Carried over, still here when you are. Was due' : 'Due'} ${esc(due.full)}">${esc(due.text)}</span>` : '<span class="due-chip none"></span>'}
-    ${meterHtml(i)}
     <button type="button" class="start-sq" data-a="start" data-testid="start-task" aria-label="Start ${esc(i.title)}" title="${i.work ? `Start: opens ${esc(linkName(i.work))} and moves it to Ongoing` : 'Start: moves it to Ongoing (add a link to open it too)'}">${START_ICON}</button>`;
   if (open) {
     h += `<div class="edit task-edit" data-testid="task-edit">
       <label class="fld"><span>Title</span><input data-f="title" value="${esc(i.title)}"></label>
-      <label class="fld"><span>Description</span><textarea data-f="description" rows="3" placeholder="Notes, ideas, anything">${esc(i.description || '')}</textarea></label>
       <div class="fld-row">
         <label class="fld"><span>Due</span><input type="datetime-local" data-f="due" value="${esc(i.due || '')}"></label>
         <div class="fld grow"><label for="work-${i.id}">Start opens</label><div class="work-edit"><input id="work-${i.id}" data-f="work" value="${esc(i.work || '')}" placeholder="A link, file or folder"><button type="button" class="small" data-a="pickWork" title="Choose a file">Choose…</button></div></div>
@@ -1047,7 +941,7 @@ function goalPick(i) {
 /**
  * A repeating card (Mix Monday, the weigh-in): the same simple card, with when it comes round
  * in place of a due date and a tick for this time in place of the status. Start opens its link
- * without ticking it off. Open: title, description, the days and time it repeats on, what Start
+ * without ticking it off. Open: title, the days and time it repeats on, what Start
  * opens, its steps (they reopen every time it comes round), and Delete.
  */
 function routineRowHtml(i) {
@@ -1066,7 +960,6 @@ function routineRowHtml(i) {
   if (open) {
     h += `<div class="edit task-edit" data-testid="task-edit">
       <label class="fld"><span>Title</span><input data-f="title" value="${esc(i.title)}"></label>
-      <label class="fld"><span>Description</span><textarea data-f="description" rows="2" placeholder="Notes, ideas, anything">${esc(i.description || '')}</textarea></label>
       <div class="fld-row">
         <div class="fld"><span id="rep-${i.id}">Repeats on</span><div class="days" role="group" aria-label="Repeat on">${daysHtml(repeatDays(i))}</div></div>
         <label class="fld"><span>Time</span><input type="time" data-f="cueTime" value="${esc(i.cueTime || '')}" aria-label="Time"></label>
@@ -1431,7 +1324,6 @@ $('sections').addEventListener('click', (e) => {
     case 'open': openItem = openItem === item.id ? null : item.id; render(); break;
     case 'priority': act(() => api.updateItem(item.id, { priority: item.priority ? 0 : 1 })); break;
     case 'finish': finish(item); break;
-    case 'stage': setStage(item, a.dataset.stage, a); break;
     case 'saveTemplate': templatesUi.saveFrom(item); break;
     case 'pickWork': api.pickWork().then((w) => { if (w) act(() => api.updateItem(item.id, { work: w })); }); break;
     case 'park': act(() => api.updateItem(item.id, { parked: !item.parked })); toast(item.parked ? `Unparked ${item.title}` : `Parked ${item.title}. It won't be suggested.`); break;
@@ -1496,7 +1388,7 @@ $('sections').addEventListener('change', (e) => {
   if (f === 'music') { act(() => api.updateItem(Number(row.dataset.id), { music: e.target.checked })); return; }
   let v = e.target.value.trim();
   if (f === 'aimId') { act(() => api.updateItem(Number(row.dataset.id), { aimId: v ? Number(v) : null })); return; }
-  if (f === 'nextStep' || f === 'cue' || f === 'cueTime' || f === 'work' || f === 'description' || f === 'due') { act(() => api.updateItem(Number(row.dataset.id), { [f]: v })); return; }
+  if (f === 'nextStep' || f === 'cue' || f === 'cueTime' || f === 'work' || f === 'due') { act(() => api.updateItem(Number(row.dataset.id), { [f]: v })); return; }
   if (!v) return;
   if (f === 'sectionId') v = Number(v);
   const id = Number(row.dataset.id);
@@ -1549,7 +1441,6 @@ $('settings').addEventListener('click', (e) => {
 function renderGeneral() {
   $('stStrip').checked = settings.strip !== false;
   $('stEnergy').checked = !!settings.showEnergy;
-  $('stGuess').checked = !!settings.showGuess;
   $('stPomo').checked = !!settings.pomodoro;
   $('stArt').checked = settings.artFocus !== false;
   document.querySelector('[aria-label="Focus length in minutes"]').classList.toggle('off', !!settings.pomodoro);
@@ -1573,7 +1464,6 @@ async function saveGeneral(key, value) {
 }
 $('stStrip').onchange = (e) => saveGeneral('strip', e.target.checked);
 $('stEnergy').onchange = (e) => saveGeneral('showEnergy', e.target.checked);
-$('stGuess').onchange = (e) => saveGeneral('showGuess', e.target.checked);
 $('stPomo').onchange = (e) => saveGeneral('pomodoro', e.target.checked);
 $('stArt').onchange = (e) => saveGeneral('artFocus', e.target.checked);
 $('stCapture').onclick = () => { closeSettings(); api.openCapture(); };

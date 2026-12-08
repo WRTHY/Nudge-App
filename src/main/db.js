@@ -237,6 +237,11 @@ const MIGRATIONS = [
    );
    CREATE UNIQUE INDEX starts_gid ON starts(gid);
    CREATE INDEX starts_day ON starts(day);`,
+  // 19: the progress bar on each card (2026-12-08): how close you think it is to done, 0-100, dragged
+  // on the card or set when a timer ends. Null means never set. The card's description field left the
+  // screen the same day; items.description stays, untouched, so nothing written is lost and a PC on an
+  // older Nudge still syncs it.
+  `ALTER TABLE items ADD COLUMN progress INTEGER;`,
 ];
 
 /** The weekly mix's steps, in order, and when it comes out. */
@@ -294,6 +299,8 @@ const cleanDue = (v) => {
   return `${m[1]}T${m[2] != null ? `${m[2].padStart(2, '0')}:${m[3]}` : '09:00'}`;
 };
 const cleanDescription = (v) => { const t = String(v ?? '').replace(/\r\n/g, '\n').trim(); return t ? t.slice(0, 4000) : null; };
+/** A card's progress: a whole number 0-100, or null. */
+const cleanProgress = (v) => { if (v == null || v === '') return null; const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : null; };
 const cleanWork = (v) => { const t = String(v ?? '').trim().replace(/^"(.*)"$/, '$1').trim(); return t ? t.slice(0, 500) : null; };
 
 /** A template's trigger: one lowercase word, letters, digits and dashes. */
@@ -546,7 +553,7 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         SELECT i.id, i.section_id AS sectionId, i.title, i.kind, i.priority,
                i.created_at AS createdAt, i.done_at AS doneAt, i.snoozed_until AS snoozedUntil,
                i.repeat_days AS repeatDays, i.next_step AS nextStep, i.position,
-               i.cue, i.cue_time AS cueTime, i.focus_week AS focusWeek, i.parked, i.music, i.work, i.template_id AS templateId, i.stage, i.stage_at AS stageAt, i.description, i.due, i.aim_id AS aimId,
+               i.cue, i.cue_time AS cueTime, i.focus_week AS focusWeek, i.parked, i.music, i.work, i.template_id AS templateId, i.stage, i.stage_at AS stageAt, i.description, i.due, i.aim_id AS aimId, i.progress,
                (SELECT MAX(at) FROM skips k WHERE k.item_id = i.id) AS lastSkipped,
                (SELECT MAX(at) FROM stuck k WHERE k.item_id = i.id) AS lastStuck,
                (SELECT COUNT(*) FROM skips k WHERE k.item_id = i.id AND k.at > ?) AS skips14,
@@ -966,10 +973,11 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
       });
     },
     updateItem(id, fields) {
-      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at', repeatDays: 'repeat_days', nextStep: 'next_step', cue: 'cue', cueTime: 'cue_time', focusWeek: 'focus_week', parked: 'parked', music: 'music', work: 'work', stage: 'stage', stageAt: 'stage_at', description: 'description', due: 'due', aimId: 'aim_id' };
+      const allowed = { title: 'title', sectionId: 'section_id', kind: 'kind', priority: 'priority', snoozedUntil: 'snoozed_until', doneAt: 'done_at', repeatDays: 'repeat_days', nextStep: 'next_step', cue: 'cue', cueTime: 'cue_time', focusWeek: 'focus_week', parked: 'parked', music: 'music', work: 'work', stage: 'stage', stageAt: 'stage_at', description: 'description', due: 'due', aimId: 'aim_id', progress: 'progress' };
       if ('aimId' in fields) fields = { ...fields, aimId: numOrNull(fields.aimId) };
       if ('description' in fields) fields = { ...fields, description: cleanDescription(fields.description) };
       if ('due' in fields) fields = { ...fields, due: cleanDue(fields.due) };
+      if ('progress' in fields) fields = { ...fields, progress: cleanProgress(fields.progress) };
       if ('stage' in fields) fields = { ...fields, stage: ['new', 'ongoing'].includes(fields.stage) ? fields.stage : null };
       if ('stageAt' in fields) fields = { ...fields, stageAt: numOrNull(fields.stageAt) };
       if ('parked' in fields) fields = { ...fields, parked: fields.parked ? 1 : 0 };
@@ -1018,9 +1026,9 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
     restoreItem(item, touches, steps) {
       // used by Undo after a delete
       tx(() => {
-        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days, next_step, cue, cue_time, focus_week, parked, music, work, template_id, stage, stage_at, description, due, aim_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null, item.nextStep ?? null, item.cue ?? null, item.cueTime ?? null, item.focusWeek ?? null, item.parked ? 1 : 0, item.music ? 1 : 0, cleanWork(item.work), numOrNull(item.templateId), ['new', 'ongoing'].includes(item.stage) ? item.stage : null, numOrNull(item.stageAt), cleanDescription(item.description), cleanDue(item.due), one('SELECT id FROM aims WHERE id = ?', [numOrNull(item.aimId)])?.id ?? null]);
+        run(`INSERT INTO items (id, section_id, title, kind, priority, created_at, done_at, snoozed_until, repeat_days, next_step, cue, cue_time, focus_week, parked, music, work, template_id, stage, stage_at, description, due, aim_id, progress)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [item.id, item.sectionId, item.title, item.kind, item.priority, item.createdAt, item.doneAt ?? null, item.snoozedUntil ?? null, item.repeatDays ?? null, item.nextStep ?? null, item.cue ?? null, item.cueTime ?? null, item.focusWeek ?? null, item.parked ? 1 : 0, item.music ? 1 : 0, cleanWork(item.work), numOrNull(item.templateId), ['new', 'ongoing'].includes(item.stage) ? item.stage : null, numOrNull(item.stageAt), cleanDescription(item.description), cleanDue(item.due), one('SELECT id FROM aims WHERE id = ?', [numOrNull(item.aimId)])?.id ?? null, cleanProgress(item.progress)]);
         for (const t of touches || []) run('INSERT INTO touches (item_id, day, at) VALUES (?, ?, ?)', [item.id, t.day, t.at]);
         for (const st of steps || []) {
           run('INSERT INTO steps (id, item_id, title, milestone, position, done_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',

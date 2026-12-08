@@ -18,6 +18,16 @@ export class EveningLaunch {
   energy(level: 'Low' | 'OK' | 'Charged') { return this.root.getByRole('radiogroup', { name: 'Energy tonight' }).getByRole('button', { name: level, exact: true }); }
   async start() { await this.root.getByRole('button', { name: /^Start \d+ min$/ }).click(); }
   async notTonight() { await this.button('Not tonight').click(); }
+
+  /** "Break it down": starter moves (or Claude's steps with a key), with Ask Claude by copy and paste. */
+  get aiSteps() { return this.root.getByTestId('ai-steps'); }
+  aiStep(index: number) { return this.aiSteps.locator('li').nth(index); }
+  get askClaude() { return this.aiSteps.getByTestId('ask-claude'); }
+  async breakItDown() { await this.button('Break it down').click(); }
+  async pasteClaudeReply(text: string) {
+    await this.askClaude.getByLabel("Paste Claude's reply").fill(text);
+    await this.askClaude.getByRole('button', { name: 'Turn into steps' }).click();
+  }
 }
 
 /** The wind-down card: what moved today, a journal line and tomorrow's first step. */

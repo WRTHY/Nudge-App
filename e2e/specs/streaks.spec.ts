@@ -105,8 +105,9 @@ test.describe('kind by design', () => {
     s.touchOn(song, [3]);
   }));
 
-  test('Up next plays back how it felt last time, before you start', async ({ nudge }) => {
-    await nudge.upNext.expectSuggesting('Finish the chorus');
-    await expect(nudge.page.getByTestId('up-next').getByTestId('felt-replay')).toHaveText('Last time you wrote: Glad I started, the chorus finally works');
+  test.use({ settings: { launch: true, projectTime: '04:00' } });
+  test('the evening card plays back how it felt last time, before you start', async ({ nudge }) => {
+    await expect(nudge.launch.item).toHaveText('Finish the chorus');
+    await expect(nudge.launch.felt).toHaveText('Last time you wrote: Glad I started, the chorus finally works');
   });
 });

@@ -102,8 +102,7 @@ test.describe('weekly review', () => {
     await expect(nudge.page.locator('#view-today')).toBeVisible();
 
     await nudge.upNext.expectSuggesting('Website');
-    await expect(nudge.upNext.reason).toContainText("this week's focus projects");
-    await expect(nudge.upNext.firstStep).toHaveText('Sketch the home page');
+    expect(await nudge.sections.nextStep('Website')).toBe('Sketch the home page');
     await expect(nudge.sections.row('Website')).toHaveAttribute('data-marks', 'focus');
     await expect(nudge.sections.row('Old podcast idea')).toHaveAttribute('data-marks', 'parked');
   });
@@ -135,41 +134,11 @@ test.describe('rewards', () => {
   });
 });
 
-test.describe('stuck', () => {
-  test.use(withData((s) => {
-    s.withoutStarterRoutine();
-    const song = s.item('Finish the song', { section: 'Music' });
-    s.touchOn(song, [10]).touchOn(s.item('Website', { section: 'Personal' }), [4]);
-    // Three passes, the last one long enough ago that it's back on Up next.
-    s.on(3).skip(song).on(2).skip(song).on(1).skip(song).on(0);
-  }));
-
-  test('after three passes, asks what is in the way; Not now rests it for a few days', async ({ nudge }) => {
-    await expect(nudge.upNext.title).toHaveText('Finish the song');
-    await expect(nudge.upNext.reason).toHaveText('This one keeps sliding, which happens. What would make it easier?');
-    await nudge.upNext.button('Not now').click();
-    await nudge.toast.expectMessage('Finish the song is resting for 3 days. No penalty.');
-    await nudge.upNext.expectSuggesting('Website');
-  });
-
-  test('Too big, without the AI helper, opens the first step to make it smaller', async ({ nudge }) => {
-    await nudge.upNext.button('Too big').click();
-    await expect(nudge.upNext.root.getByLabel('Next tiny step')).toBeFocused();
-    await nudge.toast.expectMessage('Make the first step so small it feels silly.');
-  });
-
-  test('Boring turns it into a 5-minute race', async ({ nudge }) => {
-    await nudge.upNext.button('Boring').click();
-    await expect(nudge.upNext.startButton).toHaveText('Start 5 min');
-  });
-});
-
 test.describe('welcome back', () => {
   test.use(withData((s) => { s.withoutStarterRoutine(); s.touchOn(s.item('Finish the song', { section: 'Music', nextStep: null }), [20]); }));
 
   test('a dropped project comes back as a fresh start, not a guilt count', async ({ nudge }) => {
     await expect(nudge.upNext.root.locator('.next-label')).toContainText('Welcome back');
-    await expect(nudge.upNext.reason).toHaveText('No catching up needed. Just one small way back in.');
-    await expect(nudge.upNext.root.getByLabel("What's the smallest way back in?")).toBeVisible();
+    await expect(nudge.upNext.title).toHaveText('Finish the song');
   });
 });
