@@ -47,7 +47,7 @@ export function createHorizon(deps) {
     const journal = new Map(data.journal.map((j) => [j.week, j]));
     const weeks = yearWeeks(year);
     el.innerHTML = `
-      <div class="trend-head" data-bento="side"><h2>${year}</h2>
+      <div class="trend-head" data-bento="side"><h2>Year</h2>
         <select class="field" id="yearPick" aria-label="Year">${years.map((y) => `<option${y === year ? ' selected' : ''}>${y}</option>`).join('')}</select></div>
       ${picked ? dayHtml(picked, idx.get(picked), journal.get(weekOf(picked))) : ''}
       <section class="panel year-grid" data-testid="year-grid" data-bento="side">

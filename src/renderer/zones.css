@@ -223,7 +223,8 @@ h1 {
 .area .s1 { stop-color: var(--violet-1); stop-opacity: 0; }
 .area .fill { fill: url(#areaFill); }
 .area .stroke { fill: none; stroke: light-dark(var(--violet-2), #c4b5fd); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.area .now { fill: var(--orchid); stroke: light-dark(#fffaf0, #1d1f29); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.area svg { display: block; width: 100%; height: 100%; }
+.area .now { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--orchid); box-shadow: 0 0 0 2px light-dark(#fffaf0, #1d1f29); }
 
 .tile-streak, .tile-ring { min-height: 118px; }
 .tile-count b { margin-top: 0; }

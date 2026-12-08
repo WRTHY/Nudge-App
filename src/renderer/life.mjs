@@ -266,12 +266,12 @@ export function createLife({ api, getProjects, toast, trendsExtra = () => '', we
 
     const ms = data.journal.filter((j) => j.milestone && j.week.startsWith(String(year))).reverse();
     const timeline = `<section class="panel"><h3>Milestones in ${year}</h3>
-      ${ms.length ? `<ul class="timeline">${ms.map((j) => `<li><time>${shortDate(j.week)}</time><span>${esc(j.milestone).replace(/\n/g, '<br>')}</span></li>`).join('')}</ul>` : '<p class="empty-state">Nothing yet. Add one from Review.</p>'}</section>`;
+      ${ms.length ? `<ul class="timeline">${ms.map((j) => `<li><time>${shortDate(j.week)}</time><span>${esc(j.milestone).replace(/\n/g, '<br>')}</span></li>`).join('')}</ul>` : '<p class="empty-state">Nothing yet. Add one in this week&rsquo;s Journal.</p>'}</section>`;
 
     el.innerHTML = `
       <div class="trend-head"><h2>Trends</h2>
         <select class="field" id="trendYear" aria-label="Year">${years.map((y) => `<option${y === year ? ' selected' : ''}>${y}</option>`).join('')}</select></div>
-      ${trendsExtra()}${routineCard}${groupCards}${cards || '<section class="panel"><p class="empty-state">Add a measurement on Review, type one into the add box (&ldquo;ran 3 mi&rdquo;), or import your Year Calendar from Settings → Data, and your trends will show up here.</p></section>'}
+      ${trendsExtra()}${routineCard}${groupCards}${cards}
       ${heat}${timeline}`;
     applyWidths(el);
     el.querySelector('#trendYear').onchange = (e) => { year = Number(e.target.value); renderTrends(el); };
