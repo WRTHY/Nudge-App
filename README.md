@@ -58,6 +58,19 @@ The weights live in [`src/renderer/scoring.mjs`](src/renderer/scoring.mjs) if yo
 
 ## Sync between PCs
 
+There are two ways, and you can use both at once.
+
+### Instant sync (a relay)
+
+Changes reach your other PCs within a second, pushed rather than picked up. It runs through a tiny relay you deploy once to your own free Cloudflare account ([`relay/`](relay/README.md) has the steps; the free plan is far more than one person needs and never bills).
+
+1. On the first PC: **Settings → Data → Instant sync**, paste your relay address (like `https://nudge-sync.you.workers.dev`) and press **Turn on**. Nudge makes a secret sync code.
+2. Press **Copy sync link** and paste it into the same box on your other PC. The link is the address plus `#` and the code.
+
+Everything is gzipped and encrypted (AES-256-GCM) on the PC before it leaves, with a key made from the sync code. The code sits after the `#`, which is never sent to the relay, so the relay only stores and forwards blobs it can't read. Keep the link private: anyone with it can read your data. Offline, changes wait on the PC and go up when the relay is back. The merge is the same one folder sync uses (below), so the two can run side by side. The client is [`src/main/relay.js`](src/main/relay.js).
+
+### Folder sync
+
 **Settings → Data → Choose sync folder…** keeps Nudge the same on each of your PCs through a folder they all share: OneDrive (Windows' default), Dropbox, Google Drive, a network drive. It's free; nothing goes to any server of ours. Pick the same folder on each PC. A fresh install takes the synced copy straight away; a PC that already has its own history asks whether to **merge both** or **use the synced copy** (a backup of the PC's database goes to `backups\` in the data folder first).
 
 - Nudge keeps a `Nudge Sync` folder inside the one you pick, with one file per PC in `devices\`. Each PC only ever writes its own file, so the cloud drive never sees two PCs writing the same file and never makes "conflicted copy" files.
@@ -283,7 +296,8 @@ src/main/updater.js     Update checks (electron-updater for the installer, a rel
 src/main/ai.js          Optional AI helper: request, response parsing, encrypted key storage
 src/main/preload.js     The bridge exposed to the window as window.tracker
 src/main/db.js          SQLite (sql.js) database, schema and migrations
-src/main/sync.js        Sync between PCs through a shared folder (per-field newest-wins merge)
+src/main/sync.js        Sync between PCs through a shared folder and/or the relay (per-field newest-wins merge)
+src/main/relay.js       Instant sync: encrypted live connection to the relay (relay/ is the Cloudflare Worker)
 src/renderer/           The UI: index.html, theme.css, styles.css, app.mjs
 src/main/importer.js    Year Calendar .xlsx import (exceljs)
 src/renderer/templates.mjs  Templates in the add box: matching "review QA-1423", filling titles

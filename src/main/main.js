@@ -12,6 +12,7 @@ const { paintDot, DOT_COLORS } = require('./traydot');
 const os = require('os');
 const crypto = require('crypto');
 const { createSync, isFresh, clearForJoin } = require('./sync');
+const { createRelay, newCode, parseLink, linkOf } = require('./relay');
 const { createArt } = require('./art');
 
 // Pure logic shared with the window (ES modules), loaded once the app is ready.
@@ -447,7 +448,7 @@ function scheduleUpdateChecks() {
   setInterval(() => updates.check(), 4 * 60 * 60 * 1000);
 }
 
-/* ---------- sync between PCs, through a folder they share (OneDrive, Dropbox...) ---------- */
+/* ---------- sync between PCs, live through a relay and/or through a folder they share (OneDrive...) ---------- */
 
 let syncer = null;
 let syncWatch = null;
@@ -465,13 +466,21 @@ function syncDevice() {
   return next;
 }
 
+/** Where this PC syncs: { folder, relay: { url, code } }, either may be null. */
+function syncConfig() {
+  const s = readSettings();
+  const r = s.syncRelay;
+  return { folder: s.syncFolder || null, relay: r && r.url && r.code ? { url: r.url, code: r.code } : null };
+}
+
 function syncStatus() {
-  const folder = readSettings().syncFolder || null;
-  if (!syncer) return { on: false, folder, error: syncError };
+  const { folder, relay: rc } = syncConfig();
+  if (!syncer) return { on: false, folder, relay: null, error: syncError };
   const last = syncer.last;
   const schema = db._sql.one('PRAGMA user_version').user_version;
   const devices = (last ? last.devices : syncer.otherDevices()).map((d) => ({ name: d.name, updatedAt: d.updatedAt, newer: d.schema > schema }));
-  return { on: true, folder, dir: syncer.dir, name: os.hostname(), lastAt: last ? last.at : null, devices, error: syncError };
+  const relay = syncer.relay && rc ? { host: new URL(rc.url).host, ...syncer.relay.status() } : null;
+  return { on: true, folder: syncer.dir ? folder : null, dir: syncer.dir, relay, name: os.hostname(), lastAt: last ? last.at : null, devices, error: syncError };
 }
 
 /** One pass. Quiet unless something arrived from another PC or it failed. */
@@ -488,26 +497,44 @@ function runSync() {
   } finally { syncing = false; }
   broadcast('sync', syncStatus());
 }
-/** After a change here: wait for a quiet moment, then sync. */
-function syncSoon(ms = 2500) {
+/** After a change here: wait for a quiet moment, then sync. Live sync waits less. */
+function syncSoon(ms = syncer && syncer.relay ? 700 : 2500) {
   if (!syncer) return;
   clearTimeout(syncTimer);
   syncTimer = setTimeout(runSync, ms);
 }
 
-function startSync(folder) {
+/** Start syncing through { folder, relay } (either or both), replacing what ran before. */
+function startSync({ folder = null, relay = null } = {}) {
   stopSync();
+  if (!folder && !relay) return null;
   const dev = syncDevice();
-  syncer = createSync(db, { folder, deviceId: dev.id, deviceName: os.hostname(), log: (m) => console.warn(m) });
-  fs.mkdirSync(syncer.devicesDir, { recursive: true });
-  // The cloud drive drops other PCs' files in here: pick them up soon after.
-  try { syncWatch = fs.watch(syncer.devicesDir, () => syncSoon(1500)); } catch { /* the minute tick still syncs */ }
+  let live = null;
+  if (relay) {
+    live = createRelay({
+      url: relay.url, code: relay.code, deviceId: dev.id, log: (m) => console.warn(m),
+      // Another PC's change just arrived: fold it in right away.
+      onChange: () => syncSoon(150),
+    });
+  }
+  syncer = createSync(db, { folder, relay: live, deviceId: dev.id, deviceName: os.hostname(), log: (m) => console.warn(m) });
+  if (syncer.devicesDir) {
+    fs.mkdirSync(syncer.devicesDir, { recursive: true });
+    // The cloud drive drops other PCs' files in here: pick them up soon after.
+    try { syncWatch = fs.watch(syncer.devicesDir, () => syncSoon(1500)); } catch { /* the minute tick still syncs */ }
+  }
   return syncer;
 }
 function stopSync() {
   clearTimeout(syncTimer);
   if (syncWatch) { try { syncWatch.close(); } catch { /* gone */ } syncWatch = null; }
+  if (syncer && syncer.relay) syncer.relay.close();
   syncer = null;
+}
+/** Restart with whatever the settings say now. */
+function restartSync() {
+  try { startSync(syncConfig()); runSync(); } catch (e) { syncError = `Couldn't sync: ${e.message}`; }
+  broadcast('sync', syncStatus());
 }
 
 /** Keep a copy of the database before sync changes it wholesale. */
@@ -541,28 +568,63 @@ async function chooseSyncFolder() {
   });
   if (canceled || !filePaths || !filePaths[0]) return null;
   const folder = filePaths[0];
-  const s = startSync(folder);
-  const others = s.otherDevices().filter((d) => d.id !== syncDevice().id);
-  if (others.length) {
-    const names = others.map((d) => d.name).join(', ');
-    let replace = isFresh(db);
-    if (!replace) {
-      const { response } = await dialog.showMessageBox(win, {
-        type: 'question',
-        title: 'Join sync',
-        message: `${names} already sync${others.length === 1 ? 's' : ''} through this folder. How should this PC join?`,
-        detail: 'Merge keeps everything from this PC and the others. Use the synced copy swaps what is on this PC for what the others have (a backup of this PC is saved first).',
-        buttons: ['Merge both', 'Use the synced copy', 'Cancel'],
-        defaultId: 0,
-        cancelId: 2,
-        noLink: true,
-      });
-      if (response === 2) { stopSync(); return syncStatus(); }
-      replace = response === 1;
-    }
-    if (replace) { backupDatabase('before-sync'); clearForJoin(db); }
-  }
+  const known = knownDevices();
+  const s = startSync({ ...syncConfig(), folder });
+  if (!(await joinOthers(s, 'this folder', known))) { restartSync(); return syncStatus(); }
   writeSettings({ syncFolder: folder });
+  runSync();
+  broadcast('refresh');
+  return syncStatus();
+}
+
+/** The PCs this one already syncs with. */
+const knownDevices = () => new Set(syncer && syncer.last ? syncer.last.devices.map((d) => d.id) : []);
+
+/**
+ * Other PCs already sync where this one is joining: ask whether to merge or take their copy.
+ * Skipped when this PC already syncs with all of them (adding the relay next to the folder).
+ * False if the person cancels.
+ */
+async function joinOthers(s, where, known = new Set()) {
+  const others = s.otherDevices();
+  if (others.every((d) => known.has(d.id))) return true;
+  if (!others.length) return true;
+  const names = others.map((d) => d.name).join(', ');
+  let replace = isFresh(db);
+  if (!replace) {
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'question',
+      title: 'Join sync',
+      message: `${names} already sync${others.length === 1 ? 's' : ''} through ${where}. How should this PC join?`,
+      detail: 'Merge keeps everything from this PC and the others. Use the synced copy swaps what is on this PC for what the others have (a backup of this PC is saved first).',
+      buttons: ['Merge both', 'Use the synced copy', 'Cancel'],
+      defaultId: 0,
+      cancelId: 2,
+      noLink: true,
+    });
+    if (response === 2) { stopSync(); return false; }
+    replace = response === 1;
+  }
+  if (replace) { backupDatabase('before-sync'); clearForJoin(db); }
+  return true;
+}
+
+/**
+ * Settings > Data > Instant sync. A bare relay address makes a new sync code (the first PC); a sync link
+ * (address#code) joins the PCs already on it. Waits for the relay so a typo fails here, not silently later.
+ */
+async function turnOnRelay(text) {
+  const parsed = parseLink(text);
+  const relay = { url: parsed.url, code: parsed.code || newCode() };
+  const known = knownDevices();
+  const s = startSync({ ...syncConfig(), relay });
+  if (!(await s.relay.whenReady(10000))) {
+    const err = s.relay.status().error;
+    restartSync();
+    throw new Error(`Couldn't reach the relay at ${new URL(relay.url).host}${err ? ` (${err})` : ''}. Check the address and your connection.`);
+  }
+  if (!(await joinOthers(s, 'this relay', known))) { restartSync(); return syncStatus(); }
+  writeSettings({ syncRelay: relay });
   runSync();
   broadcast('refresh');
   return syncStatus();
@@ -594,7 +656,7 @@ function openWork(itemId) {
 
 function registerIpc() {
   // After any change, tell the other windows (the strip, the main window) to refresh.
-  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown', 'ai:checkIn', 'ai:review', 'app:openPlaylist', 'sync:status', 'sync:choose', 'sync:now', 'sync:stop']);
+  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown', 'ai:checkIn', 'ai:review', 'app:openPlaylist', 'sync:status', 'sync:choose', 'sync:now', 'sync:stop', 'sync:relayOn', 'sync:relayOff', 'sync:link']);
   const handle = (name, fn) => ipcMain.handle(name, async (e, ...args) => {
     const res = await fn(...args);
     if (!READS.has(name)) {
@@ -760,8 +822,12 @@ function registerIpc() {
   handle('app:settings', () => readSettings());
   handle('sync:status', () => syncStatus());
   handle('sync:choose', () => chooseSyncFolder());
-  handle('sync:now', () => { if (!syncer && readSettings().syncFolder) startSync(readSettings().syncFolder); runSync(); return syncStatus(); });
-  handle('sync:stop', () => { stopSync(); syncError = null; writeSettings({ syncFolder: null }); return syncStatus(); });
+  handle('sync:now', () => { if (!syncer) startSync(syncConfig()); runSync(); return syncStatus(); });
+  handle('sync:stop', () => { syncError = null; writeSettings({ syncFolder: null }); restartSync(); return syncStatus(); });
+  handle('sync:relayOn', (text) => turnOnRelay(text));
+  handle('sync:relayOff', () => { syncError = null; writeSettings({ syncRelay: null }); restartSync(); return syncStatus(); });
+  // The link (with the code) to paste into Nudge on another PC.
+  handle('sync:link', () => { const r = syncConfig().relay; return r ? linkOf(r.url, r.code) : null; });
   handle('app:info', () => ({ version: VERSION, portable: !!PORTABLE_EXE, update: updates.get() }));
   handle('update:check', () => updates.check());
   handle('update:install', () => installUpdate());
@@ -798,8 +864,9 @@ function start() {
     nativeTheme.themeSource = currentTheme();
     db = await openDatabase(path.join(app.getPath('userData'), 'tracker.sqlite'), { wasmPath: wasmPath() });
     aiKeys = ai.createKeyStore(app.getPath('userData'), safeStorage);
-    if (readSettings().syncFolder) {
-      try { startSync(readSettings().syncFolder); runSync(); } catch (e) { syncError = `Couldn't sync: ${e.message}`; }
+    const sc = syncConfig();
+    if (sc.folder || sc.relay) {
+      try { startSync(sc); runSync(); } catch (e) { syncError = `Couldn't sync: ${e.message}`; }
     }
     makeDueTemplates();
     registerIpc();
