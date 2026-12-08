@@ -9,7 +9,7 @@
 /* Masonry: goal tiles pack into columns with no holes, however long each one is. */
 .goals-list { columns: 320px; column-gap: 12px; }
 .goals-list > .aim { break-inside: avoid; margin-bottom: 12px; }
-.goals-empty { margin: 8px 4px; color: var(--mute); font-size: 13px; }
+.goals-empty { column-span: all; max-width: 52ch; margin: 8px 4px; color: var(--mute); font-size: 13px; }
 @media (max-width: 760px) { .goals-grid { grid-template-columns: 1fr; } }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 

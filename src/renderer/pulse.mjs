@@ -120,7 +120,7 @@ export function sectionHealth(items, sections, now = Date.now()) {
 }
 
 /** SVG path data for a smooth area + line over `values`, in a w × h box. */
-export function areaPaths(values, w = 280, h = 64, pad = 4) {
+export function areaPaths(values, w = 280, h = 64, pad = 4, fillTo = w) {
   const top = Math.max(1, ...values);
   const step = values.length > 1 ? w / (values.length - 1) : w;
   const pts = values.map((v, i) => [i * step, h - pad - (v / top) * (h - pad * 2)]);
@@ -130,7 +130,9 @@ export function areaPaths(values, w = 280, h = 64, pad = 4) {
     const cx = (x0 + x1) / 2;
     line += ` C${cx.toFixed(1)},${y0.toFixed(1)} ${cx.toFixed(1)},${y1.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
   }
-  return { line, area: `${line} L${w},${h} L0,${h} Z`, last: pts[pts.length - 1] };
+  const [lx, ly] = pts[pts.length - 1];
+  const tail = fillTo > lx ? ` L${fillTo},${ly.toFixed(1)}` : '';
+  return { line, area: `${line}${tail} L${fillTo},${h} L0,${h} Z`, last: pts[pts.length - 1] };
 }
 
 export function greeting(now = new Date()) {

@@ -71,3 +71,9 @@ test('sectionMomentum counts active days per week per section, without the Inbox
   // 20 days ago is Thu 12 Nov, three weeks back: the oldest of four.
   assert.deepEqual(m[1].weeks, [1, 0, 0, 0]);
 });
+
+test('areaPaths can stop the line short and still fill to the edge', () => {
+  const { area, last } = areaPaths([0, 2, 1], 90, 40, 4, 100);
+  assert.equal(last[0], 90);
+  assert.ok(area.endsWith(`L100,${last[1].toFixed(1)} L100,40 L0,40 Z`));
+});

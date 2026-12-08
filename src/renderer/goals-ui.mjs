@@ -159,7 +159,7 @@ export function createGoals({ api, act, toast, getState, openCard, life = () => 
             <button type="button" class="icon-x" data-g="delete" aria-label="Delete idea ${esc(i.title)}">×</button></li>`).join('')}</ul>` : ''}
         </section>
         </div>
-        <div class="goals-list">${goals.map((a) => goalHtml(a, state)).join('') || `<p class="goals-empty">No goals yet. Add one on the left: something big enough to steer by, like a 4-song EP or running 300 miles this year.</p>`}</div>
+        <div class="goals-list">${goals.map((a) => goalHtml(a, state)).join('') || `<p class="goals-empty">No goals yet. Add one under New goal: something big enough to steer by, like a 4-song EP or running 300 miles this year.</p>`}</div>
       </div>`;
     // The CSP blocks inline styles, so bar widths go on through the CSSOM.
     for (const bar of el().querySelectorAll('.aim-bar i')) bar.style.width = `${bar.dataset.pct}%`;

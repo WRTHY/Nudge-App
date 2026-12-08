@@ -264,9 +264,11 @@ function startWinLine(wasCounted) {
 }
 
 /** Progress: the 14-day momentum chart (it used to sit on Today). */
+const CHART_W = 268;
 function renderMomentum() {
   const days = dailyMoves(notInbox(state.items), 14);
-  const { line, area, last } = areaPaths(days, 280, 64);
+  // The line stops short of the right edge so today's dot sits fully inside the tile; the fill runs on to the edge.
+  const { line, area, last } = areaPaths(days, CHART_W, 64, 4, 280);
   const total14 = days.reduce((a, b) => a + b, 0);
   const tw = templateWeek(state.items, state.templates);
   $('progressPulse').innerHTML = `${tw ? `
@@ -276,12 +278,19 @@ function renderMomentum() {
     </div>` : ''}
     <div class="tile tile-chart" data-testid="momentum">
       <span class="tile-head"><span class="tile-label">Momentum</span><span class="tile-sub">${total14} moves · 14 days</span></span>
-      <svg class="area" viewBox="0 0 280 64" preserveAspectRatio="none" aria-hidden="true">
-        <defs><linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s0"/><stop offset="1" class="s1"/></linearGradient></defs>
-        <path class="fill" d="${area}"/><path class="stroke" d="${line}"/>
-        <circle class="now" cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3.5"/>
-      </svg>
+      <div class="area" aria-hidden="true">
+        <svg viewBox="0 0 280 64" preserveAspectRatio="none">
+          <defs><linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s0"/><stop offset="1" class="s1"/></linearGradient></defs>
+          <path class="fill" d="${area}"/><path class="stroke" d="${line}"/>
+        </svg>
+        <i class="now" data-testid="momentum-now"></i>
+      </div>
     </div>`;
+  // Today's dot is HTML, not an SVG circle: the chart stretches to fit, which squashed the circle
+  // into an oval and cut it in half at the tile's edge. Placed with CSSOM (the CSP blocks inline styles).
+  const dot = $('progressPulse').querySelector('.area .now');
+  dot.style.left = `${(last[0] / 280) * 100}%`;
+  dot.style.top = `${(last[1] / 64) * 100}%`;
 }
 
 /**
@@ -902,7 +911,7 @@ function renderInbox(sections, items) {
   el.innerHTML = `<div class="inbox-head"><h3>Inbox</h3><span class="meta">${list.length} to sort · file each one into a section</span></div>
     ${list.map((i) => `<div class="inbox-row" data-testid="inbox-row" data-id="${i.id}">
       ${grip(`Drag ${esc(i.title)} into a section`)}<span class="title">${esc(i.title)}${i.priority ? '<span class="tag pri">priority</span>' : ''}</span>
-      <div class="file-to">${targets.map((s) => `<button class="chip-btn" data-file="${s.id}">${esc(s.name)}</button>`).join('')}<button class="chip-btn ghosty" data-drop aria-label="Delete ${esc(i.title)}">×</button></div>
+      <div class="file-to">${targets.map((s) => `<button class="chip-btn" data-file="${s.id}">${esc(s.name)}</button>`).join('')}<button class="chip-btn ghosty" data-drop aria-label="Delete ${esc(i.title)}">Delete</button></div>
     </div>`).join('')}`;
 }
 $('inbox').addEventListener('click', (e) => {
