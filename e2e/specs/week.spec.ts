@@ -41,7 +41,7 @@ test.describe('the week bar', () => {
 
   test('Start on the day panel starts the card', async ({ nudge }) => {
     await nudge.page.getByTestId('routines').getByRole('button', { name: 'Start Fix flaky login test' }).click();
-    await expect(nudge.sections.meter('Fix flaky login test').getByRole('radio', { checked: true })).toHaveText('Ongoing');
+    await expect(nudge.sections.row('Fix flaky login test')).toHaveAttribute('data-state', 'doing');
   });
 });
 
@@ -96,7 +96,7 @@ test.describe('Mix Monday', () => {
     await expect(panel.getByTestId('step-row')).toHaveCount(4);
     await panel.getByRole('button', { name: 'Stop repeating' }).click();
     await nudge.toast.expectMessage('Record a MM no longer repeats');
-    await expect(nudge.sections.meter('Record a MM')).toBeVisible();
+    await expect(nudge.sections.progress('Record a MM')).toBeVisible();
     await nudge.toast.undo();
     await expect(row.getByTestId('cadence')).toBeVisible();
   });

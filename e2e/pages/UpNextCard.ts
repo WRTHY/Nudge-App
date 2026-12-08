@@ -1,27 +1,31 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-/** The "Up next" hero card: the one suggestion, its first step, and the focus timer when running. */
+/**
+ * The "Up next" hero card (2026-12-08): a task picker, a time picker on a dashed clock ring, and
+ * Start. Running, the ring is the clock. When the time is up or you stop, it asks how close the
+ * task is on the red-to-green progress bar.
+ */
 export class UpNextCard {
   readonly root: Locator;
+  /** The task: the picked one in the picker, or the line at the top while a timer runs. */
   readonly title: Locator;
-  readonly reason: Locator;
-  readonly firstStep: Locator;
-  readonly firstStepInput: Locator;
+  readonly taskPick: Locator;
+  readonly timePick: Locator;
   readonly startButton: Locator;
   readonly clock: Locator;
-  readonly aiSteps: Locator;
-  readonly nextStepForm: Locator;
+  /** "How close is it?": the big progress bar after a session. */
+  readonly progressAsk: Locator;
+  readonly progress: Locator;
 
   constructor(private readonly page: Page) {
     this.root = page.getByTestId('up-next');
-    this.title = this.root.locator('.next-title');
-    this.reason = this.root.locator('.next-why');
-    this.firstStep = this.root.locator('.step-text');
-    this.firstStepInput = this.root.getByLabel("First, what's a 2-minute first move?");
-    this.startButton = this.root.getByRole('button', { name: /^Start \d+ min$/ });
+    this.title = this.root.locator('.next-title, .task-pick selectedcontent .tp-title');
+    this.taskPick = this.root.getByTestId('task-pick');
+    this.timePick = this.root.getByTestId('time-pick');
+    this.startButton = this.root.getByRole('button', { name: 'Start', exact: true });
     this.clock = this.root.getByTestId('focus-clock');
-    this.aiSteps = this.root.getByTestId('ai-steps');
-    this.nextStepForm = this.root.getByTestId('next-step-form');
+    this.progressAsk = this.root.getByTestId('progress-ask');
+    this.progress = this.progressAsk.getByTestId('progress');
   }
 
   async expectSuggesting(title: string) {
@@ -31,35 +35,33 @@ export class UpNextCard {
 
   button(name: string | RegExp) { return this.root.getByRole('button', { name, exact: typeof name === 'string' }); }
 
-  /** Not now: passes for a few hours. The toast then offers "Not today" for the rest of the day. */
-  async notNow() { await this.button('Not now').click(); }
-  async notToday() { await this.notNow(); await this.page.getByTestId('toast').getByRole('button', { name: 'Not today' }).click(); }
-  async didIt() { await this.root.getByRole('button', { name: /^(Did it today|Done)$/ }).click(); }
-
-  async guess(label: '15m' | '30m' | '1h' | '2h+') {
-    await this.root.getByRole('group', { name: 'Optional: guess how long this takes' }).getByRole('button', { name: label, exact: true }).click();
+  /** The titles the task picker offers, in order. */
+  async options() {
+    return this.taskPick.locator('option .tp-title').allTextContents();
   }
 
-  async saveFirstStep(text: string) {
-    await this.firstStepInput.fill(text);
-    await this.firstStepInput.press('Enter');
+  /** Pick a task by its title. */
+  async pick(title: string) {
+    const value = await this.taskPick.locator('option').filter({ has: this.page.locator('.tp-title', { hasText: title }) }).first().getAttribute('value');
+    await this.taskPick.selectOption(value!);
+    await expect(this.title).toHaveText(title);
+  }
+
+  /** Pick how long: minutes, or 'pomo' for pomodoro rounds. */
+  async setTime(v: 5 | 10 | 25 | 45 | 60 | 'pomo') {
+    await this.timePick.selectOption(String(v));
+    await expect(this.timePick).toHaveValue(String(v));
   }
 
   async start() { await this.startButton.click(); await expect(this.clock).toBeVisible(); }
-  async stop() { await this.button('Stop (still counts)').click(); await expect(this.nextStepForm).toBeVisible(); }
+  async stop() { await this.button('Stop').click(); await expect(this.progressAsk).toBeVisible(); }
 
-  async saveNextStep(text: string) {
-    await this.nextStepForm.getByLabel(/next tiny step/).fill(text);
-    await this.nextStepForm.getByRole('button', { name: 'Save step' }).click();
-  }
-
-  async breakItDown() { await this.button('Break it down for me').click(); }
-  aiStep(index: number) { return this.aiSteps.locator('li').nth(index); }
-
-  /** The free route inside the breakdown box: copy a prompt for Claude, then paste its reply back. */
-  get askClaude() { return this.aiSteps.getByTestId('ask-claude'); }
-  async pasteClaudeReply(text: string) {
-    await this.askClaude.getByLabel("Paste Claude's reply").fill(text);
-    await this.askClaude.getByRole('button', { name: 'Turn into steps' }).click();
+  /** Set the big bar with the keyboard: Home, then right arrow steps of 5. End finishes the task. */
+  async markProgress(p: number | 'done') {
+    await this.progress.focus();
+    await this.progress.press('Home');
+    if (p === 'done') { await this.progress.press('End'); return; }
+    for (let i = 0; i < Math.round(p / 5); i++) await this.progress.press('ArrowRight');
+    await expect(this.progress).toHaveAttribute('data-value', String(Math.round(p / 5) * 5));
   }
 }

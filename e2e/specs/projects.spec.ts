@@ -9,7 +9,8 @@ test.describe('projects and the smart adder', () => {
   test('adds an ongoing project to the chosen section', async ({ nudge }) => {
     await nudge.add('Portfolio case study', { section: 'Personal' });
     await nudge.sections.expectRowIn('Portfolio case study', 'Personal');
-    await expect(nudge.sections.meter('Portfolio case study').getByRole('radio', { checked: true })).toHaveText('New');
+    await expect(nudge.sections.row('Portfolio case study')).toHaveAttribute('data-state', 'todo');
+    await expect(nudge.sections.progress('Portfolio case study')).toHaveAttribute('aria-valuenow', '0');
   });
 
   test('understands #tags, "every Mon" and a trailing ! while typing', async ({ nudge }) => {
@@ -41,15 +42,16 @@ test.describe('projects and the smart adder', () => {
     test.use(withData((s) => { s.withoutStarterRoutine(); s.item('Write the newsletter', { section: 'Work' }); }));
 
     test('Start moves a card to Ongoing and counts as moving it today; Undo puts it back', async ({ nudge }) => {
-      const status = nudge.sections.meter('Write the newsletter').getByRole('radio', { checked: true });
-      await expect(status).toHaveText('New');
+      const row = nudge.sections.row('Write the newsletter');
+      await expect(row).toHaveAttribute('data-state', 'todo');
       await nudge.sections.start('Write the newsletter');
       await nudge.toast.expectMessage('Write the newsletter: Ongoing');
-      await expect(status).toHaveText('Ongoing');
+      await expect(row).toHaveAttribute('data-state', 'doing');
+      await expect(nudge.sections.progress('Write the newsletter')).toHaveAttribute('aria-valuenow', '10');
       await expect(nudge.page.locator('#todayLine')).toContainText('1 moved today');
 
       await nudge.toast.undo();
-      await expect(status).toHaveText('New');
+      await expect(row).toHaveAttribute('data-state', 'todo');
       await expect(nudge.page.locator('#todayLine')).toContainText('nothing moved yet');
     });
 
@@ -59,7 +61,7 @@ test.describe('projects and the smart adder', () => {
       await expect(nudge.sections.row('Write the newsletter').getByLabel('Start opens')).toBeFocused();
     });
 
-    test('the card is just title, description, due date and what Start opens', async ({ nudge }) => {
+    test('the card is just title, due date and what Start opens: no description', async ({ nudge }) => {
       const panel = await nudge.sections.edit('Write the newsletter');
       const title = panel.getByLabel('Title');
       await title.fill('Write the December newsletter');
@@ -67,8 +69,7 @@ test.describe('projects and the smart adder', () => {
       const row = nudge.sections.row('Write the December newsletter');
       await expect(row).toBeVisible();
 
-      await row.getByLabel('Description').fill('Three links, one photo, a sign-off.');
-      await row.getByLabel('Description').blur();
+      await expect(row.getByLabel('Description')).toHaveCount(0);
       await row.getByLabel('Due').fill('2031-01-17T18:30');
       await row.getByLabel('Due').blur();
       await expect(nudge.sections.due('Write the December newsletter')).toHaveText('Jan 17, 2031');
@@ -77,7 +78,6 @@ test.describe('projects and the smart adder', () => {
       await expect(row.getByRole('button', { name: 'Mark priority' })).toHaveCount(0);
 
       const again = await nudge.sections.edit('Write the December newsletter');
-      await expect(again.getByLabel('Description')).toHaveValue('Three links, one photo, a sign-off.');
       await expect(again.getByLabel('Due')).toHaveValue('2031-01-17T18:30');
     });
 
@@ -89,7 +89,7 @@ test.describe('projects and the smart adder', () => {
       await expect(nudge.sections.row('Write the newsletter')).toHaveCount(0);
 
       await nudge.toast.undo();
-      await expect(nudge.sections.meter('Write the newsletter').getByRole('radio', { checked: true })).toHaveText('Ongoing');
+      await expect(nudge.sections.row('Write the newsletter')).toHaveAttribute('data-state', 'doing');
       await expect(nudge.page.locator('#todayLine')).toContainText('1 moved today');
     });
 

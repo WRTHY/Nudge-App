@@ -28,17 +28,14 @@ test.describe('settings', () => {
 
   test.describe('Today extras', () => {
     test.use(withData((s) => { s.withoutStarterRoutine(); s.touchOn(s.item('Write the newsletter', { section: 'Work', nextStep: 'Open the draft' }), [3]); }));
-    test('the energy check and time guesses are off until switched on, and stay on after a restart', async ({ nudge, dataDir, relaunch }) => {
+    test('the energy check is off until switched on, and stays on after a restart', async ({ nudge, dataDir, relaunch }) => {
       await expect(nudge.upNext.startButton).toBeVisible();
       await expect(nudge.energy).toBeHidden();
-      await expect(nudge.upNext.root.getByRole('group', { name: 'Optional: guess how long this takes' })).toHaveCount(0);
 
       await nudge.setSetting('Energy check', true);
-      await nudge.setSetting('Time guesses', true);
       await nudge.closeSettings();
       await expect(nudge.energy).toBeVisible();
-      await expect(nudge.upNext.root.getByRole('group', { name: 'Optional: guess how long this takes' })).toBeVisible();
-      expect(readSettings(dataDir)).toMatchObject({ showEnergy: true, showGuess: true });
+      expect(readSettings(dataDir)).toMatchObject({ showEnergy: true });
 
       const again = await relaunch();
       await expect(again.energy).toBeVisible();

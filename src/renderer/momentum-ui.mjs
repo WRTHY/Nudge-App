@@ -293,6 +293,7 @@ export function createMomentum(deps) {
       ${st.step ? `<button type="button" class="chip-btn" data-ci-step="${esc(st.step)}">Use: ${esc(st.step)}</button>` : ''}</div>`;
   }
   function wireAfterCheckIn(el, input) {
+    if (!input) return;
     el.querySelector('[data-ci-step]')?.addEventListener('click', (e) => { input.value = e.currentTarget.dataset.ciStep; input.focus(); });
   }
   const clearCheckIn = () => { checkin = null; };

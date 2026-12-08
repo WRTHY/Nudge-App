@@ -27,7 +27,7 @@ export class Sections {
   doneRow(title: string, section: string) {
     return this.doneList(section).getByTestId('done-row').filter({ hasText: title });
   }
-  /** A task card's edit panel (title, description, due, what Start opens, delete), opened if it isn't. */
+  /** A task card's edit panel (title, due, what Start opens, delete), opened if it isn't. */
   async edit(title: string) {
     const row = this.row(title);
     if (!(await row.getByTestId('task-edit').isVisible())) await this.open(title);
@@ -45,12 +45,34 @@ export class Sections {
     return this.page.evaluate((t) => (window as unknown as { tracker: { snapshot(): Promise<{ items: Array<{ title: string; nextStep: string | null }> }> } })
       .tracker.snapshot().then((s) => s.items.find((i) => i.title === t)?.nextStep ?? null), title);
   }
-  /** The New / Ongoing / Finished meter on a card. */
-  meter(title: string) { return this.row(title).getByTestId('meter'); }
-  async setStage(title: string, stage: 'New' | 'Ongoing' | 'Finished') {
-    await this.meter(title).getByRole('radio', { name: stage, exact: true }).click();
+  /** The progress bar under a card's name: red to green, a handle you drag. */
+  progress(title: string) { return this.row(title).getByTestId('progress'); }
+  /** Where a card stands: 'todo' (New), 'doing' (Ongoing). Finished cards leave the list. */
+  state(title: string) { return this.row(title).getAttribute('data-state'); }
+  /** Set a card's progress with the keyboard (Home, then steps of 5); 'done' is End, into the green. */
+  async setProgress(title: string, p: number | 'done') {
+    const bar = this.progress(title);
+    await bar.focus();
+    await bar.press('Home');
+    if (p === 'done') { await bar.press('End'); await expect(this.row(title)).toHaveCount(0); return; }
+    for (let i = 0; i < Math.round(p / 5); i++) await bar.press('ArrowRight');
+    // Saved once it settles: the re-rendered bar carries the new value.
+    await expect(this.progress(title)).toHaveAttribute('data-value', String(Math.round(p / 5) * 5));
   }
-  async finish(title: string) { await this.setStage(title, 'Finished'); }
+  /** Drag a card's handle with the mouse to `p` percent along the bar and let go. */
+  async dragProgress(title: string, p: number) {
+    const bar = this.progress(title);
+    await bar.scrollIntoViewIfNeeded();
+    const box = (await bar.locator('.prog-track').boundingBox())!;
+    const y = box.y + box.height / 2;
+    const from = Number(await bar.getAttribute('aria-valuenow'));
+    await this.page.mouse.move(box.x + (box.width * from) / 100, y);
+    await this.page.mouse.down();
+    for (let k = 1; k <= 10; k++) await this.page.mouse.move(box.x + (box.width * (from + ((p - from) * k) / 10)) / 100, y);
+    await this.page.mouse.up();
+  }
+  /** Finish a card: let go in the green. */
+  async finish(title: string) { await this.setProgress(title, 'done'); }
 
   /** Work on it today: the tick on a routine, or Start on a task card (which logs today and moves it to Ongoing). */
   async tick(title: string) {

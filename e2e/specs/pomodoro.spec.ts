@@ -10,14 +10,16 @@ test.describe('pomodoro', () => {
   }));
 
   test('25 minute rounds, a break in between, and the next round in one click', async ({ app, nudge }) => {
-    await expect(nudge.upNext.startButton).toHaveText('Start 25 min');
+    await expect(nudge.upNext.timePick).toHaveValue('pomo');
     await nudge.upNext.start();
-    await expect(nudge.upNext.root.locator('.next-label .chip')).toHaveText('Round 1');
+    await expect(nudge.upNext.root.locator('.next-label')).toContainText('Round 1');
     await expect(nudge.upNext.root.getByTestId('pomo-dots')).toHaveAttribute('aria-label', '0 of 4 rounds done');
 
     await finishTimer(app);
+    // Time's up: how close is it, then the break.
+    await expect(nudge.upNext.progressAsk).toBeVisible();
     await nudge.upNext.button('Take a 5 min break').click();
-    await expect(nudge.upNext.root.locator('.next-label')).toContainText('Break after round 1');
+    await expect(nudge.upNext.root.locator('.next-label')).toContainText('Break');
     await expect(nudge.upNext.clock.locator('#clock')).toHaveText(/^(5:00|4:5\d)$/);
     await expect(nudge.upNext.root.getByTestId('pomo-dots')).toHaveAttribute('aria-label', '1 of 4 rounds done');
     // Round 1 was 25 minutes of focus: 35 more to the big reward.
@@ -25,60 +27,52 @@ test.describe('pomodoro', () => {
 
     await finishTimer(app);
     await expect(nudge.upNext.root.locator('.next-label')).toContainText("Break's over");
-    await nudge.upNext.button('Start round 2 · 25 min').click();
-    await expect(nudge.upNext.root.locator('.next-label .chip')).toHaveText('Round 2');
+    await nudge.upNext.button('Start round 2').click();
+    await expect(nudge.upNext.root.locator('.next-label')).toContainText('Round 2');
     await expect(nudge.upNext.clock.locator('#clock')).toHaveText(/^(25:00|24:5\d)$/);
   });
 
-  test('Stop for now during a break ends it and asks for the next step', async ({ app, nudge }) => {
+  test('Stop for now during a break ends it and asks how close it is', async ({ app, nudge }) => {
     await nudge.upNext.start();
     await finishTimer(app);
     await nudge.upNext.button('Take a 5 min break').click();
     await nudge.upNext.button('Stop for now').click();
-    await expect(nudge.upNext.nextStepForm).toBeVisible();
+    await expect(nudge.upNext.progressAsk).toBeVisible();
   });
 
-  test('switches on and off in Settings, and greys out the focus length', async ({ nudge }) => {
+  test('switches off in Settings, and the time picker follows', async ({ nudge }) => {
     await nudge.openSettings('General');
     await expect(nudge.settings.getByLabel('Pomodoro', { exact: true })).toBeChecked();
     await nudge.settings.getByLabel('Pomodoro', { exact: true }).uncheck();
     await nudge.closeSettings();
-    await expect(nudge.upNext.startButton).toHaveText('Start 10 min');
+    await expect(nudge.upNext.timePick).toHaveValue('10');
   });
 });
 
-test.describe('picking the timer where you start', () => {
+test.describe('picking the time where you start', () => {
   test.use(withData((s) => { s.withoutStarterRoutine(); s.item('Write the newsletter', { section: 'Work', nextStep: 'Open the draft' }); }));
 
-  test('Up next switches between a plain session and pomodoro, and Settings follows', async ({ nudge }) => {
-    const pick = nudge.upNext.root.getByTestId('timer-pick');
-    await expect(nudge.upNext.startButton).toHaveText('Start 10 min');
-    await pick.getByRole('radio', { name: 'Pomodoro' }).click();
-    await expect(nudge.upNext.startButton).toHaveText('Start 25 min');
-    await expect(pick.getByRole('radio', { name: 'Pomodoro' })).toHaveAttribute('aria-checked', 'true');
+  test('the time picker switches between a plain session and pomodoro, and Settings follows', async ({ nudge }) => {
+    await expect(nudge.upNext.timePick).toHaveValue('10');
+    await nudge.upNext.setTime('pomo');
     await nudge.openSettings('General');
     await expect(nudge.settings.getByLabel('Pomodoro', { exact: true })).toBeChecked();
     await nudge.closeSettings();
-    await pick.getByRole('radio', { name: '10 min' }).click();
-    await expect(nudge.upNext.startButton).toHaveText('Start 10 min');
+    await nudge.upNext.setTime(25);
+    await nudge.openSettings('General');
+    await expect(nudge.settings.getByLabel('Pomodoro', { exact: true })).not.toBeChecked();
+    await nudge.closeSettings();
   });
 
-  test("Start on a card offers a round right away, and No timer leaves it be", async ({ nudge }) => {
+  test('Start on a card picks it on Up next, ready for a round', async ({ nudge }) => {
     await nudge.sections.start('Write the newsletter');
-    await expect(nudge.upNext.root).toContainText('You started it');
-    await nudge.upNext.root.getByTestId('timer-pick').getByRole('radio', { name: 'Pomodoro' }).click();
-    await nudge.upNext.button('Start round 1 · 25 min').click();
+    await expect(nudge.upNext.root.locator('.next-label')).toContainText('You started it');
+    await expect(nudge.upNext.title).toHaveText('Write the newsletter');
+    await nudge.upNext.setTime('pomo');
+    await nudge.upNext.start();
     await expect(nudge.upNext.clock.locator('#clock')).toHaveText(/^(25:00|24:5\d)$/);
-    await expect(nudge.upNext.root.locator('.next-label .chip')).toHaveText('Round 1');
-    await nudge.upNext.button('Stop (still counts)').click();
-    await expect(nudge.upNext.nextStepForm).toBeVisible();
-  });
-
-  test('No timer puts Up next back', async ({ nudge }) => {
-    await nudge.sections.start('Write the newsletter');
-    await nudge.upNext.button('No timer').click();
-    await expect(nudge.upNext.root).not.toContainText('You started it');
-    await expect(nudge.upNext.clock).toHaveCount(0);
+    await expect(nudge.upNext.root.locator('.next-label')).toContainText('Round 1');
+    await nudge.upNext.stop();
   });
 });
 
@@ -87,7 +81,8 @@ test.describe('without pomodoro', () => {
   test('a finished session offers no break', async ({ app, nudge }) => {
     await nudge.upNext.start();
     await finishTimer(app);
-    await expect(nudge.upNext.button('Keep going, +10 min')).toBeVisible();
+    await expect(nudge.upNext.button('+10 min')).toBeVisible();
+    await expect(nudge.upNext.button('Finish')).toBeVisible();
     await expect(nudge.upNext.root.getByRole('button', { name: /break/ })).toHaveCount(0);
   });
 });
@@ -111,7 +106,7 @@ test.describe('focus screen', () => {
     await expect(cover.getByTestId('cover-caption')).toContainText('A colour study painted by Nudge');
     await cover.getByRole('button', { name: 'Take a 5 min break' }).click();
     await expect(cover).toBeHidden();
-    await expect(nudge.upNext.root.locator('.next-label')).toContainText('Break after round 1');
+    await expect(nudge.upNext.root.locator('.next-label')).toContainText('Break');
   });
 
   test('Esc goes back to the app with the timer still running, and Focus screen brings it back', async ({ nudge }) => {
@@ -127,7 +122,7 @@ test.describe('focus screen', () => {
     await nudge.page.mouse.move(10, 10);
     await cover.getByRole('button', { name: 'Stop (still counts)' }).click();
     await expect(cover).toBeHidden();
-    await expect(nudge.upNext.nextStepForm).toBeVisible();
+    await expect(nudge.upNext.progressAsk).toBeVisible();
   });
 
   test('can be switched off in Settings', async ({ nudge }) => {

@@ -11,77 +11,86 @@ const twoProjects = (s: import('../support/seed').Seeder) => {
 test.describe('Up next', () => {
   test.use(withData(twoProjects));
 
-  test('suggests the stalest project with its first step and why', async ({ nudge }) => {
+  test('is two fields and Start: the suggested task is picked, the rest are a click away', async ({ nudge }) => {
     await nudge.upNext.expectSuggesting('Write the newsletter');
-    await expect(nudge.upNext.firstStep).toHaveText('Open last month’s draft');
-    await expect(nudge.upNext.reason).not.toBeEmpty();
-    await expect(nudge.upNext.root.locator('.chip')).toHaveText('Work');
-    await expect(nudge.upNext.reason).toContainText('10 days');
+    await expect(nudge.upNext.taskPick.locator('selectedcontent .tp-sec')).toHaveText('Suggested');
+    expect(await nudge.upNext.options()).toEqual(['Write the newsletter', 'Fix the invoice template']);
+    await expect(nudge.upNext.timePick).toHaveValue('10');
+    await expect(nudge.upNext.root.locator('.next-actions').getByRole('button')).toHaveText(['Start']);
+    // None of the old extra text.
+    await expect(nudge.upNext.root.locator('.next-why, .step, [data-a=pass]')).toHaveCount(0);
   });
 
-  test('Up next keeps to three choices: Start, Did it today, Not now', async ({ nudge }) => {
-    await expect(nudge.upNext.root.locator('.next-actions').getByRole('button')).toHaveText(['Start 10 min', 'Did it today', 'Not now']);
-    await expect(nudge.upNext.root.getByRole('radiogroup', { name: 'Session length in minutes' })).toHaveCount(0);
-  });
-
-  test('Not now shows the next suggestion, and Undo brings it back', async ({ nudge }) => {
-    await nudge.upNext.notNow();
-    await nudge.upNext.expectSuggesting('Fix the invoice template');
-    await nudge.toast.expectMessage('Passed on Write the newsletter for a few hours');
-
-    await nudge.toast.undo();
-    await nudge.upNext.expectSuggesting('Write the newsletter');
-  });
-
-  test('Not today, from the Not now toast, hides it until tomorrow', async ({ nudge }) => {
-    await nudge.upNext.notToday();
-    await nudge.upNext.expectSuggesting('Fix the invoice template');
-    await nudge.toast.expectMessage('Write the newsletter is off until tomorrow');
-    await expect(nudge.sections.row('Write the newsletter')).toBeVisible();
-    await nudge.toast.undo();
-    await nudge.upNext.expectSuggesting('Write the newsletter');
-  });
-
-  test('Did it today logs it and asks for the next tiny step', async ({ nudge }) => {
-    await nudge.upNext.didIt();
-    await expect(nudge.upNext.nextStepForm).toBeVisible();
-    await nudge.upNext.saveNextStep('Write the intro paragraph');
-    await nudge.upNext.expectSuggesting('Fix the invoice template');
-    expect(await nudge.sections.nextStep('Write the newsletter')).toBe('Write the intro paragraph');
-    await expect(nudge.doneToday.getByTestId('done-chip')).toHaveText(['Write the newsletter']);
-  });
-
-  test('Start runs a focus session; stopping still counts and asks for the next step', async ({ nudge }) => {
-    await expect(nudge.upNext.startButton).toHaveText('Start 10 min');
-    await nudge.setSetting('Time guesses', true);
-    await nudge.closeSettings();
-    await nudge.upNext.guess('30m');
+  test('picking another task starts that one', async ({ nudge }) => {
+    await nudge.upNext.pick('Fix the invoice template');
     await nudge.upNext.start();
-    await expect(nudge.upNext.root.locator('.next-label')).toContainText('Focusing');
+    await expect(nudge.upNext.title).toHaveText('Fix the invoice template');
+  });
+
+  test('Start runs a focus session on the dial; stopping still counts and asks how close it is', async ({ nudge }) => {
+    await nudge.upNext.start();
+    await expect(nudge.upNext.root.locator('.next-label')).toContainText('Focus');
     await expect(nudge.upNext.clock.locator('#clock')).toHaveText(/^(10:00|9:5\d)$/);
     // Starting counts as working on it today.
     await expect(nudge.page.locator('#todayLine')).toContainText('1 moved today');
 
     await nudge.upNext.stop();
-    await expect(nudge.upNext.root.locator('.worked')).toHaveText('You worked 1 min. You guessed 30 min.');
-    await nudge.upNext.saveNextStep('Pick three links');
-    await expect.poll(() => nudge.sections.nextStep('Write the newsletter')).toBe('Pick three links');
+    await expect(nudge.upNext.root.locator('.next-label')).toContainText('That counts');
+    await nudge.upNext.markProgress(40);
+    await expect(nudge.sections.progress('Write the newsletter')).toHaveAttribute('aria-valuenow', '40');
+    await nudge.upNext.button('Done').click();
+    await expect(nudge.upNext.progressAsk).toHaveCount(0);
+    await expect(nudge.upNext.startButton).toBeVisible();
   });
 
   test('+10 min extends a running session', async ({ nudge }) => {
-    await nudge.chooseLength(5);
+    await nudge.upNext.setTime(5);
     await nudge.upNext.start();
     await expect(nudge.upNext.clock.locator('#clock')).toHaveText(/^(5:00|4:5\d)$/);
     await nudge.upNext.button('+10 min').click();
     await expect(nudge.upNext.clock.locator('#clock')).toHaveText(/^(15:00|14:5\d)$/);
   });
 
-  test('the session length you pick is remembered after a restart', async ({ nudge, relaunch }) => {
-    await nudge.chooseLength(25);
-    await expect(nudge.upNext.startButton).toHaveText('Start 25 min');
+  test('the time you pick is remembered after a restart, and Settings follows', async ({ nudge, relaunch }) => {
+    await nudge.upNext.setTime(45);
+    await nudge.openSettings('General');
+    await expect(nudge.lengthButton(25)).toHaveAttribute('aria-pressed', 'false');
+    await nudge.closeSettings();
 
     const again = await relaunch();
-    await expect(again.upNext.startButton).toHaveText('Start 25 min');
+    await expect(again.upNext.timePick).toHaveValue('45');
+    await again.upNext.start();
+    await expect(again.upNext.clock.locator('#clock')).toHaveText(/^(45:00|44:5\d)$/);
+  });
+});
+
+test.describe('when the time is up', () => {
+  test.use(withData((s) => { s.withoutStarterRoutine(); s.item('Book the venue', { section: 'Personal', kind: 'task' }); }));
+  const finish = (app: import('@playwright/test').ElectronApplication) => app.evaluate(() => (globalThis as any).nudgeTimer.finish());
+
+  test('starting a timer on a one-off does not finish it; the bar asks how close it is', async ({ app, nudge }) => {
+    await nudge.upNext.start();
+    await finish(app);
+    await expect(nudge.upNext.progressAsk).toBeVisible();
+    await expect(nudge.upNext.progress).toHaveAttribute('aria-valuenow', '10'); // under way: a little past the start
+    await expect(nudge.sections.row('Book the venue')).toBeVisible();
+    await nudge.upNext.markProgress(60);
+    await expect(nudge.sections.progress('Book the venue')).toHaveAttribute('aria-valuenow', '60');
+    await nudge.upNext.button('Finish').click();
+    await nudge.upNext.expectSuggesting('Book the venue');
+  });
+
+  test('moving into the green finishes the task and ends the session, with Undo', async ({ app, nudge }) => {
+    await nudge.upNext.start();
+    await finish(app);
+    await nudge.upNext.markProgress('done');
+    await nudge.toast.expectMessage('Done: Book the venue');
+    await expect(nudge.sections.row('Book the venue')).toHaveCount(0);
+    await expect(nudge.upNext.clock).toHaveCount(0);
+    await expect(nudge.upNext.title).toHaveText('Add something to get started');
+    await nudge.toast.undo();
+    await expect(nudge.sections.row('Book the venue')).toBeVisible();
+    await expect(nudge.sections.progress('Book the venue')).toHaveAttribute('aria-valuenow', '10');
   });
 });
 
@@ -101,39 +110,22 @@ test.describe('energy switch', () => {
     await expect(nudge.energyButton('Low')).toHaveAttribute('aria-pressed', 'true');
     await nudge.toast.expectMessage(/Low tank/);
     await nudge.upNext.expectSuggesting('Tidy the desk');
-    await expect(nudge.upNext.startButton).toHaveText('Start 5 min');
+    await expect(nudge.upNext.timePick).toHaveValue('5');
 
     // Tapping it again clears it.
     await nudge.setEnergy('Low');
     await expect(nudge.energyButton('Low')).toHaveAttribute('aria-pressed', 'false');
     await nudge.upNext.expectSuggesting('Rewrite the website');
   });
-
-  test('a project with no first step asks for one before Start', async ({ nudge }) => {
-    await nudge.upNext.expectSuggesting('Rewrite the website');
-    await expect(nudge.upNext.startButton).toBeVisible();
-    await expect(nudge.upNext.firstStepInput).toBeVisible();
-    await nudge.upNext.saveFirstStep('Open the repo');
-    await expect(nudge.upNext.firstStep).toHaveText('Open the repo');
-  });
-});
-
-test.describe('music projects', () => {
-  test.use(withData((s) => { s.withoutStarterRoutine(); s.item('Finish the remix', { section: 'Music', nextStep: null }); }));
-
-  test('offer a ready-made first step', async ({ nudge }) => {
-    await nudge.upNext.expectSuggesting('Finish the remix');
-    await nudge.upNext.button("Open the session. That's it.").click();
-    await expect(nudge.upNext.firstStep).toHaveText("Open the session. That's it.");
-  });
 });
 
 test.describe('when everything is done', () => {
-  test.use(withData((s) => { s.withoutStarterRoutine(); s.item('Only thing', { section: 'Work' }); }));
+  test.use(withData((s) => { s.withoutStarterRoutine(); s.item('Only thing', { section: 'Work', kind: 'task' }); }));
 
   test('says so instead of suggesting', async ({ nudge }) => {
-    await nudge.upNext.didIt();
-    await nudge.upNext.button('Skip').click();
-    await expect(nudge.upNext.title).toHaveText('All caught up for today');
+    await nudge.add('Another thing', { section: 'Work', kind: 'One-off' });
+    await nudge.sections.finish('Only thing');
+    await nudge.sections.finish('Another thing');
+    await expect(nudge.upNext.title).toHaveText('Add something to get started');
   });
 });

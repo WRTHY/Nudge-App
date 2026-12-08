@@ -16,7 +16,7 @@ test.describe('Start opens the work', () => {
     });
   }
 
-  test('a file set in the edit panel opens when you Start, and Up next says so', async ({ app, nudge }) => {
+  test('a file set in the edit panel opens when you Start a timer on Up next', async ({ app, nudge }) => {
     await spyOnShell(app);
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nudge-work-')), 'song.als');
     fs.writeFileSync(file, '');
@@ -24,7 +24,7 @@ test.describe('Start opens the work', () => {
     const field = (await nudge.sections.edit('Finish the song')).getByLabel('Start opens');
     await field.fill(`"${file}"`); // pasted from "Copy as path", quotes and all
     await field.press('Tab');
-    await expect(nudge.upNext.root.getByTestId('work-on')).toHaveText('↗ song.als');
+    await expect(nudge.sections.startButton('Finish the song')).toHaveAttribute('title', /opens song\.als/);
 
     await nudge.upNext.startButton.click();
     await expect(nudge.upNext.clock).toBeVisible();
@@ -36,7 +36,7 @@ test.describe('Start opens the work', () => {
     const field = (await nudge.sections.edit('Finish the song')).getByLabel('Start opens');
     await field.fill('https://www.notion.so/song-notes');
     await field.press('Tab');
-    await expect(nudge.upNext.root.getByTestId('work-on')).toHaveText('↗ notion.so');
+    await expect(nudge.sections.startButton('Finish the song')).toHaveAttribute('title', /opens notion\.so/);
     await nudge.upNext.startButton.click();
     await expect.poll(() => app.evaluate(() => (globalThis as any).openedUrls)).toEqual(['https://www.notion.so/song-notes']);
   });
@@ -46,7 +46,7 @@ test.describe('Start opens the work', () => {
     const field = (await nudge.sections.edit('Finish the song')).getByLabel('Start opens');
     await field.fill('C:\\nowhere\\gone.als');
     await field.press('Tab');
-    await expect(nudge.upNext.root.getByTestId('work-on')).toHaveText('↗ gone.als');
+    await expect(nudge.sections.startButton('Finish the song')).toHaveAttribute('title', /opens gone\.als/);
     await nudge.upNext.startButton.click();
     await expect(nudge.upNext.clock).toBeVisible();
     expect(await app.evaluate(() => (globalThis as any).openedPaths)).toEqual([]);
@@ -54,7 +54,8 @@ test.describe('Start opens the work', () => {
 
   test('the square Start on the card opens the link and moves it to Ongoing, without a timer', async ({ app, nudge }) => {
     await spyOnShell(app);
-    await nudge.sections.setStage('Finish the song', 'New');
+    await nudge.sections.setProgress('Finish the song', 0);
+    await expect(nudge.sections.row('Finish the song')).toHaveAttribute('data-state', 'todo');
     const field = (await nudge.sections.edit('Finish the song')).getByLabel('Start opens');
     await field.fill('https://www.notion.so/song-notes');
     await field.press('Tab');
@@ -62,7 +63,7 @@ test.describe('Start opens the work', () => {
     await nudge.sections.start('Finish the song');
     // The first personal start of the day: the starting streak's moment comes with it.
     await nudge.toast.expectMessage("Day 1 of starting. The hard part's done. Opening notion.so");
-    await expect(nudge.sections.meter('Finish the song').getByRole('radio', { checked: true })).toHaveText('Ongoing');
+    await expect(nudge.sections.row('Finish the song')).toHaveAttribute('data-state', 'doing');
     await expect.poll(() => app.evaluate(() => (globalThis as any).openedUrls)).toEqual(['https://www.notion.so/song-notes']);
     await expect(nudge.upNext.clock).toBeHidden();
   });

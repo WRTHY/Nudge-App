@@ -15,33 +15,6 @@ function partOfDay(h = new Date().getHours()) {
 }
 
 /** A song with four steps, the first one done, and a milestone third. */
-const song = (s: Seeder) => {
-  s.withoutStarterRoutine();
-  const id = s.item('Finish the song', { section: 'Music', nextStep: null });
-  s.on(6).steps(id, ['x Write lyrics', 'Record vocals', '*Demo done', 'Mix it']);
-  s.on(0);
-  s.touchOn(s.item('Quarterly report', { section: 'Work' }), [2]);
-  return id;
-};
-
-test.describe('milestones', () => {
-  test.use(withData((s) => { song(s); }));
-
-  test('a project shows how far along it is, and Up next starts with the next open step', async ({ nudge }) => {
-    await nudge.upNext.expectSuggesting('Finish the song');
-    await expect(nudge.upNext.firstStep).toHaveText('Record vocals');
-    await expect(nudge.upNext.root.getByTestId('up-next-progress')).toContainText('1 of 4 steps · next milestone: Demo done');
-    // The bar lives on Up next only; the row stays one line of title and first step.
-    await expect(nudge.sections.row('Finish the song').getByTestId('item-progress')).toHaveCount(0);
-  });
-
-  test('ticking the step on Up next counts as moving the project', async ({ nudge }) => {
-    await nudge.upNext.root.getByRole('button', { name: 'Tick off this step' }).click();
-    await nudge.toast.expectMessage('Step done. 2 to go on Finish the song.');
-    await expect.poll(() => nudge.sections.nextStep('Finish the song')).toBe('Mix it');
-    await nudge.upNext.expectSuggesting('Quarterly report');
-  });
-});
 
 test.describe('celebrations and badges', () => {
   test.use({
@@ -88,10 +61,10 @@ test.describe('music for dull tasks', () => {
     s.withoutStarterRoutine();
     const filing = s.item('Do the filing', { section: 'Personal' });
     s.touchOn(filing, [10]);
-    s.on(3).skip(filing).on(2).skip(filing).on(1).skip(filing).on(0);
+    s.db.updateItem(filing, { music: true });
   }));
 
-  test('a saved playlist opens when a project marked for music starts; Boring marks it', async ({ app, nudge }) => {
+  test('a saved playlist opens when a project marked for music starts', async ({ app, nudge }) => {
     await app.evaluate(({ shell }) => {
       (globalThis as any).opened = [];
       shell.openExternal = async (url: string) => { (globalThis as any).opened.push(url); };
@@ -101,9 +74,6 @@ test.describe('music for dull tasks', () => {
     await nudge.toast.expectMessage('Playlist saved.');
     await nudge.momentum.close();
 
-    await nudge.upNext.button('Boring').click();
-    await nudge.toast.expectMessage('Make it a race: 5 minutes with your playlist on, then you are free to stop.');
-    await expect(nudge.upNext.root.getByTestId('music-on')).toBeVisible();
     await nudge.upNext.startButton.click();
     await expect(nudge.upNext.clock).toBeVisible();
     await expect.poll(() => app.evaluate(() => (globalThis as any).opened)).toEqual([PLAYLIST]);
@@ -131,10 +101,10 @@ test.describe('evening check-in (Anthropic API mocked)', () => {
     await expect(checkIn).toContainText('Your aim: Rough out the chorus');
 
     anthropic.replyWithCheckIn('You got the chorus moving. That counts.', 'Listen back to the chorus once');
-    await nudge.upNext.root.getByRole('button', { name: 'Stop (still counts)' }).click();
+    await nudge.upNext.button('Stop').click();
     await expect(checkIn).toContainText('You got the chorus moving. That counts.');
     await checkIn.getByRole('button', { name: 'Use: Listen back to the chorus once' }).click();
-    await expect(nudge.upNext.root.getByLabel(/next tiny step/)).toHaveValue('Listen back to the chorus once');
+    await expect.poll(() => nudge.sections.nextStep('Finish the song')).toBe('Listen back to the chorus once');
 
     const [start, end] = anthropic.requests.map((r) => r.body.messages[0].content as string);
     expect(start).toContain('Moment: start of the session');
@@ -161,9 +131,8 @@ test.describe('learned suggestions', () => {
   });
   test.describe('on', () => {
     test.use({ ...withData(habits), settings: { learning: true } });
-    test('favours what usually moves at this time of day, and says why', async ({ nudge }) => {
+    test('favours what usually moves at this time of day', async ({ nudge }) => {
       await nudge.upNext.expectSuggesting('Make a beat');
-      await expect(nudge.upNext.reason).toHaveText(`Music usually moves ${partOfDay()}.`);
     });
   });
 });

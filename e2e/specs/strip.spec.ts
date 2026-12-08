@@ -27,7 +27,7 @@ test.describe('next-up strip', () => {
     await expect(nudge.upNext.clock).toBeVisible();
 
     await strip.button('Stop').click();
-    await expect(nudge.upNext.nextStepForm).toBeVisible();
+    await expect(nudge.upNext.progressAsk).toBeVisible();
   });
 
   test('+ adds ten minutes to the running session', async ({ app }) => {

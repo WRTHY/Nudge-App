@@ -1,4 +1,4 @@
-// The simple task card: title, description, status, due date and time, a Start link, delete.
+// The simple task card: a name and a progress bar, a due date and time, a Start link, delete.
 // Pure helpers, so they're easy to test.
 
 const DAY = 86_400_000;
@@ -71,4 +71,66 @@ export function reminderCopy(item, now = Date.now()) {
   const d = dueDate(item.due);
   const mins = Math.max(1, Math.round((d.getTime() - now) / 60000));
   return { title: `${item.title}: due at ${timeShort(d)}`, body: `In ${mins >= 60 ? `${Math.round(mins / 60)} h` : `${mins} min`}.${item.work ? ` Start opens ${linkName(item.work)}.` : ''}` };
+}
+
+/* ---------- the progress bar ----------
+   Each card has a bar from red (not started) to green (done) with a small handle you drag to say
+   how close it feels. The last stretch is the green: let go in it and the card is done. */
+
+/** Where the green starts. Letting go at or past this marks the card done. */
+export const GREEN = 90;
+/** Where the handle starts to get restless on its way to the green. */
+export const EAGER = 62;
+
+/** Where the handle sits on a card that's under way but was never placed: a little past the start. */
+export const STARTED = 10;
+
+/**
+ * A card's progress, 0-100: done is 100; never set is 0, or STARTED when it's already Ongoing
+ * (`ongoing`), so a card you've worked on never reads as untouched. Open cards stop short of the green.
+ */
+export function progressOf(item, ongoing = false) {
+  if (!item) return 0;
+  if (item.doneAt) return 100;
+  if (item.progress == null || item.progress === '') return ongoing ? STARTED : 0;
+  const p = Number(item.progress);
+  return Number.isFinite(p) ? Math.min(GREEN - 1, Math.max(0, Math.round(p))) : 0;
+}
+
+/**
+ * How restless the handle is at `p`: 0 until EAGER, rising (eased in) to 1 at the green, so the
+ * shake and glow build as you close in. In the green it's 0 again: it arrived.
+ */
+export function eagerness(p) {
+  if (p < EAGER || p >= GREEN) return 0;
+  const t = (p - EAGER) / (GREEN - EAGER);
+  return t * t;
+}
+
+/** The colour at `p` along the bar, as an HSL hue, matching its gradient: red, amber by 55, green from 90. */
+export function progressHue(p) {
+  const v = Math.min(100, Math.max(0, p));
+  return Math.round(v <= 55 ? (v / 55) * 40 : Math.min(152, 40 + ((v - 55) / 35) * 112));
+}
+
+/** How a progress value reads, for screen readers and the tooltip. */
+export function progressText(p) {
+  if (p >= GREEN) return 'Done';
+  if (p <= 0) return 'Not started';
+  return `${Math.round(p)}% there`;
+}
+
+/**
+ * What letting go of the handle at `p` changes on a card: its progress, and its stage so New /
+ * Ongoing still read right elsewhere (0 is New, anything else Ongoing). In the green it's done,
+ * which the caller ticks off its own way (a task's touch, a project's finish). Pure, for tests.
+ */
+export function progressUpdate(item, p, now = Date.now()) {
+  const v = Math.min(100, Math.max(0, Math.round(p)));
+  if (v >= GREEN) return { done: true, fields: { progress: 100 } };
+  const fields = { progress: v };
+  if (item.doneAt) fields.doneAt = null; // dragged back out of the green: open again
+  const stage = v > 0 ? 'ongoing' : 'new';
+  if (item.stage !== stage || item.doneAt) { fields.stage = stage; fields.stageAt = now; }
+  return { done: false, fields };
 }

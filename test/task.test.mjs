@@ -55,3 +55,45 @@ test('due reminders: once, inside the lead time, never for a finished or passed 
   assert.deepEqual(remindersDue(items, now + 25 * 60000, 60).map((i) => i.id), [2], 'each card comes up in its own time');
   assert.deepEqual(reminderCopy(items[0], now), { title: 'Fix flaky test: due at 5 PM', body: 'In 20 min. Start opens github.com.' });
 });
+
+import { GREEN, EAGER, progressOf, eagerness, progressHue, progressText, progressUpdate } from '../src/renderer/task.mjs';
+
+test('a card reads 0 until set, 100 once done, and never sits in the green while open', () => {
+  assert.equal(progressOf({}), 0);
+  assert.equal(progressOf({ progress: 40 }), 40);
+  assert.equal(progressOf({ progress: 100 }), GREEN - 1, 'open again after being done: just short of the green');
+  assert.equal(progressOf({ progress: 30, doneAt: 1 }), 100);
+});
+
+test('the handle gets restless only on the way to the green, building as it nears it', () => {
+  assert.equal(eagerness(EAGER - 1), 0);
+  assert.ok(eagerness(EAGER + 5) > 0);
+  assert.ok(eagerness(GREEN - 1) > eagerness(EAGER + 10));
+  assert.ok(eagerness(GREEN - 1) <= 1);
+  assert.equal(eagerness(GREEN), 0, 'arrived');
+});
+
+test('the handle colour follows the bar: red, then amber, then green', () => {
+  assert.equal(progressHue(0), 0);
+  assert.equal(progressHue(55), 40);
+  assert.ok(progressHue(90) >= 140);
+  assert.ok(progressHue(30) < progressHue(60));
+  assert.equal(progressText(0), 'Not started');
+  assert.equal(progressText(45), '45% there');
+  assert.equal(progressText(95), 'Done');
+});
+
+test('letting go: the green finishes it, anywhere else sets progress and New or Ongoing', () => {
+  assert.deepEqual(progressUpdate({ stage: 'ongoing' }, 96), { done: true, fields: { progress: 100 } });
+  assert.deepEqual(progressUpdate({ stage: null }, 30, 5), { done: false, fields: { progress: 30, stage: 'ongoing', stageAt: 5 } });
+  assert.deepEqual(progressUpdate({ stage: 'ongoing' }, 50, 5), { done: false, fields: { progress: 50 } });
+  assert.deepEqual(progressUpdate({ stage: 'ongoing' }, 0, 5), { done: false, fields: { progress: 0, stage: 'new', stageAt: 5 } });
+  assert.deepEqual(progressUpdate({ stage: 'ongoing', doneAt: 9 }, 70, 5), { done: false, fields: { progress: 70, doneAt: null, stage: 'ongoing', stageAt: 5 } }, 'dragged back out of the green: open again');
+});
+
+test('a card under way that was never placed sits a little past the start', async () => {
+  const { STARTED } = await import('../src/renderer/task.mjs');
+  assert.equal(progressOf({}, true), STARTED);
+  assert.equal(progressOf({ progress: 0 }, true), 0, 'set back to the start by hand stays there');
+  assert.equal(progressOf({ progress: 30 }, true), 30);
+});
