@@ -1,0 +1,13 @@
+# Nudge's sync relay: a tiny Cloudflare Worker that passes encrypted change files between your devices.
+# Deploy it once with `npx wrangler deploy` from this folder (see README.md). Free plan is plenty.
+name = "nudge-sync"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

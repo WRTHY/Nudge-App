@@ -86,4 +86,8 @@
 .sync-devices li.sync-old::before { background: var(--line); }
 .sync-devices .muted { color: var(--mute); font-size: 12.5px; }
 #syncState:empty { display: none; }
+.sync-h { margin: 6px 0 0; font-size: 12.5px; font-weight: 600; color: var(--mute); }
+.sync-relay { display: flex; gap: 8px; }
+.sync-relay input { flex: 1; min-width: 0; }
+.sync-devices li.sync-live::before { background: var(--ok, #2fb67c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok, #2fb67c) 22%, transparent); }
 #syncState.err { color: var(--stale); }

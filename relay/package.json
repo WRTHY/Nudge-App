@@ -1,0 +1,12 @@
+{
+  "name": "nudge-sync-relay",
+  "private": true,
+  "description": "Nudge's sync relay (Cloudflare Worker + Durable Object). Only ever sees encrypted data.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

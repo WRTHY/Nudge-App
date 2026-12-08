@@ -1602,9 +1602,19 @@ function renderSync(st) {
   st = syncState;
   if (!st) return;
   const on = !!st.on;
-  $('syncChoose').textContent = on ? 'Change folder…' : 'Choose sync folder…';
+  const folderOn = on && !!st.dir;
+  const relay = on ? st.relay : null;
+  $('syncChoose').textContent = folderOn ? 'Change folder…' : 'Choose sync folder…';
   $('syncNow').hidden = !on;
-  $('syncStop').hidden = !on;
+  $('syncStop').hidden = !folderOn;
+  $('relayForm').hidden = !!relay;
+  $('relayActions').hidden = !relay;
+  if (relay) {
+    const live = relay.connected ? `Live through ${relay.host}.` : `Offline: ${relay.error || "can't reach the relay"}. Changes wait here and go up when it's back.`;
+    $('relayText').textContent = `${live} On your other PC, open Settings, Data and paste the sync link there.`;
+  } else {
+    $('relayText').textContent = "Changes reach your other PCs within a second, through your own free relay. Everything is encrypted before it leaves, so the relay can't read it.";
+  }
   const list = $('syncDevices');
   list.hidden = !on;
   list.replaceChildren();
@@ -1616,8 +1626,11 @@ function renderSync(st) {
       const m = document.createElement('span'); m.className = 'muted'; m.textContent = note;
       li.append(b, m); list.append(li);
     };
-    row(`${st.name} (this PC)`, `synced ${ago(st.lastAt)}`);
+    row(`${st.name} (this PC)`, relay && relay.connected ? 'live' : `synced ${ago(st.lastAt)}`);
+    if (relay && relay.connected) list.firstChild.classList.add('sync-live');
     for (const d of st.devices) row(d.name, d.newer ? `has a newer Nudge, update this PC · ${ago(d.updatedAt)}` : `last changed ${ago(d.updatedAt)}`, Date.now() - d.updatedAt > 7 * 86400000);
+  }
+  if (folderOn) {
     $('syncText').textContent = `Syncing through ${st.dir}. Install Nudge on your other PCs and pick the same folder there.`;
   } else {
     $('syncText').textContent = "Keep Nudge the same on each of your PCs through a folder they all share, like OneDrive or Dropbox. It's free, works offline, and edits made on two PCs at once are merged, not overwritten.";
@@ -1633,7 +1646,41 @@ $('syncChoose').onclick = async () => {
   } catch (err) { toast(`Couldn't start syncing: ${cleanErr(err)}`); }
 };
 $('syncNow').onclick = async () => { renderSync(await api.sync.now()); await load(); };
-$('syncStop').onclick = async () => { renderSync(await api.sync.stop()); toast('Stopped syncing. Everything stays on this PC.'); };
+$('syncStop').onclick = async () => {
+  const st = await api.sync.stop();
+  renderSync(st);
+  toast(st.on ? 'Stopped folder sync. Instant sync carries on.' : 'Stopped syncing. Everything stays on this PC.');
+};
+$('relayForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('relayLink').value;
+  $('relayOn').disabled = true;
+  $('syncState').textContent = 'Connecting…';
+  try {
+    const st = await api.sync.relayOn(text);
+    renderSync(st);
+    if (st.relay) {
+      $('relayLink').value = '';
+      toast(/#/.test(text) ? 'Joined. This PC now syncs live.' : 'Instant sync is on. Copy the sync link to your other PC.');
+      await load();
+    }
+  } catch (err) {
+    renderSync();
+    $('syncState').textContent = cleanErr(err);
+    $('syncState').classList.add('err');
+  } finally { $('relayOn').disabled = false; }
+});
+$('relayCopy').onclick = async () => {
+  const link = await api.sync.link();
+  if (!link) return;
+  await navigator.clipboard.writeText(link);
+  toast('Sync link copied. Keep it private: it opens your data.');
+};
+$('relayOff').onclick = async () => {
+  const st = await api.sync.relayOff();
+  renderSync(st);
+  toast(st.on ? 'Instant sync is off. Folder sync carries on.' : 'Instant sync is off. Everything stays on this PC.');
+};
 
 $('updateBtn').onclick = async () => {
   const st = updateState;

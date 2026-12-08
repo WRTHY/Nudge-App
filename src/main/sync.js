@@ -1,6 +1,7 @@
-// Sync between PCs through a folder they all share (OneDrive, Dropbox, Google Drive, a NAS...).
+// Sync between PCs through a folder they all share (OneDrive, Dropbox, Google Drive, a NAS...), or
+// through a relay that pushes changes live (relay.js), or both at once.
 //
-// Nothing goes to a server of ours. Each PC writes one file of its own into <folder>/devices/, so the
+// With a folder, nothing goes to a server of ours. With a relay, the same files go there encrypted. Each PC writes one file of its own into <folder>/devices/, so the
 // cloud drive never sees two PCs writing the same file, and reads everyone else's. A file holds the
 // whole picture as that PC knows it: every row of every table, each field stamped with when it last
 // changed. Merging keeps the newest value per field, so editing a title on one PC and ticking it done on
@@ -73,14 +74,40 @@ function syncDir(picked) {
 
 /**
  * Sync for one database. deviceId must be unique per PC (and stable); deviceName is shown to the person.
+ * folder: a shared folder to sync through. relay: a live relay from relay.js. Either or both.
  */
-function createSync(db, { folder, deviceId, deviceName = '', now = () => Date.now(), log = () => {} }) {
-  if (!folder) throw new Error('Pick a folder to sync through');
+function createSync(db, { folder = null, relay = null, deviceId, deviceName = '', now = () => Date.now(), log = () => {} }) {
+  if (!folder && !relay) throw new Error('Pick a folder to sync through');
   if (!/^[A-Za-z0-9-]{4,64}$/.test(String(deviceId))) throw new Error('Bad device id');
   const { all, one, run, persist } = db._sql;
-  const dir = syncDir(folder);
-  const devicesDir = path.join(dir, 'devices');
-  const ownFile = path.join(devicesDir, `${deviceId}.json`);
+  const dir = folder ? syncDir(folder) : null;
+  const devicesDir = dir ? path.join(dir, 'devices') : null;
+  const ownFile = dir ? path.join(devicesDir, `${deviceId}.json`) : null;
+
+  /** Other devices' files, from the folder and the relay: [{ key, sig, load() -> text }]. */
+  function sources() {
+    const out = [];
+    if (devicesDir) {
+      let names = [];
+      try { names = fs.readdirSync(devicesDir).filter((n) => n.endsWith('.json')); } catch { /* not there yet */ }
+      for (const n of names) {
+        const file = path.join(devicesDir, n);
+        if (file === ownFile) continue;
+        let sig;
+        try { const st = fs.statSync(file); sig = `${st.mtimeMs}:${st.size}`; } catch { continue; }
+        out.push({ key: file, label: n, sig, load: () => fs.readFileSync(file, 'utf8') });
+      }
+    }
+    if (relay) for (const o of relay.others()) out.push({ key: `relay:${o.device}`, label: `${o.device} (relay)`, sig: o.sig, load: o.load });
+    return out;
+  }
+  const deviceOf = (data) => ({ id: data.device, name: data.name || data.device, updatedAt: data.updatedAt || 0, schema: data.schema || 0 });
+  /** One entry per device, even when it's both in the folder and on the relay. */
+  function uniqueDevices(list) {
+    const m = new Map();
+    for (const d of list) if (d && d.id !== deviceId && (!m.has(d.id) || d.updatedAt > m.get(d.id).updatedAt)) m.set(d.id, d);
+    return [...m.values()];
+  }
 
   // What this PC knows: state[tbl] = Map(gid -> { f: fields, t: stamps, d: deleted stamp }), and
   // shadow[tbl] = Map(gid -> fields as last seen in the local table). Kept in memory, saved in the database.
@@ -160,26 +187,21 @@ function createSync(db, { folder, deviceId, deviceName = '', now = () => Date.no
   }
 
   /** 2: fold other PCs' files in. Returns their device records. */
-  const seenFiles = new Map(); // file -> "mtime:size", so unchanged files aren't re-read
+  const seenFiles = new Map(); // source -> { sig, device }, so unchanged files aren't re-read
   function merge() {
     const devices = [];
-    let names = [];
-    try { names = fs.readdirSync(devicesDir).filter((n) => n.endsWith('.json')); } catch { return devices; }
-    for (const n of names) {
-      const file = path.join(devicesDir, n);
-      if (file === ownFile) continue;
+    for (const src of sources()) {
       let data;
       try {
-        const st = fs.statSync(file);
-        const sig = `${st.mtimeMs}:${st.size}`;
-        const cached = seenFiles.get(file);
-        if (cached && cached.sig === sig) { devices.push(cached.device); continue; }
-        data = JSON.parse(fs.readFileSync(file, 'utf8'));
+        const cached = seenFiles.get(src.key);
+        if (cached && cached.sig === src.sig) { devices.push(cached.device); continue; }
+        data = JSON.parse(src.load());
         if (!data || data.format !== FORMAT || !data.tables) throw new Error('not a Nudge sync file');
-        const device = { id: data.device, name: data.name || data.device, updatedAt: data.updatedAt || 0, schema: data.schema || 0 };
-        seenFiles.set(file, { sig, device });
+        if (data.device === deviceId) continue; // our own copy, back from the relay or a restored folder
+        const device = deviceOf(data);
+        seenFiles.set(src.key, { sig: src.sig, device });
         devices.push(device);
-      } catch (e) { log(`sync: skipped ${n}: ${e.message}`); continue; } // half-downloaded: next time
+      } catch (e) { log(`sync: skipped ${src.label}: ${e.message}`); continue; } // half-downloaded: next time
       for (const t of TABLES) {
         const rows = data.tables[t.name];
         if (!rows || typeof rows !== 'object') continue;
@@ -315,6 +337,8 @@ function createSync(db, { folder, deviceId, deviceName = '', now = () => Date.no
     }
     const schema = one('PRAGMA user_version').user_version;
     const body = JSON.stringify({ format: FORMAT, app: 'Nudge', device: deviceId, name: deviceName, schema, updatedAt: now(), tables });
+    if (relay) relay.put(body); // encrypted and pushed to the other devices straight away
+    if (!devicesDir) return;
     fs.mkdirSync(devicesDir, { recursive: true });
     const tmp = `${ownFile}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, body);
@@ -324,7 +348,7 @@ function createSync(db, { folder, deviceId, deviceName = '', now = () => Date.no
   let lastResult = null;
   /** One full pass. Returns { applied, devices, at }. Throws if the folder can't be written. */
   function sync() {
-    fs.mkdirSync(devicesDir, { recursive: true });
+    if (devicesDir) fs.mkdirSync(devicesDir, { recursive: true });
     let applied = 0, devices = [];
     run('BEGIN');
     try {
@@ -338,7 +362,7 @@ function createSync(db, { folder, deviceId, deviceName = '', now = () => Date.no
         applied += n;
         scan();
       }
-      const wrote = dirtyState.size > 0 || !fs.existsSync(ownFile);
+      const wrote = dirtyState.size > 0 || (ownFile && !fs.existsSync(ownFile)) || (relay && relay.needsOwn());
       const touched = wrote || dirtyShadow.size > 0 || clockMoved;
       saveState();
       run('COMMIT');
@@ -355,7 +379,7 @@ function createSync(db, { folder, deviceId, deviceName = '', now = () => Date.no
     } finally {
       dirtyState.clear(); dirtyShadow.clear(); clockMoved = false;
     }
-    lastResult = { applied, devices, at: now() };
+    lastResult = { applied, devices: uniqueDevices(devices), at: now() };
     return lastResult;
   }
 
@@ -365,13 +389,10 @@ function createSync(db, { folder, deviceId, deviceName = '', now = () => Date.no
     devicesDir,
     ownFile,
     get last() { return lastResult; },
-    /** Other PCs that have written to the folder (without syncing). */
+    relay,
+    /** Other PCs that have written to the folder or the relay (without syncing). */
     otherDevices() {
-      try {
-        return fs.readdirSync(devicesDir).filter((n) => n.endsWith('.json') && path.join(devicesDir, n) !== ownFile).map((n) => {
-          try { const d = JSON.parse(fs.readFileSync(path.join(devicesDir, n), 'utf8')); return { id: d.device, name: d.name || d.device, updatedAt: d.updatedAt || 0, schema: d.schema || 0 }; } catch { return null; }
-        }).filter(Boolean);
-      } catch { return []; }
+      return uniqueDevices(sources().map((src) => { try { return deviceOf(JSON.parse(src.load())); } catch { return null; } }));
     },
   };
 }
