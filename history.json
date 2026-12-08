@@ -1764,5 +1764,60 @@
    },
    "intents": null
   }
+ },
+ {
+  "date": "2026-12-08T16:58:06.729Z",
+  "sha": "e3cb1a4",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/48110199974",
+  "unit": {
+   "tests": 220,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 87,
+   "branches": 85.5
+  },
+  "e2e": {
+   "tests": 185,
+   "passed": 185,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 5.5,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 9.3,
+     "flaky": false
+    },
+    {
+     "name": "AI weekly review (Anthropic API mocked) › reads the week, talks it through and fills in the focus projects",
+     "file": "horizon.spec.ts",
+     "seconds": 6.4,
+     "flaky": false
+    },
+    {
+     "name": "responsive layout › on a narrow window the gear stays in the header",
+     "file": "layout.spec.ts",
+     "seconds": 6,
+     "flaky": false
+    },
+    {
+     "name": "rewards › the reward menu can be edited and keeps after a restart",
+     "file": "rhythm.spec.ts",
+     "seconds": 6,
+     "flaky": false
+    },
+    {
+     "name": "themes › a 7-day streak unlocks Sunset; Ocean stays locked; the pick survives a restart",
+     "file": "momentum.spec.ts",
+     "seconds": 5.9,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
