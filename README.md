@@ -2,7 +2,7 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/desktop-task-tracker/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-08 00:05 UTC from [eb8d2f1](https://github.com/WRTHY/desktop-task-tracker/commit/eb8d2f13e5e240ade7370b6d60973b0684a4aeca) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47932783586)).
+Last updated 2026-12-08 00:12 UTC from [eb8d2f1](https://github.com/WRTHY/desktop-task-tracker/commit/eb8d2f13e5e240ade7370b6d60973b0684a4aeca) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47951517707)).
 
 | | Now | What it means |
 |---|---|---|
@@ -74,10 +74,10 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "Intents achieved"
-    x-axis ["12-04", "12-04", "12-05", "12-06"]
+    x-axis ["12-04", "12-04", "12-05", "12-06", "12-08"]
     y-axis 0 --> 1
-    line [0, 0, 0, 0]
-    line [0, 0, 0, 0]
+    line [0, 0, 0, 0, 0]
+    line [0, 0, 0, 0, 0]
 ```
 
 First line: achieved. Second line: intents.
