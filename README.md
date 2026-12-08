@@ -2,7 +2,7 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/desktop-task-tracker/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-07 18:11 UTC from [eb8d2f1](https://github.com/WRTHY/desktop-task-tracker/commit/eb8d2f13e5e240ade7370b6d60973b0684a4aeca) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47885647125)).
+Last updated 2026-12-08 00:05 UTC from [eb8d2f1](https://github.com/WRTHY/desktop-task-tracker/commit/eb8d2f13e5e240ade7370b6d60973b0684a4aeca) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/47932783586)).
 
 | | Now | What it means |
 |---|---|---|
@@ -13,7 +13,7 @@ Last updated 2026-12-07 18:11 UTC from [eb8d2f1](https://github.com/WRTHY/deskto
 | E2E duration | 4.3 min | Whole suite, 2 workers |
 | Intents | off | Needs an `ANTHROPIC_API_KEY` repository secret, so for now only the harness self-tests run ([how](https://github.com/WRTHY/desktop-task-tracker/blob/main/e2e/intents/README.md)) |
 | Intent harness self-tests | 19 / 20 passing | The intent harness and each intent's checks, with a scripted stand-in for Claude. No key needed |
-| E2E mutation score | 41.6% | Share of deliberate bugs the e2e specs catch ([how](https://github.com/WRTHY/desktop-task-tracker/blob/main/e2e/mutation/README.md)) |
+| E2E mutation score | 40.9% | Share of deliberate bugs the e2e specs catch ([how](https://github.com/WRTHY/desktop-task-tracker/blob/main/e2e/mutation/README.md)) |
 
 ## Trends
 
@@ -65,9 +65,9 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "E2E mutation score (%)"
-    x-axis ["12-04", "12-04", "12-05", "12-06"]
+    x-axis ["12-04", "12-04", "12-05", "12-06", "12-08"]
     y-axis 0 --> 100
-    line [41.8, 41.8, 41.5, 41.6]
+    line [41.8, 41.8, 41.5, 41.6, 40.9]
 ```
 
 
@@ -89,14 +89,16 @@ Each target pairs app modules with the specs meant to cover them. *Not reached* 
 
 | Area | Score | Caught | Missed | Not reached | Last run |
 |---|---|---|---|---|---|
-| horizon | 54.6% | 547 | 358 | 96 | 2026-12-06 |
-| life | 32.6% | 227 | 264 | 206 | 2026-12-04 |
-| momentum | 38.3% | 324 | 292 | 231 | 2026-12-06 |
-| quick-add | 26.3% | 103 | 167 | 122 | 2026-12-06 |
-| rhythm | 40.4% | 380 | 339 | 222 | 2026-12-06 |
-| streaks | 45.4% | 176 | 188 | 24 | 2026-12-05 |
-| up-next | 33.9% | 134 | 187 | 74 | 2026-12-06 |
-| windows | 68% | 119 | 46 | 10 | 2026-12-06 |
+| breakdown | 60% | 30 | 15 | 5 | 2026-12-08 |
+| horizon | 46.6% | 402 | 324 | 136 | 2026-12-08 |
+| life | 32.6% | 227 | 264 | 206 | 2026-12-08 |
+| momentum | 37.8% | 320 | 295 | 232 | 2026-12-08 |
+| quick-add | 26.3% | 103 | 167 | 122 | 2026-12-08 |
+| rhythm | 40.8% | 384 | 346 | 212 | 2026-12-08 |
+| streaks | 54% | 224 | 170 | 21 | 2026-12-08 |
+| time-bar | 52.9% | 45 | 39 | 1 | 2026-12-08 |
+| up-next | 35.1% | 138 | 191 | 64 | 2026-12-08 |
+| windows | 62.9% | 127 | 60 | 15 | 2026-12-08 |
 
 ## Slowest e2e tests (last run)
 
