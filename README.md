@@ -2,12 +2,12 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/desktop-task-tracker/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-09 06:07 UTC from [010e8af](https://github.com/WRTHY/desktop-task-tracker/commit/010e8af6840facb8f5a407b2ca704fe12eaec45d) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/48239806389)).
+Last updated 2026-12-09 15:21 UTC from [aee6c65](https://github.com/WRTHY/desktop-task-tracker/commit/aee6c65a6440715e1181a7bfcd26fb84ca9743cb) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/48332805956)).
 
 | | Now | What it means |
 |---|---|---|
-| Unit tests | 233 / 233 passing | Logic in isolation: scoring, rhythm, the data layer, the AI client |
-| Unit line coverage | 87.6% (branches 85.5%) | Lines covered in the modules the unit tests load (UI glue is left to e2e) |
+| Unit tests | 239 / 239 passing | Logic in isolation: scoring, rhythm, the data layer, the AI client |
+| Unit line coverage | 87.6% (branches 85.6%) | Lines covered in the modules the unit tests load (UI glue is left to e2e) |
 | E2E tests | 178 / 178 passing | Playwright driving the real Electron app on Windows |
 | E2E flaky | 0 in the last run | Failed, then passed on the retry. Should be 0 |
 | E2E duration | 5.2 min | Whole suite, 2 workers |
@@ -20,45 +20,45 @@ Last updated 2026-12-09 06:07 UTC from [010e8af](https://github.com/WRTHY/deskto
 ```mermaid
 xychart-beta
     title "Tests"
-    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09"]
+    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09"]
     y-axis 0 --> 213
-    line [122, 127, 127, 127, 131, 135, 140, 142, 145, 145, 145, 147, 147, 148, 150, 150, 157, 160, 166, 172, 176, 180, 185, 185, 185, 185, 185, 177, 178, 178]
+    line [127, 127, 127, 131, 135, 140, 142, 145, 145, 145, 147, 147, 148, 150, 150, 157, 160, 166, 172, 176, 180, 185, 185, 185, 185, 185, 177, 178, 178, 178]
 ```
 
 
 ```mermaid
 xychart-beta
     title "Unit tests"
-    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09"]
-    y-axis 0 --> 268
-    line [130, 132, 132, 132, 134, 135, 143, 143, 148, 148, 148, 150, 150, 168, 170, 170, 188, 190, 199, 204, 213, 216, 219, 217, 219, 219, 220, 227, 233, 233]
+    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09"]
+    y-axis 0 --> 275
+    line [132, 132, 132, 134, 135, 143, 143, 148, 148, 148, 150, 150, 168, 170, 170, 188, 190, 199, 204, 213, 216, 219, 217, 219, 219, 220, 227, 233, 233, 239]
 ```
 
 
 ```mermaid
 xychart-beta
     title "Unit line coverage (%)"
-    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09"]
+    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09"]
     y-axis 0 --> 100
-    line [97.6, 97.6, 97.6, 97.6, 94.1, 94.1, 94.2, 94.2, 94, 94, 94, 94, 94, 94.4, 94.4, 94.4, 91.4, 91.5, 89, 89.3, 89.2, 89.3, 86.7, 87.9, 86.7, 87, 87, 87.2, 87.6, 87.6]
+    line [97.6, 97.6, 97.6, 94.1, 94.1, 94.2, 94.2, 94, 94, 94, 94, 94, 94.4, 94.4, 94.4, 91.4, 91.5, 89, 89.3, 89.2, 89.3, 86.7, 87.9, 86.7, 87, 87, 87.2, 87.6, 87.6, 87.6]
 ```
 
 
 ```mermaid
 xychart-beta
     title "E2E suite duration (minutes)"
-    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09"]
+    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09"]
     y-axis 0 --> 7
-    line [3.8, 3.8, 2.9, 3.9, 3.2, 2.4, 3.4, 4.2, 3.5, 4.5, 2.7, 4.5, 2.5, 4, 4.2, 2.8, 4.1, 4.4, 4.7, 3.2, 5.3, 4.2, 3.3, 4.2, 5.1, 4.3, 5.5, 5, 4, 5.2]
+    line [3.8, 2.9, 3.9, 3.2, 2.4, 3.4, 4.2, 3.5, 4.5, 2.7, 4.5, 2.5, 4, 4.2, 2.8, 4.1, 4.4, 4.7, 3.2, 5.3, 4.2, 3.3, 4.2, 5.1, 4.3, 5.5, 5, 4, 5.2, 5.2]
 ```
 
 
 ```mermaid
 xychart-beta
     title "Flaky e2e tests per run"
-    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09"]
+    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09"]
     y-axis 0 --> 2
-    bar [0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0]
+    bar [0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0]
 ```
 
 
@@ -104,10 +104,10 @@ Each target pairs app modules with the specs meant to cover them. *Not reached* 
 
 | Test | Seconds |
 |---|---|
-| sync.spec.ts › sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back | 8.9 |
-| rhythm.spec.ts › rewards › the reward menu can be edited and keeps after a restart | 8.8 |
-| rhythm.spec.ts › wind-down › shows what moved, saves a journal line and tomorrow's first step | 7.6 |
-| rhythm.spec.ts › rewards › a 15-minute session earned a small reward, ticked off once enjoyed | 7.1 |
-| sync.spec.ts › instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own | 6.6 |
+| sync.spec.ts › sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back | 10.7 |
+| strip.spec.ts › next-up strip › Hide closes the strip and remembers it | 6.3 |
+| strip.spec.ts › next-up strip, nothing to pick › with a starting streak › shows the starting streak, lit once today counts | 6.3 |
+| sync.spec.ts › instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own | 6.3 |
+| setup.spec.ts › first-run setup › takes a fresh install from empty to projects with a focus | 6.2 |
 
 The raw numbers are in [`history.json`](history.json); badge data is in [`badges/`](badges).
