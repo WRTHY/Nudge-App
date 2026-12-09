@@ -51,7 +51,7 @@ test.describe('settings', () => {
   });
 
   test('two places: Today and Progress (this week, and the weekly review); + New section after the sections', async ({ nudge }) => {
-    await expect(nudge.page.getByRole('tab')).toHaveText(['Today', 'Goals', 'Progress']);
+    await expect(nudge.page.getByRole('tab')).toHaveText(['Today', 'Projects', 'Progress']);
     await expect(nudge.page.getByTestId('new-section')).toHaveText('+ New section');
     await nudge.openReview();
     await expect(nudge.review.root).toBeVisible();

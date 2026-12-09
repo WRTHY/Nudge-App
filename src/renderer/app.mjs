@@ -100,12 +100,8 @@ const goals = createGoals({
   api, act, toast: (m, undo) => toast(m, undo),
   getState: () => state,
   life: () => life.data(),
-  openCard: (id) => {
-    document.querySelector('.tabs [data-tab=today]').click();
-    openItem = id;
-    render();
-    document.querySelector(`#sections .row[data-id="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  },
+  openCard: (id) => showCard(id),
+  startCard: (item, anchor) => startItem(item, anchor),
 });
 goals.bind();
 const relayoutProgress = watchBento($('view-progress'));
@@ -132,8 +128,18 @@ function renderTab() {
   if (tab === 'progress') { renderMomentum(); life.renderWeek($('view-week')); horizon.renderYear(); life.renderTrends($('view-trends')); layoutBento($('view-progress')); }
 }
 
+/** A card, open on Today (from a project page, or Start's "Add a link"). */
+async function showCard(id) {
+  if (tab !== 'today') await document.querySelector('.tabs [data-tab=today]').onclick();
+  openItem = id;
+  render();
+  document.querySelector(`#sections .row[data-id="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
 document.querySelectorAll('.tabs [data-tab]').forEach((b) => {
   b.onclick = async () => {
+    if (b.dataset.tab === 'goals' && tab === 'goals' && goals.isOpen()) { goals.show(null); return; } // Projects again: back to all of them
+    if (b.dataset.tab === 'goals' && tab !== 'goals') goals.reset(); // coming in from another tab: the wall
     tab = b.dataset.tab;
     document.querySelectorAll('.tabs [data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
     $('view-today').hidden = tab !== 'today';
@@ -1362,7 +1368,7 @@ async function startItem(item, anchor) {
   if (win) momentum.celebrate('session', anchor);
   const lead = win ? `${win} ` : '';
   if (!item.work) {
-    toast(`${lead}${item.title}: Ongoing`, undo, ['Add a link', () => { openItem = item.id; render(); const w = $(`work-${item.id}`); if (w) w.focus(); }]);
+    toast(`${lead}${item.title}: Ongoing`, undo, ['Add a link', async () => { await showCard(item.id); const w = $(`work-${item.id}`); if (w) w.focus(); }]);
   } else {
     toast(r.opened ? (win ? `${win} Opening ${linkName(item.work)}` : `Started ${item.title}: opening ${linkName(item.work)}`) : `${lead}${item.title}: Ongoing. Couldn't find ${linkName(item.work)}`, undo);
   }
