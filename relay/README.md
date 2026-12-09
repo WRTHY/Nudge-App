@@ -2,6 +2,8 @@
 
 A tiny [Cloudflare Worker](https://developers.cloudflare.com/workers/) with one [Durable Object](https://developers.cloudflare.com/durable-objects/) per person. Each device keeps one encrypted document here, and the relay pushes it to the other devices over a WebSocket the moment it lands. It never sees the sync code, so it can't read anything.
 
+It also serves **Nudge for your phone** (the web app in `../mobile`), at the relay's own address.
+
 ## Deploy it (once, about 5 minutes)
 
 You need Node.js and a free Cloudflare account (no card needed for the Workers Free plan).
@@ -10,12 +12,23 @@ You need Node.js and a free Cloudflare account (no card needed for the Workers F
 cd relay
 npm install
 npx wrangler login     # opens the browser to sign in to Cloudflare
-npx wrangler deploy
+npm run deploy         # builds the phone app into ./public, then deploys
 ```
 
-The last line prints the address, like `https://nudge-sync.<your-subdomain>.workers.dev`. Open it in a browser: it should say `Nudge sync relay`. Paste that address into **Settings → Data → Instant sync** in Nudge.
+Run `npm run deploy` again after pulling a new version to update the phone app (phones pick it up the next time they open it).
 
-To run it locally instead: `npx wrangler dev` serves it at `http://localhost:8787`, which Nudge accepts too.
+The last line prints the address, like `https://nudge-sync.<your-subdomain>.workers.dev`. Open `<address>/health` in a browser: it should say `Nudge sync relay`. Paste that address into **Settings → Data → Instant sync** in Nudge.
+
+## Nudge on your phone
+
+1. In Nudge on your computer: **Settings → Data → Instant sync → Copy sync link**.
+2. Get the link to your phone (a note to yourself, AirDrop, or a message to yourself) and open it. Nudge opens and joins straight away. The code after `#` never reaches the server.
+3. Add it to your home screen: Safari's Share button, then **Add to Home Screen** (Android: Chrome's menu, **Install app**).
+4. On iPhone, the home screen app keeps its own storage apart from Safari, so the first time you open it, paste the same sync link once more.
+
+It works offline and catches up when it's back. Everything stays on your phone and your relay; no app store, no accounts.
+
+To run it locally instead: `npm run dev` serves it at `http://localhost:8787`, which Nudge accepts too.
 
 ## What it costs
 
