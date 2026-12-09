@@ -14,7 +14,8 @@ const type = (line: RegExp, text: string, submit = false): Move => (snap) =>
 const key = (k: string): Move => () => ({ tool: 'browser_press_key', input: { key: k } });
 
 export const referencePaths: Record<string, Move[]> = {
-  'start-the-next-thing': [snapshot, click(/button "Start \d+ min"/)],
+  // Up next already has Nudge's pick selected; its plain "Start" goes with it.
+  'start-the-next-thing': [snapshot, click(/button "Start" \[/)],
   'catch-a-thought': [
     key('Control+d'), snapshot,
     type(/textbox "Brain dump, one thing per line"/, 'Email the landlord about the boiler'),
@@ -23,7 +24,7 @@ export const referencePaths: Record<string, Move[]> = {
   'log-a-lift': [snapshot, type(/combobox "New item"/, 'squat 315', true), snapshot, click(/tab "Progress"/)],
   'add-a-ticket-review': [snapshot, type(/combobox "New item"/, 'review QA-1423', true)],
   'weekly-review': [
-    snapshot, click(/tab "Review"/), snapshot, click(/button "Start the review"/), snapshot,
+    snapshot, click(/tab "Progress"/), snapshot, click(/button "Weekly review"/), snapshot,
     click(/button "Park"/), snapshot, click(/button "Website"/), snapshot,
     type(/textbox "First step for Website"/, 'Sketch the home page'), snapshot,
     click(/button "Start the week"/),

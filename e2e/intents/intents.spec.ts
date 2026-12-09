@@ -3,7 +3,7 @@
 // these skip (harness.spec.ts still runs).
 
 import { test, expect } from '@playwright/test';
-import { intents } from './catalog';
+import { intents } from '../../intents/catalog';
 import { runIntent } from './harness/run';
 import { transcript, summary } from './harness/report';
 import { DEFAULT_MODEL } from './harness/agent';

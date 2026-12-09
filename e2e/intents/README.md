@@ -38,7 +38,7 @@ Each test attaches `transcript.md` (outcomes, the agent's report, every tool cal
 
 ## The intents
 
-All in [`catalog.ts`](catalog.ts):
+All in the shared library, [`intents/catalog.ts`](../../intents/catalog.ts), which the [e2e runner](../../intents/README.md) uses too:
 
 | Intent | Page | The person says |
 |---|---|---|

@@ -2,7 +2,7 @@
 // judge the outcomes against what was saved and what's on screen.
 
 import type Anthropic from '@anthropic-ai/sdk';
-import { World, type Intent } from '../intent';
+import { World, type Intent } from '../../../intents/intent';
 import { launchApp } from './app';
 import { connectMcp, finalScreen, screenshot } from './mcp';
 import { runAgent, type AgentRun } from './agent';

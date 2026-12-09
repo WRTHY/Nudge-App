@@ -3,8 +3,8 @@
 // loop runs, withheld tools stay withheld, and the judge goes by the outcomes, not the agent's word.
 
 import { test, expect } from '@playwright/test';
-import { intents } from './catalog';
-import { defineIntent } from './intent';
+import { intents } from '../../intents/catalog';
+import { defineIntent } from '../../intents/intent';
 import { launchApp } from './harness/app';
 import { AGENT_TOOLS, connectMcp, refuse } from './harness/mcp';
 import { runIntent } from './harness/run';

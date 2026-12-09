@@ -70,6 +70,42 @@ jobs:
           path: test-results/
           retention-days: 14
 
+  # The shared intent library (intents/) on e2e. Free on every PR: the intent checks use no model,
+  # and the agent-driven intents replay recordings committed in .e2e/cache with --strict-cache, so
+  # there is no API key and no model call. A missing or stale recording fails with REPLAY_MISSING or
+  # REPLAY_STALE: re-record it locally with `npm run intents:record` and commit .e2e/cache.
+  intents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - name: Intent checks (each intent can pass and can fail; no model)
+        run: xvfb-run -a npx e2e run --exclude-tag agent
+        env:
+          CI: "true"
+      - name: Intents, replayed from the committed recordings
+        run: |
+          if ls .e2e/cache/* >/dev/null 2>&1; then
+            xvfb-run -a npx e2e run --tag agent --strict-cache
+          else
+            echo "::notice title=No intent recordings yet::Run 'npm run intents:record' on a machine signed in to Claude Code, then commit .e2e/cache."
+          fi
+        env:
+          CI: "true"
+      - name: Upload e2e report and traces
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: intents-e2e
+          path: .e2e/
+          retention-days: 14
+
   build-windows:
     needs: [test, e2e]
     runs-on: windows-latest

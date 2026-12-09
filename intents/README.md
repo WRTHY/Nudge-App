@@ -1,0 +1,64 @@
+# Shared intent library
+
+One catalog of intents for every Nudge client. An intent is a goal in the person's own words
+("Just back from the gym. I squatted 315 for the first time! Log it, then show me it on my
+progress.") plus plain-language outcomes, each with a check in code against the saved data and the
+final screen. The agent only ever sees the goal.
+
+It runs on [e2e](https://e2e.com), an open-source (Apache-2.0) test runner that drives Electron,
+browsers and iOS/Android with the same `screen` API, and mixes plain-language `agent.act` steps
+with exact locators and `expect`. The older Playwright MCP runner in [`e2e/intents`](../e2e/intents)
+reads the same catalog and still runs nightly.
+
+```
+intents/
+  intent.ts                 what an intent is, and the World its outcomes are checked against
+  catalog.ts                the intents (platform-neutral: goal, seed, outcomes)
+  checks.e2e.ts             no model: each intent's outcomes can fail (untouched app) and can pass (reference path)
+  desktop.e2e.ts            the agent-driven intents on desktop
+  desktop/fixture.ts        seed + launch Nudge under e2e's Electron engine, read the database back
+  desktop/reference-paths.ts  one known way through each intent, as exact steps
+```
+
+## Running
+
+```powershell
+npx e2e run --exclude-tag agent   # the checks: no model, about 10 seconds
+npm run intents:record            # the agent-driven intents, recording new or changed ones
+npm run test:intents:e2e          # everything
+```
+
+On Linux, wrap the run in `xvfb-run -a`. `npx e2e doctor` checks the setup. Each test writes a
+readable `trace.md` (every step, what changed on screen, the screen at failure) under `.e2e/results/`.
+
+## Staying free
+
+Agent steps run on **Claude Code with your own `claude` login** (`@e2e-dev/acp`), so there is no
+API key and no bill beyond the plan you already have. e2e records what the agent did, once its
+outcomes pass, into `.e2e/cache/`. Those recordings are committed, and CI replays them with
+`--strict-cache`: no model, no key. When the UI changes, a recording goes stale and CI fails with
+`REPLAY_STALE`. Re-run `npm run intents:record` on a machine signed in to Claude Code and commit
+the updated `.e2e/cache/`.
+
+To record: install Claude Code, run `claude` once to sign in, then `npm run intents:record`.
+
+## Adding an intent
+
+1. Add it to [`catalog.ts`](catalog.ts): the goal as the person would say it, the seed, and the outcomes.
+2. Add a reference path for each platform (`desktop/reference-paths.ts`).
+3. `npx e2e run --exclude-tag agent` must pass: that proves the outcomes can both fail and pass.
+4. `npm run intents:record`, then commit `.e2e/cache/`.
+
+## Mobile
+
+The mobile app is a web app (an installable PWA), so it joins as a second target on e2e's web
+engine with an iPhone viewport. It reuses the desktop test ids where the thing is the same
+(`add-form`, `item-row`, `up-next`, `settings-button`...) and the same labels ("New item", "Add"),
+so an intent's goal and outcomes stay shared; only the seed/read-back adapter and the reference
+paths are per platform.
+
+## Why outcomes are checked in code
+
+`agent.assert` would ask a model whether it worked, which costs a call on every run and lets the
+agent's own view of success leak into the verdict. Outcome checks read the database instead, so a
+confident "done" can't pass a test on its own, and replay needs no model at all.

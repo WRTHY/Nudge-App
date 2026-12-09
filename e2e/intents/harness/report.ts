@@ -1,7 +1,7 @@
 // Turn a run into something a person can read: a Markdown transcript attached to the test, and a
 // short JSON summary the health dashboard picks up.
 
-import type { Intent } from '../intent';
+import type { Intent } from '../../../intents/intent';
 import type { IntentResult } from './run';
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}… (${s.length - n} more characters)` : s);
