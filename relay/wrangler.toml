@@ -1,8 +1,13 @@
-# Nudge's sync relay: a tiny Cloudflare Worker that passes encrypted change files between your devices.
-# Deploy it once with `npx wrangler deploy` from this folder (see README.md). Free plan is plenty.
+# Nudge's sync relay: a tiny Cloudflare Worker that passes encrypted change files between your devices,
+# and serves the phone app (built into ./public by `npm run deploy`, see README.md). Free plan is plenty.
 name = "nudge-sync"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
+
+# The phone app. Files are served before the Worker runs; /v1/ (sync) never matches a file.
+[assets]
+directory = "./public"
+not_found_handling = "none"
 
 [[durable_objects.bindings]]
 name = "ROOMS"

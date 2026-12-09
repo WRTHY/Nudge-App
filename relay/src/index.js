@@ -6,7 +6,8 @@
 // A "room" is one person's set of devices. Its id is derived from the sync code on each device (a
 // 64-character hash), so knowing it is what lets you in. One Durable Object per room.
 //
-//   GET  /                         -> "Nudge sync relay" (a health check)
+//   GET  /                         -> the phone app (relay/public, served before this runs)
+//   GET  /health                   -> "Nudge sync relay" (a health check)
 //   GET  /v1/rooms/<room>/ws       -> WebSocket (see Room below)
 //   GET  /v1/rooms/<room>/docs     -> [{ device, body, at }]   (for clients without WebSockets)
 //   PUT  /v1/rooms/<room>/docs/<device>  body: the encrypted document
@@ -21,7 +22,7 @@ const MAX_DEVICES = 20;
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (url.pathname === '/' || url.pathname === '') return new Response('Nudge sync relay\n', { headers: { 'content-type': 'text/plain' } });
+    if (url.pathname === '/' || url.pathname === '' || url.pathname === '/health') return new Response('Nudge sync relay\n', { headers: { 'content-type': 'text/plain' } });
     const m = url.pathname.match(/^\/v1\/rooms\/([^/]+)\/(ws|docs)(?:\/([^/]+))?$/);
     if (!m || !ROOM.test(m[1])) return new Response('Not found', { status: 404 });
     const stub = env.ROOMS.get(env.ROOMS.idFromName(m[1]));
