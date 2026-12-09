@@ -2,7 +2,7 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/desktop-task-tracker/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-09 15:21 UTC from [aee6c65](https://github.com/WRTHY/desktop-task-tracker/commit/aee6c65a6440715e1181a7bfcd26fb84ca9743cb) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/48332805956)).
+Last updated 2026-12-09 23:50 UTC from [aee6c65](https://github.com/WRTHY/desktop-task-tracker/commit/aee6c65a6440715e1181a7bfcd26fb84ca9743cb) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/48433838097)).
 
 | | Now | What it means |
 |---|---|---|
@@ -65,9 +65,9 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "E2E mutation score (%)"
-    x-axis ["12-04", "12-04", "12-05", "12-06", "12-08", "12-08"]
+    x-axis ["12-04", "12-04", "12-05", "12-06", "12-08", "12-08", "12-09"]
     y-axis 0 --> 100
-    line [41.8, 41.8, 41.5, 41.6, 40.9, 39]
+    line [41.8, 41.8, 41.5, 41.6, 40.9, 39, 39]
 ```
 
 
@@ -89,16 +89,16 @@ Each target pairs app modules with the specs meant to cover them. *Not reached* 
 
 | Area | Score | Caught | Missed | Not reached | Last run |
 |---|---|---|---|---|---|
-| breakdown | 56% | 28 | 17 | 5 | 2026-12-08 |
-| horizon | 46.6% | 402 | 324 | 136 | 2026-12-08 |
-| life | 32.3% | 224 | 264 | 206 | 2026-12-08 |
-| momentum | 31.9% | 271 | 307 | 272 | 2026-12-08 |
-| quick-add | 26.3% | 103 | 167 | 122 | 2026-12-08 |
-| rhythm | 38.7% | 365 | 350 | 227 | 2026-12-08 |
-| streaks | 56.9% | 239 | 160 | 21 | 2026-12-08 |
-| time-bar | 52.9% | 45 | 39 | 1 | 2026-12-08 |
-| up-next | 25.7% | 101 | 226 | 66 | 2026-12-08 |
-| windows | 62.9% | 127 | 60 | 15 | 2026-12-08 |
+| breakdown | 56% | 28 | 17 | 5 | 2026-12-09 |
+| horizon | 46.6% | 402 | 324 | 136 | 2026-12-09 |
+| life | 32.3% | 224 | 264 | 206 | 2026-12-09 |
+| momentum | 31.9% | 271 | 307 | 272 | 2026-12-09 |
+| quick-add | 26.3% | 103 | 167 | 122 | 2026-12-09 |
+| rhythm | 38.7% | 365 | 352 | 225 | 2026-12-09 |
+| streaks | 56.9% | 239 | 160 | 21 | 2026-12-09 |
+| time-bar | 52.9% | 45 | 39 | 1 | 2026-12-09 |
+| up-next | 25.7% | 101 | 226 | 66 | 2026-12-09 |
+| windows | 62.9% | 127 | 60 | 15 | 2026-12-09 |
 
 ## Slowest e2e tests (last run)
 
