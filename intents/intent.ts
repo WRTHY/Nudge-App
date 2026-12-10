@@ -1,13 +1,17 @@
 // What an intent is, and the World its outcomes are checked against.
 //
+// This folder is the shared intent library: one catalog of goals and outcome checks that every
+// runner uses. Today that's the e2e runner (intents/desktop.e2e.ts, and mobile once the app exists)
+// and the older Playwright MCP runner in e2e/intents. See intents/README.md.
+//
 // An intent says what a person wants, in their words. The agent is told that and nothing else: no
 // selectors, no steps, no hint of where things are. Whether it worked is not the agent's call. Each
 // outcome is a plain-language claim with a check in code, run against the saved database and the
 // final screen once the agent stops. The agent never sees the outcomes, so it can't steer towards them.
 
-import type { SeedFn } from '../support/seed';
-import { dayKey } from '../support/seed';
-import type { NudgeExport } from './harness/app';
+import type { SeedFn } from '../e2e/support/seed';
+import { dayKey } from '../e2e/support/seed';
+import type { NudgeExport } from '../e2e/support/readback';
 
 export type Flow = 'Today' | 'Review' | 'Progress';
 
@@ -33,11 +37,17 @@ export interface Intent {
 
 export const defineIntent = (intent: Intent) => intent;
 
+/** Run one outcome check. A check that throws (say, no item matched) reports why, rather than crashing the run. */
+export function safely(check: (w: World) => boolean | string, w: World): boolean | string {
+  try { return check(w); } catch (e) { return (e as Error).message; }
+}
+
 type Item = NudgeExport['items'][number];
 
 /** The saved data and the final screen, with the lookups outcomes need. */
 export class World {
   readonly today = dayKey(Date.now());
+  /** `screen` is the final screen as text: e2e's screen.tree(), or a Playwright MCP snapshot. Both write `tab "Name" [selected]`. */
   constructor(readonly data: NudgeExport, readonly screen: string) {}
 
   /** The one item whose title matches. Throws when none or several do, so a vague check fails loudly. */
@@ -72,6 +82,6 @@ export class World {
 
   /** The page the person ended on, from the final accessibility snapshot. */
   selectedTab(): string | null {
-    return /tab "([^"]+)"[^\n]*\[selected\]/.exec(this.screen)?.[1] ?? null;
+    return /tab "([^"]+)"[^\n]*\[[^\]]*\bselected\b[^\]]*\]/.exec(this.screen)?.[1] ?? null;
   }
 }

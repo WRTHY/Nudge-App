@@ -18,15 +18,8 @@ import { NudgePage } from './pages/NudgePage';
 
 const ROOT = path.resolve(__dirname, '..');
 
-/**
- * Settings every test starts from. Anything that follows the clock, rotates by day or depends on
- * past data is off: evening cards and nudges, daily variety, learned suggestions, celebrations
- * (and the badge banner) and the evening AI check-in. A test turns on what it covers.
- */
-export const E2E_SETTINGS = {
-  strip: false, theme: 'light', launch: false, windDown: false, nudgeStyle: 'off',
-  novelty: false, learning: false, celebrations: false, checkIn: false, onboarded: true, dueReminder: 0, artFocus: false,
-};
+export { E2E_SETTINGS } from './support/settings';
+import { E2E_SETTINGS } from './support/settings';
 
 type Fixtures = {
   /** Wrapped in an object: Playwright would treat a bare function option as a fixture. Use `withData`. */

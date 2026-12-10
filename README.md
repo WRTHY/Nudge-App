@@ -278,6 +278,15 @@ The scripted suite checks that each control does what it should. Intent tests as
 
 They run nightly and on demand ([`intents.yml`](.github/workflows/intents.yml)), never on pull requests. Details, design choices and how to add one: [`e2e/intents/README.md`](e2e/intents/README.md).
 
+### Shared intent library (e2e)
+
+```powershell
+npx e2e run --exclude-tag agent   # every intent can pass and can fail; no model
+npm run intents:record            # agent-driven intents on your Claude Code login, recorded to .e2e/cache
+```
+
+The intents live in [`intents/`](intents/README.md), one catalog for desktop and (soon) the mobile web app, run on [e2e](https://e2e.com). Agent steps run on Claude Code with your own login, e2e records them, and CI replays the committed recordings with `--strict-cache`, so pull requests check the intents for free.
+
 ### Test health
 
 After each CI, Mutation or Intents run on `main`, the [Health workflow](.github/workflows/health.yml) adds the results to `history.json` on the `health` branch and redraws the [dashboard](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md): current numbers, trend charts, mutation score by area, each intent's result, cost and friction, the slowest tests and anything flaky. The badges above read from the same branch. [`scripts/health/record.mjs`](scripts/health/record.mjs) does the work and has no dependencies.

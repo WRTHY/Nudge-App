@@ -11,3 +11,5 @@ reports/
 .stryker-tmp/
 .wrangler/
 .dev.vars
+.e2e/*
+!.e2e/cache/

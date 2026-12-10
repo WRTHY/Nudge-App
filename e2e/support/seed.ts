@@ -8,8 +8,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { openDatabase } = require('../../src/main/db') as { openDatabase: (file: string, o?: { now?: () => number }) => Promise<NudgeDb> };
+import { loadDataLayer } from './db';
+
+const openDatabase = (file: string, o?: { now?: () => number }) =>
+  loadDataLayer<{ openDatabase: (file: string, o?: { now?: () => number }) => Promise<NudgeDb> }>().openDatabase(file, o);
 
 export interface Section { id: number; name: string }
 export interface NudgeDb {

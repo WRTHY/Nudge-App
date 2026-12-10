@@ -14,29 +14,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { seedDatabase, type SeedFn } from '../../support/seed';
-import { E2E_SETTINGS } from '../../fixtures';
+import { E2E_SETTINGS } from '../../support/settings';
+import { readBack } from '../../support/readback';
 
 const ROOT = path.resolve(__dirname, '../../..');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const electronPath = require('electron') as unknown as string;
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { openDatabase } = require('../../../src/main/db') as {
-  openDatabase: (file: string) => Promise<{ exportJson(): NudgeExport; close(): void }>;
-};
 
-/** Everything in the database, as `Settings → Data → Export backup` writes it. */
-export interface NudgeExport {
-  sections: Array<{ id: number; name: string }>;
-  items: Array<{ id: number; section_id: number; title: string; kind: 'project' | 'task'; priority: number; done_at: number | null;
-    next_step: string | null; focus_week: string | null; parked: number }>;
-  touches: Array<{ item_id: number; day: string }>;
-  metrics: Array<{ id: number; name: string; unit: string; kind: string; grp: string | null }>;
-  entries: Array<{ metric_id: number; day: string; value: number }>;
-  sessions: Array<{ item_id: number | null; started_at: number; ended_at: number | null; planned_min: number }>;
-  skips: Array<{ item_id: number }>;
-  moments: Array<{ kind: string; day: string }>;
-  [table: string]: unknown;
-}
+export type { NudgeExport } from '../../support/readback';
+import type { NudgeExport } from '../../support/readback';
 
 export interface RunningApp {
   /** The DevTools endpoint the MCP server connects to, e.g. http://127.0.0.1:41234 */
@@ -97,14 +83,6 @@ async function waitForMainWindow(endpoint: string) {
   throw new Error('The main window did not open within 30s.');
 }
 
-async function readBack(dataDir: string): Promise<NudgeExport> {
-  const file = path.join(dataDir, 'tracker.sqlite');
-  // Open a copy: the data layer may migrate or write on open, and the app still owns the real file.
-  const copy = path.join(dataDir, `readback-${Date.now()}.sqlite`);
-  fs.copyFileSync(file, copy);
-  const db = await openDatabase(copy);
-  try { return db.exportJson(); } finally { db.close(); fs.rmSync(copy, { force: true }); }
-}
 
 async function stop(child: ChildProcess, dataDir: string) {
   if (child.exitCode === null) {
