@@ -83,7 +83,7 @@ test.describe('social stats', () => {
     await expect(nudge.social.value('Instagram followers')).toContainText('+150 in 30 days');
 
     // Social numbers can be goals too.
-    await nudge.goTo('Goals');
+    await nudge.goTo('Projects');
     await nudge.goals.add('2k followers');
     await nudge.goals.trackNumber('2k followers', { tracks: 'Instagram followers', target: 2000 });
     await expect(nudge.goals.numberText('2k followers')).toHaveText('1,350 of 2,000');

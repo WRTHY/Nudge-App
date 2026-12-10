@@ -10,7 +10,7 @@ import { GoalsPage } from './Goals';
 import { dragAndDrop } from '../support/drag';
 
 type SettingsPane = 'General' | 'Evenings & rewards' | 'Look & badges' | 'AI helper' | 'Templates' | 'Data';
-type Tab = 'Today' | 'Goals' | 'Progress';
+type Tab = 'Today' | 'Projects' | 'Progress';
 type Kind = 'Ongoing' | 'One-off' | 'Repeats';
 
 /**
