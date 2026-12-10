@@ -2531,5 +2531,62 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-10T03:43:08.842Z",
+  "sha": "25038a1",
+  "run": "https://github.com/WRTHY/Nudge-App/actions/runs/48464867943",
+  "unit": {
+   "tests": 254,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 84.9,
+   "branches": 85.8
+  },
+  "e2e": {
+   "tests": 182,
+   "passed": 181,
+   "failed": 0,
+   "flaky": 1,
+   "skipped": 0,
+   "minutes": 5.8,
+   "flakyTests": [
+    "rhythm.spec.ts › wind-down › shows what moved, saves a journal line and tomorrow's first step"
+   ],
+   "slowest": [
+    {
+     "name": "wind-down › shows what moved, saves a journal line and tomorrow's first step",
+     "file": "rhythm.spec.ts",
+     "seconds": 14.3,
+     "flaky": true
+    },
+    {
+     "name": "responsive layout › the sidebar ends with the light/dark toggle, Settings and the version",
+     "file": "layout.spec.ts",
+     "seconds": 11,
+     "flaky": false
+    },
+    {
+     "name": "responsive layout › on a narrow window the gear stays in the header",
+     "file": "layout.spec.ts",
+     "seconds": 10.8,
+     "flaky": false
+    },
+    {
+     "name": "evening check-in (Anthropic API mocked) › says one line as the session starts and one as it ends, with a step for next time",
+     "file": "momentum.spec.ts",
+     "seconds": 9,
+     "flaky": false
+    },
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 9,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
