@@ -2643,5 +2643,62 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-10T20:25:48.155Z",
+  "sha": "6daecb8",
+  "run": "https://github.com/WRTHY/Nudge-App/actions/runs/48637676253",
+  "unit": {
+   "tests": 256,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 84.9,
+   "branches": 85.9
+  },
+  "e2e": {
+   "tests": 182,
+   "passed": 181,
+   "failed": 0,
+   "flaky": 1,
+   "skipped": 0,
+   "minutes": 4.2,
+   "flakyTests": [
+    "horizon.spec.ts › social stats › add an account and import its history from a CSV"
+   ],
+   "slowest": [
+    {
+     "name": "social stats › add an account and import its history from a CSV",
+     "file": "horizon.spec.ts",
+     "seconds": 15.6,
+     "flaky": true
+    },
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 7.1,
+     "flaky": false
+    },
+    {
+     "name": "drag and drop › on a wide window, where sections are one list on the right › moves a row into another section further down the list",
+     "file": "drag-drop.spec.ts",
+     "seconds": 6.8,
+     "flaky": false
+    },
+    {
+     "name": "instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own",
+     "file": "sync.spec.ts",
+     "seconds": 5.3,
+     "flaky": false
+    },
+    {
+     "name": "drag and drop › on a wide window, where sections are one list on the right › reorders sections in the list without the others jumping around mid-drag",
+     "file": "drag-drop.spec.ts",
+     "seconds": 5,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
