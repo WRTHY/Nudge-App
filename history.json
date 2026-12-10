@@ -2588,5 +2588,60 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-10T20:24:39.991Z",
+  "sha": "1090e23",
+  "run": "https://github.com/WRTHY/Nudge-App/actions/runs/48637437658",
+  "unit": {
+   "tests": 254,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 84.9,
+   "branches": 85.9
+  },
+  "e2e": {
+   "tests": 182,
+   "passed": 182,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 5,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 8.6,
+     "flaky": false
+    },
+    {
+     "name": "instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own",
+     "file": "sync.spec.ts",
+     "seconds": 6.3,
+     "flaky": false
+    },
+    {
+     "name": "drag and drop › reorders rows inside a section, and the order sticks",
+     "file": "drag-drop.spec.ts",
+     "seconds": 5.9,
+     "flaky": false
+    },
+    {
+     "name": "projects › a project breaks into cards that show up on Today, and finishing them fills it in",
+     "file": "goals.spec.ts",
+     "seconds": 5.8,
+     "flaky": false
+    },
+    {
+     "name": "goals that track a number › a goal can track a number from today, and logging on Progress moves it",
+     "file": "goals.spec.ts",
+     "seconds": 5.5,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
