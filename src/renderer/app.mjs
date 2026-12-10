@@ -19,6 +19,7 @@ import { dueLabel, linkName, dueDate, timeShort, progressOf, progressUpdate, GRE
 import { progressHtml, paintAll, installProgress } from './progress.mjs';
 import { eveningBar, drawBar, durationLabel } from './timebar.mjs';
 import { starterSteps, buildPrompt, parsePasted, claudeUrl } from './breakdown.mjs';
+import { updateWords, updateLink } from './update.mjs';
 import { weekOf, addDays as shiftDay, dayPlan, weekCounts, workoutFor, weighIn, dayTitle, bodyMetrics, BODY } from './week.mjs';
 
 const api = window.tracker;
@@ -1589,7 +1590,7 @@ $('relayOff').onclick = async () => {
 
 $('updateBtn').onclick = async () => {
   const st = updateState;
-  if (st && (st.status === 'ready' || st.status === 'available')) api.installUpdate();
+  if (st && (st.status === 'ready' || st.status === 'available')) installNow();
   else renderUpdate(await api.checkForUpdate());
 };
 
@@ -1623,30 +1624,35 @@ function renderUpdate(st) {
   updateState = st;
   $('versionText').textContent = `Version ${st.version}`;
   const btn = $('updateBtn');
-  const label = {
-    off: 'Dev build',
-    idle: 'Check for updates',
-    checking: 'Checking…',
-    latest: 'Up to date',
-    downloading: `Downloading ${st.next}… ${st.percent || 0}%`,
-    ready: `Restart for ${st.next}`,
-    available: `Get ${st.next}`,
-    error: 'Check failed, retry',
-  }[st.status] || 'Check for updates';
+  const label = updateLink(st);
   btn.textContent = label;
   btn.disabled = st.status === 'off' || st.status === 'checking' || st.status === 'downloading';
   btn.title = st.status === 'error' ? st.error || '' : '';
-  const bar = st.status === 'ready' || st.status === 'available';
-  $('updateBar').hidden = !bar;
-  if (bar) {
-    $('updateMsg').textContent = st.status === 'ready'
-      ? `Version ${st.next} is downloaded.`
-      : `Version ${st.next} is out. This copy can't update itself, so download it from the releases page.`;
-    $('updateGo').textContent = st.status === 'ready' ? 'Restart to update' : 'Download';
-  }
+  renderUpdateBar();
 }
-$('updateGo').onclick = () => api.installUpdate();
+/* The bar only shows when there's something to do, never during a focus run or break, and
+   "Later" puts it away until the next version (the tray and Settings still offer it). */
+let updateLater = null;
+function renderUpdateBar() {
+  const st = updateState;
+  const bar = $('updateBar');
+  if (!st) return;
+  const show = (st.status === 'ready' || st.status === 'available') && !focus && updateLater !== st.next;
+  bar.hidden = !show;
+  if (!show) return;
+  const words = updateWords(st);
+  $('updateTitle').textContent = words.title;
+  $('updateMsg').textContent = words.msg;
+  $('updateGo').textContent = words.go;
+}
+async function installNow() {
+  const r = await api.installUpdate();
+  if (r === 'opened') toast('Drag Nudge into Applications, then open it again.');
+}
+$('updateGo').onclick = installNow;
+$('updateLater').onclick = () => { updateLater = updateState && updateState.next; renderUpdateBar(); };
 api.onUpdate(renderUpdate);
+api.onTimer(() => setTimeout(renderUpdateBar));
 api.appInfo().then((info) => renderUpdate(info.update)).catch(() => {});
 function uniqueName(base) {
   const names = new Set(state.sections.map((s) => s.name));
