@@ -2476,5 +2476,60 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-10T03:26:39.281Z",
+  "sha": "0cda67c",
+  "run": "https://github.com/WRTHY/Nudge-App/actions/runs/48463225549",
+  "unit": {
+   "tests": 254,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 84.9,
+   "branches": 85.8
+  },
+  "e2e": {
+   "tests": 182,
+   "passed": 182,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 3.4,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 7,
+     "flaky": false
+    },
+    {
+     "name": "instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own",
+     "file": "sync.spec.ts",
+     "seconds": 4.8,
+     "flaky": false
+    },
+    {
+     "name": "AI breakdown (Anthropic API mocked) › without a key, it never calls the API (the free route is in breakdown.spec)",
+     "file": "ai.spec.ts",
+     "seconds": 3.9,
+     "flaky": false
+    },
+    {
+     "name": "drag and drop › reorders rows inside a section, and the order sticks",
+     "file": "drag-drop.spec.ts",
+     "seconds": 3.8,
+     "flaky": false
+    },
+    {
+     "name": "year view › a day takes a log and the week's journal, which show on the grid",
+     "file": "horizon.spec.ts",
+     "seconds": 3.8,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
