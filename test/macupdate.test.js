@@ -76,7 +76,11 @@ const fakeRun = async (cmd, args) => {
 
 const sha = (buf) => crypto.createHash('sha512').update(buf).digest('base64');
 
-test('downloads the zip, checks it, and swaps the app in after Nudge quits', async () => {
+// The swap runs a sh script and a stand-in `sleep` process, so it only runs where the Mac
+// updater does (macOS) and on Linux CI; Windows release builds skip it.
+const unixOnly = { skip: process.platform === 'win32' && 'needs a Unix shell, like the Mac it tests' };
+
+test('downloads the zip, checks it, and swaps the app in after Nudge quits', unixOnly, async () => {
   const box = sandbox();
   const zip = crypto.randomBytes(200_000);
   const { fetch } = fakeFetch({ 'latest-mac.yml': YML.replaceAll('ZIPSHA', sha(zip)), 'Nudge-0.27.0-mac.zip': zip });
