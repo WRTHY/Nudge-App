@@ -5,8 +5,8 @@
 //   updater needs a paid signature).
 // - The portable .exe can't replace itself, so it only checks and points at the download page.
 
-const RELEASES_URL = 'https://github.com/WRTHY/desktop-task-tracker/releases/latest';
-const LATEST_API = 'https://api.github.com/repos/WRTHY/desktop-task-tracker/releases/latest';
+const RELEASES_URL = 'https://github.com/WRTHY/Nudge-App/releases/latest';
+const LATEST_API = 'https://api.github.com/repos/WRTHY/Nudge-App/releases/latest';
 
 /** Is version a newer than b? Plain x.y.z, a leading "v" is fine. */
 function isNewer(a, b) {

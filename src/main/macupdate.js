@@ -17,7 +17,7 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 
-const DOWNLOAD_BASE = 'https://github.com/WRTHY/desktop-task-tracker/releases/download';
+const DOWNLOAD_BASE = 'https://github.com/WRTHY/Nudge-App/releases/download';
 
 /** The .app bundle this process runs from, e.g. /Applications/Nudge.app. */
 function bundleOf(execPath) {
