@@ -11,20 +11,23 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const D = fs.readFileSync(path.join(root, 'build/brand/mark.svg'), 'utf8').match(/ d="([^"]+)"/)[1];
 const E = 120.5; // half the mark's width in its own units
 
-// The app's hero purple (zones.css --hero, light): violet to deep purple at 150deg,
-// with an orchid glow in the top right and a deep indigo pool in the bottom left.
-const GRADIENT = `<linearGradient id="g" x1=".25" y1="0" x2=".75" y2="1">
-  <stop offset="0" stop-color="#7C3AED"/><stop offset=".45" stop-color="#6D28D9"/><stop offset="1" stop-color="#4C1D95"/></linearGradient>
-  <radialGradient id="glow" cx="1" cy="0" r=".9"><stop offset="0" stop-color="#F0ABFC" stop-opacity=".5"/><stop offset=".55" stop-color="#F0ABFC" stop-opacity="0"/></radialGradient>
-  <radialGradient id="pool" cx="0" cy="1" r=".8"><stop offset="0" stop-color="#312E81" stop-opacity=".55"/><stop offset=".7" stop-color="#312E81" stop-opacity="0"/></radialGradient>`;
+// The final frame of the launch animation: a white mark with a soft violet glow on a near-black
+// violet ground (the "dark" motion palette), lit slightly above centre.
+const DEFS = `<radialGradient id="g" cx=".5" cy=".46" r=".75">
+  <stop offset="0" stop-color="#1A0B33"/><stop offset=".45" stop-color="#0A0514"/><stop offset="1" stop-color="#050208"/></radialGradient>`;
 
 // inset: transparent margin around the tile (desktop icons keep one); mark: share of the tile the mark spans.
-function icon({ size, inset = 0, radius = 0.225, mark = 0.78 }) {
+function icon({ size, inset = 0, radius = 0.225, mark = 0.7 }) {
   const t = size * (1 - 2 * inset), o = size * inset, sc = (t * mark) / (2 * E);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
-  <defs>${GRADIENT}</defs>
-  ${['g', 'glow', 'pool'].map((id) => `<rect x="${o}" y="${o}" width="${t}" height="${t}" rx="${t * radius}" fill="url(#${id})"/>`).join('')}
-  <path fill="#fff" transform="translate(${size / 2} ${size / 2}) scale(${sc})" d="${D}"/></svg>`;
+  <defs>${DEFS}
+    <clipPath id="tile"><rect x="${o}" y="${o}" width="${t}" height="${t}" rx="${t * radius}"/></clipPath>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${size * 0.03}"/></filter></defs>
+  <g clip-path="url(#tile)">
+    <rect x="${o}" y="${o}" width="${t}" height="${t}" fill="url(#g)"/>
+    <path fill="#7C4DFF" opacity=".75" filter="url(#glow)" transform="translate(${size / 2} ${size / 2}) scale(${sc})" d="${D}"/>
+    <path fill="#fff" transform="translate(${size / 2} ${size / 2}) scale(${sc})" d="${D}"/>
+  </g></svg>`;
 }
 
 const OUT = [
