@@ -17,7 +17,7 @@ const DEFS = `<radialGradient id="g" cx=".5" cy=".46" r=".75">
   <stop offset="0" stop-color="#1A0B33"/><stop offset=".45" stop-color="#0A0514"/><stop offset="1" stop-color="#050208"/></radialGradient>`;
 
 // inset: transparent margin around the tile (desktop icons keep one); mark: share of the tile the mark spans.
-function icon({ size, inset = 0, radius = 0.225, mark = 0.7 }) {
+function icon({ size, inset = 0, radius = 0.225, mark = 0.78 }) {
   const t = size * (1 - 2 * inset), o = size * inset, sc = (t * mark) / (2 * E);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
   <defs>${DEFS}
