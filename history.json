@@ -2418,5 +2418,63 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-10T03:14:44.830Z",
+  "sha": "2aa3121",
+  "run": "https://github.com/WRTHY/Nudge-App/actions/runs/48461331422",
+  "unit": {
+   "tests": 254,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 84.9,
+   "branches": 85.9
+  },
+  "e2e": {
+   "tests": 182,
+   "passed": 180,
+   "failed": 0,
+   "flaky": 2,
+   "skipped": 0,
+   "minutes": 5.5,
+   "flakyTests": [
+    "goals.spec.ts › projects › Start on a tile starts the next card, and its progress bar on the project page rolls up",
+    "rhythm.spec.ts › wind-down › shows what moved, saves a journal line and tomorrow's first step"
+   ],
+   "slowest": [
+    {
+     "name": "projects › Start on a tile starts the next card, and its progress bar on the project page rolls up",
+     "file": "goals.spec.ts",
+     "seconds": 21.3,
+     "flaky": true
+    },
+    {
+     "name": "wind-down › shows what moved, saves a journal line and tomorrow's first step",
+     "file": "rhythm.spec.ts",
+     "seconds": 14.9,
+     "flaky": true
+    },
+    {
+     "name": "year view › a day takes a log and the week's journal, which show on the grid",
+     "file": "horizon.spec.ts",
+     "seconds": 10,
+     "flaky": false
+    },
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 8.9,
+     "flaky": false
+    },
+    {
+     "name": "instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own",
+     "file": "sync.spec.ts",
+     "seconds": 6.4,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
