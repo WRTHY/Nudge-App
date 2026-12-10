@@ -11,29 +11,30 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const D = fs.readFileSync(path.join(root, 'build/brand/mark.svg'), 'utf8').match(/ d="([^"]+)"/)[1];
 const E = 120.5; // half the mark's width in its own units
 
-// The blue gradient from the brand image, light in the bottom left to deep blue in the top right.
-const GRADIENT = `<linearGradient id="g" x1="0" y1="1" x2="1" y2="0">
-  <stop offset="0" stop-color="#8EB3E6"/><stop offset=".2" stop-color="#498ADA"/>
-  <stop offset=".45" stop-color="#2B5ACD"/><stop offset=".7" stop-color="#0E1EBE"/>
-  <stop offset=".85" stop-color="#040BA6"/><stop offset="1" stop-color="#040A6C"/></linearGradient>`;
+// The app's hero purple (zones.css --hero, light): violet to deep purple at 150deg,
+// with an orchid glow in the top right and a deep indigo pool in the bottom left.
+const GRADIENT = `<linearGradient id="g" x1=".25" y1="0" x2=".75" y2="1">
+  <stop offset="0" stop-color="#7C3AED"/><stop offset=".45" stop-color="#6D28D9"/><stop offset="1" stop-color="#4C1D95"/></linearGradient>
+  <radialGradient id="glow" cx="1" cy="0" r=".9"><stop offset="0" stop-color="#F0ABFC" stop-opacity=".5"/><stop offset=".55" stop-color="#F0ABFC" stop-opacity="0"/></radialGradient>
+  <radialGradient id="pool" cx="0" cy="1" r=".8"><stop offset="0" stop-color="#312E81" stop-opacity=".55"/><stop offset=".7" stop-color="#312E81" stop-opacity="0"/></radialGradient>`;
 
 // inset: transparent margin around the tile (desktop icons keep one); mark: share of the tile the mark spans.
-function icon({ size, inset = 0, radius = 0.225, mark = 0.6 }) {
+function icon({ size, inset = 0, radius = 0.225, mark = 0.78 }) {
   const t = size * (1 - 2 * inset), o = size * inset, sc = (t * mark) / (2 * E);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
   <defs>${GRADIENT}</defs>
-  <rect x="${o}" y="${o}" width="${t}" height="${t}" rx="${t * radius}" fill="url(#g)"/>
+  ${['g', 'glow', 'pool'].map((id) => `<rect x="${o}" y="${o}" width="${t}" height="${t}" rx="${t * radius}" fill="url(#${id})"/>`).join('')}
   <path fill="#fff" transform="translate(${size / 2} ${size / 2}) scale(${sc})" d="${D}"/></svg>`;
 }
 
 const OUT = [
   ['build/icon.svg', 'svg', { size: 1024, inset: 0.047 }],
   ['build/icon.png', 'png', { size: 1024, inset: 0.047 }],
-  ['build/tray.png', 'png', { size: 64, inset: 0, mark: 0.74 }],
-  // Phone icons are full bleed (the OS rounds them); the mark stays inside the maskable safe zone.
-  ['mobile/icons/icon-512.png', 'flat', { size: 512, radius: 0, mark: 0.56 }],
-  ['mobile/icons/icon-192.png', 'flat', { size: 192, radius: 0, mark: 0.56 }],
-  ['mobile/icons/icon-180.png', 'flat', { size: 180, radius: 0, mark: 0.56 }],
+  ['build/tray.png', 'png', { size: 64, inset: 0, mark: 0.84 }],
+  // Phone icons are full bleed (the OS rounds them); the mark stays inside the maskable safe zone (80% circle).
+  ['mobile/icons/icon-512.png', 'flat', { size: 512, radius: 0, mark: 0.74 }],
+  ['mobile/icons/icon-192.png', 'flat', { size: 192, radius: 0, mark: 0.74 }],
+  ['mobile/icons/icon-180.png', 'flat', { size: 180, radius: 0, mark: 0.74 }],
 ];
 
 const browser = await chromium.launch();
