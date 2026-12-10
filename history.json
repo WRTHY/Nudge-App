@@ -2178,5 +2178,60 @@
    }
   },
   "intents": null
+ },
+ {
+  "date": "2026-12-10T00:43:32.148Z",
+  "sha": "ed93855",
+  "run": "https://github.com/WRTHY/desktop-task-tracker/actions/runs/48440755760",
+  "unit": {
+   "tests": 239,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 87.6,
+   "branches": 85.6
+  },
+  "e2e": {
+   "tests": 178,
+   "passed": 178,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 4.8,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 8.5,
+     "flaky": false
+    },
+    {
+     "name": "instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own",
+     "file": "sync.spec.ts",
+     "seconds": 6.1,
+     "flaky": false
+    },
+    {
+     "name": "drag and drop › reorders rows inside a section, and the order sticks",
+     "file": "drag-drop.spec.ts",
+     "seconds": 5.6,
+     "flaky": false
+    },
+    {
+     "name": "project states › the handle keeps its place after a restart",
+     "file": "states.spec.ts",
+     "seconds": 5.6,
+     "flaky": false
+    },
+    {
+     "name": "quick capture › Inbox items can be deleted with undo",
+     "file": "capture.spec.ts",
+     "seconds": 5.4,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
