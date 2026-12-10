@@ -2303,5 +2303,62 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-10T03:01:35.458Z",
+  "sha": "2b48c4b",
+  "run": "https://github.com/WRTHY/Nudge-App/actions/runs/48459702818",
+  "unit": {
+   "tests": 243,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 84.3,
+   "branches": 85.8
+  },
+  "e2e": {
+   "tests": 179,
+   "passed": 178,
+   "failed": 0,
+   "flaky": 1,
+   "skipped": 0,
+   "minutes": 5.2,
+   "flakyTests": [
+    "life.spec.ts › This week and Trends › logs a measurement this week and sees it on Trends"
+   ],
+   "slowest": [
+    {
+     "name": "This week and Trends › logs a measurement this week and sees it on Trends",
+     "file": "life.spec.ts",
+     "seconds": 14.7,
+     "flaky": true
+    },
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 8.7,
+     "flaky": false
+    },
+    {
+     "name": "instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own",
+     "file": "sync.spec.ts",
+     "seconds": 6.4,
+     "flaky": false
+    },
+    {
+     "name": "projects › a project breaks into cards that show up on Today, and finishing them fills it in",
+     "file": "goals.spec.ts",
+     "seconds": 5.8,
+     "flaky": false
+    },
+    {
+     "name": "AI weekly review (Anthropic API mocked) › reads the week, talks it through and fills in the focus projects",
+     "file": "horizon.spec.ts",
+     "seconds": 5.6,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
