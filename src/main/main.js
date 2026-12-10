@@ -7,6 +7,7 @@ const { openDatabase, localDay } = require('./db');
 const { readWorkbookFile } = require('./importer');
 const { FocusTimer } = require('./timer');
 const { createUpdates, fetchLatestTag, isNewer, RELEASES_URL } = require('./updater');
+const { createMacUpdate } = require('./macupdate');
 const ai = require('./ai');
 const { paintDot, DOT_COLORS } = require('./traydot');
 const os = require('os');
@@ -299,36 +300,59 @@ function startsWithWindows() {
 
 /* ---------- updates ---------- */
 
+const netFetch = (url, opts) => require('electron').net.fetch(url, opts);
+const macUpdate = IS_MAC && app.isPackaged ? createMacUpdate({
+  fetch: netFetch,
+  run: (cmd, args) => new Promise((resolve, reject) => require('child_process').execFile(cmd, args, (err) => (err ? reject(err) : resolve()))),
+  spawn: require('child_process').spawn,
+  execPath: process.execPath,
+  pid: process.pid,
+  tempDir: app.getPath('temp'),
+  downloadsDir: app.getPath('downloads'),
+  openPath: (f) => shell.openPath(f),
+}) : null;
+
 const updates = createUpdates({
   version: VERSION,
-  // The Mac build isn't signed (that needs a paid Apple account), so like the portable .exe it checks and links.
-  mode: !app.isPackaged ? 'off' : PORTABLE_EXE || IS_MAC ? 'manual' : 'auto',
+  // Windows installs update themselves with electron-updater. The Mac build isn't signed (that needs a
+  // paid Apple account), so it uses its own updater. The portable .exe only checks and links.
+  mode: !app.isPackaged ? 'off' : PORTABLE_EXE ? 'manual' : IS_MAC ? 'mac' : 'auto',
   loadUpdater: () => require('electron-updater').autoUpdater,
-  fetchLatest: () => fetchLatestTag((url, opts) => require('electron').net.fetch(url, opts)),
+  fetchLatest: () => fetchLatestTag(netFetch),
+  mac: macUpdate,
   onChange: (s) => {
     broadcast('update', s);
     rebuildTray();
-    if (s.status === 'ready' && !notifiedUpdate) {
-      notifiedUpdate = true;
-      if (Notification.isSupported()) {
-        const n = new Notification({ title: `Nudge ${s.next} is ready`, body: 'Restart the app to update. Your data stays where it is.', icon: ICON });
-        n.on('click', installUpdate);
-        n.show();
-      }
-    }
+    notifyUpdateReady();
   },
 });
 let notifiedUpdate = false;
 
+/** One quiet notification when an update is ready, held until no focus run or break is going. */
+function notifyUpdateReady() {
+  const s = updates.get();
+  if (s.status !== 'ready' || notifiedUpdate || timer.get()) return;
+  notifiedUpdate = true;
+  if (!Notification.isSupported()) return;
+  const n = new Notification({
+    title: `Nudge ${s.next} is ready`,
+    body: s.how === 'dmg' ? 'Open the installer and drag Nudge into Applications.' : 'Restart Nudge to update. It takes a few seconds and your data stays put.',
+    icon: ICON,
+    silent: true,
+  });
+  n.on('click', () => showMain());
+  n.show();
+}
+
 function installUpdate() {
   const s = updates.get();
   if (s.status === 'available') { shell.openExternal(RELEASES_URL); return false; }
-  return updates.install(() => { quitting = true; timer.stop(); });
+  return updates.install(() => { quitting = true; timer.stop(); }, () => app.quit());
 }
 
 function updateMenuItem() {
   const s = updates.get();
-  if (s.status === 'ready') return { label: `Restart to update to ${s.next}`, click: installUpdate };
+  if (s.status === 'ready') return { label: s.how === 'dmg' ? `Open the ${s.next} installer` : `Restart to update to ${s.next}`, click: installUpdate };
   if (s.status === 'available') return { label: `Download ${s.next}…`, click: installUpdate };
   if (s.status === 'downloading') return { label: `Downloading ${s.next}… ${s.percent || 0}%`, enabled: false };
   if (s.status === 'off') return { label: 'Updates: running from source', enabled: false };
@@ -433,7 +457,7 @@ function makeDueTemplates() {
 
 function tick() {
   runSync(); // first, so a project another PC already made today isn't made twice
-  try { makeDueTemplates(); checkCues(); checkDue(); checkEvening(); updateTrayDot(); } catch (e) { console.error('tick', e); }
+  try { makeDueTemplates(); checkCues(); checkDue(); checkEvening(); updateTrayDot(); notifyUpdateReady(); } catch (e) { console.error('tick', e); }
 }
 function scheduleTicks() {
   // Line up with the top of each minute, then check once a minute.
@@ -884,7 +908,7 @@ function start() {
     scheduleTicks();
   });
   app.on('will-quit', () => globalShortcut.unregisterAll());
-  app.on('before-quit', () => { quitting = true; if (sessionId && db) { db.endSession(sessionId); sessionId = null; } runSync(); });
+  app.on('before-quit', () => { quitting = true; if (macUpdate) macUpdate.onQuit(); if (sessionId && db) { db.endSession(sessionId); sessionId = null; } runSync(); });
   app.on('window-all-closed', () => { /* stay in the tray */ });
   // Mac: clicking the Dock icon brings the window back.
   app.on('activate', () => { if (win) { win.show(); win.focus(); } });
