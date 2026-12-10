@@ -11,29 +11,33 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const D = fs.readFileSync(path.join(root, 'build/brand/mark.svg'), 'utf8').match(/ d="([^"]+)"/)[1];
 const E = 120.5; // half the mark's width in its own units
 
-// The blue gradient from the brand image, light in the bottom left to deep blue in the top right.
-const GRADIENT = `<linearGradient id="g" x1="0" y1="1" x2="1" y2="0">
-  <stop offset="0" stop-color="#8EB3E6"/><stop offset=".2" stop-color="#498ADA"/>
-  <stop offset=".45" stop-color="#2B5ACD"/><stop offset=".7" stop-color="#0E1EBE"/>
-  <stop offset=".85" stop-color="#040BA6"/><stop offset="1" stop-color="#040A6C"/></linearGradient>`;
+// The final frame of the launch animation: a white mark with a soft violet glow on a near-black
+// violet ground (the "dark" motion palette), lit slightly above centre.
+const DEFS = `<radialGradient id="g" cx=".5" cy=".46" r=".75">
+  <stop offset="0" stop-color="#1A0B33"/><stop offset=".45" stop-color="#0A0514"/><stop offset="1" stop-color="#050208"/></radialGradient>`;
 
 // inset: transparent margin around the tile (desktop icons keep one); mark: share of the tile the mark spans.
-function icon({ size, inset = 0, radius = 0.225, mark = 0.6 }) {
+function icon({ size, inset = 0, radius = 0.225, mark = 0.78 }) {
   const t = size * (1 - 2 * inset), o = size * inset, sc = (t * mark) / (2 * E);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
-  <defs>${GRADIENT}</defs>
-  <rect x="${o}" y="${o}" width="${t}" height="${t}" rx="${t * radius}" fill="url(#g)"/>
-  <path fill="#fff" transform="translate(${size / 2} ${size / 2}) scale(${sc})" d="${D}"/></svg>`;
+  <defs>${DEFS}
+    <clipPath id="tile"><rect x="${o}" y="${o}" width="${t}" height="${t}" rx="${t * radius}"/></clipPath>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${size * 0.03}"/></filter></defs>
+  <g clip-path="url(#tile)">
+    <rect x="${o}" y="${o}" width="${t}" height="${t}" fill="url(#g)"/>
+    <path fill="#7C4DFF" opacity=".75" filter="url(#glow)" transform="translate(${size / 2} ${size / 2}) scale(${sc})" d="${D}"/>
+    <path fill="#fff" transform="translate(${size / 2} ${size / 2}) scale(${sc})" d="${D}"/>
+  </g></svg>`;
 }
 
 const OUT = [
   ['build/icon.svg', 'svg', { size: 1024, inset: 0.047 }],
   ['build/icon.png', 'png', { size: 1024, inset: 0.047 }],
-  ['build/tray.png', 'png', { size: 64, inset: 0, mark: 0.74 }],
-  // Phone icons are full bleed (the OS rounds them); the mark stays inside the maskable safe zone.
-  ['mobile/icons/icon-512.png', 'flat', { size: 512, radius: 0, mark: 0.56 }],
-  ['mobile/icons/icon-192.png', 'flat', { size: 192, radius: 0, mark: 0.56 }],
-  ['mobile/icons/icon-180.png', 'flat', { size: 180, radius: 0, mark: 0.56 }],
+  ['build/tray.png', 'png', { size: 64, inset: 0, mark: 0.84 }],
+  // Phone icons are full bleed (the OS rounds them); the mark stays inside the maskable safe zone (80% circle).
+  ['mobile/icons/icon-512.png', 'flat', { size: 512, radius: 0, mark: 0.74 }],
+  ['mobile/icons/icon-192.png', 'flat', { size: 192, radius: 0, mark: 0.74 }],
+  ['mobile/icons/icon-180.png', 'flat', { size: 180, radius: 0, mark: 0.74 }],
 ];
 
 const browser = await chromium.launch();

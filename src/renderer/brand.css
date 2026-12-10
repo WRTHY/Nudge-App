@@ -1,37 +1,34 @@
 /* The Nudge mark: four quarter rings, each pivoted on a corner of a small square.
-   At launch the rings start as one closed circle and nudge out into the stepped pinwheel. */
+   At launch it opens from the centre: the four short sides start together in the middle,
+   and each piece swings a quarter turn about its own pivot (sliding along its neighbour,
+   never overlapping) while the whole mark turns and grows, all on one ease. */
 .nudge-mark { display: block; fill: currentColor; overflow: visible; }
-.nudge-mark path { transform-box: view-box; transform-origin: 0 0; }
+.nudge-mark path { transform-box: view-box; }
+.nudge-mark path:nth-child(1) { transform-origin: 29.5px 29.5px; }
+.nudge-mark path:nth-child(2) { transform-origin: -29.5px 29.5px; }
+.nudge-mark path:nth-child(3) { transform-origin: -29.5px -29.5px; }
+.nudge-mark path:nth-child(4) { transform-origin: 29.5px -29.5px; }
 
-/* Where each ring sits when the circle is still closed (the reverse of its offset). */
-.nudge-mark path:nth-child(1) { --nx: 20.5px; --ny: 20.5px; }
-.nudge-mark path:nth-child(2) { --nx: -20.5px; --ny: 20.5px; }
-.nudge-mark path:nth-child(3) { --nx: -20.5px; --ny: -20.5px; }
-.nudge-mark path:nth-child(4) { --nx: 20.5px; --ny: -20.5px; }
-
-/* Sidebar mark: a small nudge on hover. */
+/* Sidebar mark: a quarter turn on hover (the mark is symmetric, so it lands where it started). */
 .tabs .brand .nudge-mark { width: 24px; height: 24px; color: var(--accent); }
 
-/* Launch splash: under a second, never blocks a click, skipped for reduced motion. */
+/* Launch splash: under two seconds, never blocks a click, skipped for reduced motion. */
 .splash {
   position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
   background: var(--bg); color: var(--accent); pointer-events: none;
-  animation: splash-out .35s ease 1.05s forwards;
+  animation: splash-out .35s ease 1.75s forwards;
 }
-.splash .nudge-mark { width: 88px; height: 88px; animation: mark-turn .9s cubic-bezier(.2, .8, .2, 1) both; }
-.splash .nudge-mark path { animation: mark-nudge .75s cubic-bezier(.34, 1.56, .64, 1) both; }
-.splash .nudge-mark path:nth-child(2) { animation-delay: .06s; }
-.splash .nudge-mark path:nth-child(3) { animation-delay: .12s; }
-.splash .nudge-mark path:nth-child(4) { animation-delay: .18s; }
+.splash .nudge-mark { width: 88px; height: 88px; animation: mark-open 1.8s cubic-bezier(.33, 1, .68, 1) both; }
+.splash .nudge-mark path { animation: piece-swing 1.8s cubic-bezier(.33, 1, .68, 1) both; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .tabs .brand:hover .nudge-mark path { animation: mark-tap .5s cubic-bezier(.34, 1.56, .64, 1); }
+  .tabs .brand:hover .nudge-mark { animation: mark-turn .7s cubic-bezier(.25, 1, .5, 1); }
 }
 @media (prefers-reduced-motion: reduce) {
   .splash { display: none; }
 }
 
-@keyframes mark-nudge { from { transform: translate(var(--nx), var(--ny)); } to { transform: none; } }
-@keyframes mark-tap { 40% { transform: translate(calc(var(--nx) * .45), calc(var(--ny) * .45)); } }
-@keyframes mark-turn { from { transform: rotate(-90deg) scale(.85); opacity: 0; } 35% { opacity: 1; } to { transform: none; } }
+@keyframes mark-open { from { transform: rotate(-90deg) scale(.3); opacity: 0; } 15% { opacity: 1; } to { transform: rotate(0) scale(1); } }
+@keyframes piece-swing { from { transform: rotate(-90deg); } to { transform: rotate(0); } }
+@keyframes mark-turn { from { transform: rotate(-90deg); } to { transform: rotate(0); } }
 @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
