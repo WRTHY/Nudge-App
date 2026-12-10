@@ -29,4 +29,15 @@ export const referencePaths: Record<string, Move[]> = {
     type(/textbox "First step for Website"/, 'Sketch the home page'), snapshot,
     click(/button "Start the week"/),
   ],
+  // Drag the card's progress bar past its end and let go in the green, then give it a second to save.
+  'mark-it-done': [
+    snapshot,
+    (snap) => ({ tool: 'browser_drag', input: {
+      startElement: 'Quarterly report progress', startTarget: ref(snap, /slider "How close Quarterly report is to done"/),
+      endElement: 'Start Quarterly report', endTarget: ref(snap, /button "Start Quarterly report"/),
+    } }),
+    () => ({ tool: 'browser_wait_for', input: { time: 1 } }),
+  ],
+  'jot-it-down': [snapshot, type(/combobox "New item"/, '#music Book the studio', true)],
+  'get-going-on-music': [snapshot, click(/button "Start Mix the EP opener"/)],
 };

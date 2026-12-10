@@ -4,10 +4,10 @@
 import { expect } from 'e2e';
 import { test } from './desktop/fixture';
 import { intents } from './catalog';
-import { safely } from './intent';
+import { runsOn, safely } from './intent';
 
-test.describe('intents', { tags: ['agent'] }, () => {
-  for (const intent of intents) {
+test.describe('intents on desktop', { tags: ['agent'], platforms: ['electron'] }, () => {
+  for (const intent of intents.filter((i) => runsOn(i, 'desktop'))) {
     test(intent.id, { tags: [intent.flow.toLowerCase()] }, async ({ open, world, agent, screen }) => {
       await open(intent);
 

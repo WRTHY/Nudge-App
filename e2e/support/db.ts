@@ -6,6 +6,6 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-export function loadDataLayer<T>(): T {
-  return createRequire(path.resolve('package.json'))('./src/main/db') as T;
+export function loadDataLayer<T>(module = './src/main/db'): T {
+  return createRequire(path.resolve('package.json'))(module) as T;
 }

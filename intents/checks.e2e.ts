@@ -5,10 +5,10 @@ import { expect } from 'e2e';
 import { test } from './desktop/fixture';
 import { intents } from './catalog';
 import { referencePaths } from './desktop/reference-paths';
-import { safely } from './intent';
+import { runsOn, safely } from './intent';
 
-test.describe('intent checks', () => {
-  for (const intent of intents) {
+test.describe('intent checks on desktop', { platforms: ['electron'] }, () => {
+  for (const intent of intents.filter((i) => runsOn(i, 'desktop'))) {
     test(`${intent.id}: its outcomes do not all hold on the untouched app`, async ({ open, world }) => {
       await open(intent);
 
