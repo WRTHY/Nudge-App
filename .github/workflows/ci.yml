@@ -27,6 +27,39 @@ jobs:
           path: test-results/unit/
           retention-days: 14
 
+  # Scored evals for Break it down (promptfoo). Code-graded, so free: no model and no API key.
+  # Lives in evals/ with its own package.json so the app install stays lean. See evals/README.md.
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: evals
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: evals/package-lock.json
+      - run: npm ci
+      - name: Rubric self-tests
+        run: npm test
+      - name: Starter library eval
+        run: npm run eval:starter -- --no-table
+      - name: Pasted Claude replies eval
+        if: ${{ !cancelled() }}
+        run: npm run eval:pasted -- --no-table
+      - name: Scorecard
+        if: ${{ !cancelled() }}
+        run: node scripts/summary.mjs
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: eval-results
+          path: evals/results/
+          retention-days: 14
+
   # End-to-end: Playwright drives the real Electron app on Windows, the platform Nudge ships for.
   e2e:
     runs-on: windows-latest

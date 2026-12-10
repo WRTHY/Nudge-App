@@ -291,6 +291,10 @@ The intents live in [`intents/`](intents/README.md), one catalog for desktop and
 
 After each CI, Mutation or Intents run on `main`, the [Health workflow](.github/workflows/health.yml) adds the results to `history.json` on the `health` branch and redraws the [dashboard](https://github.com/WRTHY/desktop-task-tracker/blob/health/README.md): current numbers, trend charts, mutation score by area, each intent's result, cost and friction, the slowest tests and anything flaky. The badges above read from the same branch. [`scripts/health/record.mjs`](scripts/health/record.mjs) does the work and has no dependencies.
 
+### Scored AI evals
+
+[`evals/`](evals/README.md) grades Break it down with [promptfoo](https://promptfoo.dev): task titles and saved Claude replies are scored against a rubric (5 steps or fewer, verb-first, concrete, a first step under 10 minutes, fits the card). It's code-graded, so CI runs it free with no API key. An optional local suite adds a model-graded score through Ollama. Run it with `cd evals && npm install && npm run eval`.
+
 ## Restyling
 
 All colours, fonts and corner radii are tokens in [`src/renderer/theme.css`](src/renderer/theme.css). It follows the Windows light or dark setting unless you pick **Light** or **Dark** under **Theme** in Settings → General (or the tray menu). The palette is the "Cream & Violet" theme from the [portfolio](https://github.com/WRTHY/portfolio-usher): cream and violet in light mode, slate and soft violet in dark. Text uses General Sans when it's installed (it isn't bundled), otherwise Segoe UI.

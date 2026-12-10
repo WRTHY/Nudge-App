@@ -1,0 +1,5 @@
+* Open the Nudge repo in VS Code
+* Run the sync tests once
+* Copy the failing test name into a note
+* Add one console.log where the merge happens
+* Run the test again and read the log

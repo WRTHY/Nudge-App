@@ -1,0 +1,17 @@
+{
+  "name": "nudge-evals",
+  "private": true,
+  "description": "Scored evals for Nudge's AI features (promptfoo). Free: no API key needed.",
+  "type": "module",
+  "scripts": {
+    "eval": "npm run eval:starter && npm run eval:pasted && node scripts/summary.mjs",
+    "eval:starter": "promptfoo eval -c starter.promptfoo.yaml --env-file promptfoo.env --no-cache --no-share",
+    "eval:pasted": "promptfoo eval -c pasted.promptfoo.yaml --env-file promptfoo.env --no-cache --no-share",
+    "eval:local": "promptfoo eval -c local.promptfoo.yaml --env-file promptfoo.env --no-share",
+    "test": "node --test test/*.test.mjs",
+    "view": "promptfoo view"
+  },
+  "devDependencies": {
+    "promptfoo": "^0.127.0"
+  }
+}

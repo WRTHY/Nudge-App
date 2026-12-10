@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# Suite 2: Ask Claude. A saved Claude reply (fixtures/claude-replies/*.txt) -> what Nudge's parser
+# puts on the card. Code-graded: no model, no API key. Run from evals/: npm run eval
+description: Break it down / pasted Claude replies
+
+prompts:
+  - '{{reply}}'
+
+providers:
+  - file://providers/pasted.mjs
+
+defaultTest:
+  assert:
+    - { type: javascript, value: file://lib/asserts.cjs:count, metric: count }
+    - { type: javascript, value: file://lib/asserts.cjs:verbFirst, metric: verb-first }
+    - { type: javascript, value: file://lib/asserts.cjs:concrete, metric: concrete }
+    - { type: javascript, value: file://lib/asserts.cjs:quickStart, metric: quick-start }
+    - { type: javascript, value: file://lib/asserts.cjs:short, metric: short }
+
+tests: file://tests/pasted.mjs
+
+outputPath: results/pasted.json

@@ -14,7 +14,7 @@ const LIBRARY = [
     'Bounce a rough version, mistakes and all',
     "Write one line on what's next",
   ] },
-  { label: 'fitness', test: /gym|fitness|lift|\brun\b|running|workout|health|body|train/i, steps: [
+  { label: 'fitness', test: /gym|fitness|lift|bench|squat|weigh|\brun\b|running|\d+k\b|cardio|workout|health|body|train/i, steps: [
     'Put your shoes on',
     'Fill your water bottle',
     'Do the first set, or the first 5 minutes',
@@ -83,17 +83,23 @@ export function buildPrompt({ title = '', section = '', nextStep = '', goal = ''
   return lines.join('\n');
 }
 
+// A line that is only bold text, like "**Steps**", is a heading, not a step.
+const BOLD_HEADING = /^\s*(?:\*\*|__)[^*_]+(?:\*\*|__)\s*:?\s*$/;
+// Friendly openers and sign-offs from the chat, so they never land on the card as the first step.
+const CHATTER = /^(?:sure|okay|ok|of course|absolutely|great|happy to|here(?:'s| is| are)|let's|no problem|good luck|you(?:'ve| have) got this|hope this helps)\b/i;
+
 /** Turn a pasted reply into steps: one per line, bullets and numbering stripped, headings and chatter dropped. */
 export function parsePasted(text) {
   const out = [];
   for (const raw of String(text || '').split(/\r?\n/)) {
+    if (BOLD_HEADING.test(raw)) continue;
     let t = raw
       .replace(/^\s*(?:[-*•–>]+|\d+[.)]|\(?[a-z]\)|step\s*\d+\s*[:.)-]?)\s*/i, '')
       .replace(/\*\*|__|`/g, '')
       .replace(/^\[[ x]\]\s*/i, '')
       .replace(/\s+/g, ' ')
       .trim();
-    if (!t || /:$/.test(t) || /^#/.test(t)) continue;
+    if (!t || /:$/.test(t) || /^#/.test(t) || CHATTER.test(t)) continue;
     if (t.length > 140) t = `${t.slice(0, 139).trimEnd()}…`;
     if (!out.includes(t)) out.push(t);
     if (out.length === 5) break;

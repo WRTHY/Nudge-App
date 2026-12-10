@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# Suite 1: the free starter-move library. Task title -> the steps Nudge shows with no key.
+# Code-graded: no model, no API key. Run from evals/: npm run eval
+description: Break it down / starter library
+
+prompts:
+  - '{{title}}'
+
+providers:
+  - file://providers/starter.mjs
+
+defaultTest:
+  assert:
+    - { type: javascript, value: file://lib/asserts.cjs:count, metric: count }
+    - { type: javascript, value: file://lib/asserts.cjs:verbFirst, metric: verb-first }
+    - { type: javascript, value: file://lib/asserts.cjs:concrete, metric: concrete }
+    - { type: javascript, value: file://lib/asserts.cjs:quickStart, metric: quick-start }
+    - { type: javascript, value: file://lib/asserts.cjs:short, metric: short }
+    # Did it pick moves for the right kind of project? (music, fitness, code, ...)
+    - { type: javascript, value: file://lib/asserts.cjs:routedTo, metric: right-kind }
+
+tests: file://tests/starter-tasks.yaml
+
+outputPath: results/starter.json

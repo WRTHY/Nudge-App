@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# Optional, local only (not run in CI): a free local model through Ollama answers Nudge's real
+# "Ask Claude" prompt, then gets graded twice:
+#   - the same code rubric as CI
+#   - a model-graded rubric (llm-rubric), also scored by the local model
+# Needs Ollama running (https://ollama.com) and the model pulled: ollama pull llama3.2
+# To try another model, change llama3.2 in both places below (e.g. qwen2.5:7b).
+description: Break it down / local model + model-graded rubric
+
+prompts:
+  - file://prompts/breakdown.mjs
+
+providers:
+  - id: ollama:chat:llama3.2
+    label: local model
+    config:
+      temperature: 0.3
+
+defaultTest:
+  options:
+    transform: file://lib/transform.mjs
+    # The grader for llm-rubric: the same free local model.
+    provider: ollama:chat:llama3.2
+  assert:
+    - { type: javascript, value: file://lib/asserts.cjs:count, metric: count }
+    - { type: javascript, value: file://lib/asserts.cjs:verbFirst, metric: verb-first }
+    - { type: javascript, value: file://lib/asserts.cjs:concrete, metric: concrete }
+    - { type: javascript, value: file://lib/asserts.cjs:quickStart, metric: quick-start }
+    - { type: javascript, value: file://lib/asserts.cjs:short, metric: short }
+    - type: llm-rubric
+      metric: judged
+      value: |
+        These are steps to help someone with ADHD start a project titled "{{title}}".
+        Pass only if all are true:
+        - The first step is one small physical action that takes under 10 minutes and needs no decisions.
+        - Every step is a single concrete action that fits this project, not generic advice.
+        - The steps go in a sensible order and there are no more than five.
+        Score 0 to 1 for how well they meet this.
+
+tests: file://tests/starter-tasks.yaml
+
+outputPath: results/local.json
