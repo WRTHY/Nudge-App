@@ -2360,5 +2360,63 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-10T03:11:30.061Z",
+  "sha": "2e22bd6",
+  "run": "https://github.com/WRTHY/Nudge-App/actions/runs/48460947214",
+  "unit": {
+   "tests": 243,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 84.3,
+   "branches": 85.9
+  },
+  "e2e": {
+   "tests": 179,
+   "passed": 177,
+   "failed": 0,
+   "flaky": 2,
+   "skipped": 0,
+   "minutes": 5.2,
+   "flakyTests": [
+    "breakdown.spec.ts › free break it down (no API key) › a pasted reply becomes steps, and Save all keeps them on the project",
+    "horizon.spec.ts › social stats › add an account and import its history from a CSV"
+   ],
+   "slowest": [
+    {
+     "name": "free break it down (no API key) › a pasted reply becomes steps, and Save all keeps them on the project",
+     "file": "breakdown.spec.ts",
+     "seconds": 23.3,
+     "flaky": true
+    },
+    {
+     "name": "social stats › add an account and import its history from a CSV",
+     "file": "horizon.spec.ts",
+     "seconds": 16.4,
+     "flaky": true
+    },
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 9,
+     "flaky": false
+    },
+    {
+     "name": "drag and drop › reorders rows inside a section, and the order sticks",
+     "file": "drag-drop.spec.ts",
+     "seconds": 6.2,
+     "flaky": false
+    },
+    {
+     "name": "instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own",
+     "file": "sync.spec.ts",
+     "seconds": 6,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
