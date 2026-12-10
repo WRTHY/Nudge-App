@@ -11,6 +11,13 @@ test('starter steps follow the title first, then the section', () => {
   assert.ok(plain.first && plain.next.length >= 2);
 });
 
+test('lift days and weigh-ins get fitness moves, not home chores (found by the promptfoo eval)', () => {
+  for (const title of ['Bench day', 'Squat session', 'Weigh in Monday morning', 'Run 5k']) {
+    assert.equal(starterSteps({ title, section: 'Personal' }).label, 'fitness', title);
+  }
+  assert.equal(starterSteps({ title: 'Tidy the desk', section: 'Personal' }).label, 'home');
+});
+
 test('every starter first move is short enough to start in two minutes', () => {
   for (const title of ['song', 'gym', 'blog', 'app', 'client', 'house', 'zzz']) {
     const { first, next } = starterSteps({ title });
@@ -51,4 +58,10 @@ test('a pasted reply becomes clean steps', () => {
 
 test('the Claude link carries the prompt', () => {
   assert.equal(claudeUrl('a b&c'), 'https://claude.ai/new?q=a%20b%26c');
+});
+
+test('chat openers and bold headings never become steps (found by the promptfoo eval)', () => {
+  assert.deepEqual(parsePasted("Sure! Let's make this easy to start.\n\n- Open a blank doc\n- List three points"), ['Open a blank doc', 'List three points']);
+  assert.deepEqual(parsePasted('**Steps**\n- Open the folder\n- Listen once\nGood luck!'), ['Open the folder', 'Listen once']);
+  assert.deepEqual(parsePasted('Put on **one** song'), ['Put on one song']);
 });

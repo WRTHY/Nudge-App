@@ -1,0 +1,30 @@
+# Realistic task titles from James's week, with the section they'd sit in and the kind of
+# starter moves they should get. Add a line to grow the eval.
+# kind: music | fitness | writing | code | work | home | fallback
+- vars: { title: "Record Mix Monday mix", section: Music, kind: music }
+- vars: { title: "Download new music for the mix", section: Music, kind: music }
+- vars: { title: "Edit the mix", section: Music, kind: music }
+- vars: { title: "Render and upload mix video", section: Music, kind: music }
+- vars: { title: "Finish 4-song EP", section: Music, kind: music }
+- vars: { title: "Write vocals for track 2", section: Music, kind: music }
+- vars: { title: "Make a beat in Ableton", section: Music, kind: music }
+- vars: { title: "Bench day", section: Personal, kind: fitness }
+- vars: { title: "Deadlift 3x5", section: Personal, kind: fitness }
+- vars: { title: "Squat session", section: Personal, kind: fitness }
+- vars: { title: "Run 5k", section: Personal, kind: fitness }
+- vars: { title: "Weigh in Monday morning", section: Personal, kind: fitness }
+- vars: { title: "Hit the gym", section: Personal, kind: fitness }
+- vars: { title: "Fix the sync bug in Nudge", section: Work, kind: code }
+- vars: { title: "Update portfolio site", section: Work, kind: code }
+- vars: { title: "Ship the Nudge Mac build", section: Work, kind: code }
+- vars: { title: "Write a case study for the portfolio", section: Work, kind: writing }
+- vars: { title: "Post a clip on Instagram", section: Music, kind: writing }
+- vars: { title: "Reply to client email", section: Work, kind: work }
+- vars: { title: "Prep for Monday standup meeting", section: Work, kind: work }
+- vars: { title: "Send invoice", section: Work, kind: work }
+- vars: { title: "Clean the garage", section: Personal, kind: home }
+- vars: { title: "Tidy the desk", section: Personal, kind: home }
+- vars: { title: "Do laundry", section: Personal, kind: home }
+- vars: { title: "Book vet appointment for the puppy", section: Personal, kind: home }
+- vars: { title: "Renew car registration", section: Personal, kind: home }
+- vars: { title: "Learn Japanese", section: "", kind: fallback }
