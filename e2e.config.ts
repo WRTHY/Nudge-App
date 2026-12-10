@@ -5,6 +5,7 @@
 // no API key. Only a new or changed intent needs a local recording run.
 import { claudeCode } from '@e2e-dev/acp';
 import { electron } from '@e2e-dev/electron';
+import { web } from '@e2e-dev/web';
 import type { E2EConfig } from 'e2e';
 
 export default {
@@ -14,6 +15,21 @@ export default {
       name: 'desktop',
       engine: electron(),
       app: { appPath: '.', launchArguments: ['--lang=en-US', ...(process.platform === 'linux' ? ['--password-store=basic'] : [])] },
+    },
+    {
+      // The phone app is a web app (an installable PWA), so it runs in WebKit, Safari's engine, at an
+      // iPhone's size. serve.mjs builds it and plays the relay. Without WebKit installed, point
+      // E2E_PHONE_CDP at a running Chrome's DevTools WebSocket to use that instead.
+      name: 'phone',
+      engine: web({
+        ...(process.env.E2E_PHONE_CDP ? { connect: { cdpEndpoint: async () => process.env.E2E_PHONE_CDP! } } : { browser: 'webkit' }),
+        viewport: { width: 390, height: 844 },
+      }),
+      app: {
+        url: 'http://127.0.0.1:0',
+        command: { executable: 'node', args: ['intents/phone/serve.mjs'], env: { PORT: '{port}' } },
+        readyUrl: 'http://127.0.0.1:{port}/health',
+      },
     },
   ],
   agents: {

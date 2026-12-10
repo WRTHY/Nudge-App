@@ -85,6 +85,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node node_modules/electron/install.js
+      # The phone target runs the phone web app in WebKit, Safari's engine.
+      - run: npx playwright install --with-deps webkit
       - name: Intent checks (each intent can pass and can fail; no model)
         run: xvfb-run -a npx e2e run --exclude-tag agent
         env:

@@ -44,4 +44,21 @@ export const referencePaths: Record<string, Path> = {
     await screen.getByRole('button', 'Start the week').tap();
     await screen.getByRole('button', 'Start the week').waitFor({ state: 'hidden' });
   },
+  'mark-it-done': async ({ screen }) => {
+    // Let go in the green: the keyboard's End on the card's progress bar finishes it.
+    const bar = screen.getByRole('slider', 'How close Quarterly report is to done');
+    await bar.press('Home');
+    await bar.press('End');
+    await bar.waitFor({ state: 'hidden' });
+  },
+  'jot-it-down': async ({ screen }) => {
+    const add = screen.getByRole('combobox', 'New item');
+    await add.fill('#music Book the studio');
+    await add.press('Enter');
+    await screen.getByTestId('item-row').getByRole('button', 'Book the studio').waitFor();
+  },
+  'get-going-on-music': async ({ screen }) => {
+    await screen.getByRole('button', 'Start Mix the EP opener').tap();
+    await screen.getByTestId('done-today').getByText('Mix the EP opener').waitFor();
+  },
 };

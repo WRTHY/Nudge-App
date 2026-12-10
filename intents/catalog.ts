@@ -104,4 +104,59 @@ export const intents: Intent[] = [
       'The review was finished': (w) => w.data.moments.some((m) => m.kind === 'review') || 'the review is not marked done',
     },
   }),
+
+  // On both the desktop and the phone: the things James does from wherever he is.
+
+  defineIntent({
+    id: 'mark-it-done',
+    flow: 'Today',
+    platforms: ['desktop', 'phone'],
+    goal: 'I just sent the quarterly report off. Mark it as done.',
+    seed: (s) => {
+      s.withoutStarterRoutine();
+      s.touchOn(s.item('Quarterly report', { section: 'Work' }), [1]);
+      s.touchOn(s.item('Website refresh', { section: 'Personal' }), [3]);
+    },
+    outcomes: {
+      'The quarterly report is done': (w) => w.item('Quarterly report').done_at !== null || 'it is still open',
+      'Nothing else was finished': (w) => w.item('Website refresh').done_at === null || 'Website refresh was finished too',
+      'It was finished, not deleted': (w) => w.data.items.length === 2 || `${w.data.items.length} items left`,
+    },
+  }),
+
+  defineIntent({
+    id: 'jot-it-down',
+    flow: 'Today',
+    platforms: ['desktop', 'phone'],
+    goal: "Add booking the studio to my music list, so I don't forget.",
+    seed: (s) => {
+      s.withoutStarterRoutine();
+      s.touchOn(s.item('Quarterly report', { section: 'Work' }), [1]);
+      s.touchOn(s.item('Mix the EP opener', { section: 'Music' }), [5]);
+    },
+    outcomes: {
+      'There is one card about booking the studio': (w) => w.items(/studio/i).length === 1 || `${w.items(/studio/i).length} items mention the studio`,
+      'It is in Music': (w) => w.sectionOf(w.item(/studio/i)) === 'Music' || `it is in ${w.sectionOf(w.item(/studio/i))}`,
+      'It is still open': (w) => w.item(/studio/i).done_at === null || 'it was ticked off',
+    },
+  }),
+
+  defineIntent({
+    id: 'get-going-on-music',
+    flow: 'Today',
+    platforms: ['desktop', 'phone'],
+    goal: "I keep putting off my music. Get me started on the EP opener, right now.",
+    seed: (s) => {
+      s.withoutStarterRoutine();
+      s.touchOn(s.item('Quarterly report', { section: 'Work' }), [1]);
+      s.touchOn(s.item('Website refresh', { section: 'Personal' }), [2]);
+      s.touchOn(s.item('Mix the EP opener', { section: 'Music' }), [12]);
+    },
+    outcomes: {
+      'The EP opener counts as worked on today': (w) => w.workedOnToday(w.item('Mix the EP opener')) || 'no work logged on it today',
+      'Nothing else counts as worked on today': (w) =>
+        w.data.items.filter((i) => i.title !== 'Mix the EP opener').every((i) => !w.workedOnToday(i)) || 'something else was worked on too',
+      'It is still open': (w) => w.item('Mix the EP opener').done_at === null || 'it was marked done',
+    },
+  }),
 ];

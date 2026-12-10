@@ -18,7 +18,15 @@ intents/
   desktop.e2e.ts            the agent-driven intents on desktop
   desktop/fixture.ts        seed + launch Nudge under e2e's Electron engine, read the database back
   desktop/reference-paths.ts  one known way through each intent, as exact steps
+  phone-checks.e2e.ts       the same checks on the phone web app
+  phone.e2e.ts              the agent-driven intents on the phone
+  phone/fixture.ts          seed a desktop database, sync it through the relay, join the phone with its sync link
+  phone/serve.mjs           builds the phone app and plays the relay (same protocol as relay/src), in memory
+  phone/reference-paths.ts  one known way through each phone intent
 ```
+
+There are two targets in [`e2e.config.ts`](../e2e.config.ts): `desktop` (Electron) and `phone`
+(WebKit at an iPhone's size). `--target desktop` or `--target phone` runs one.
 
 ## Running
 
@@ -28,7 +36,8 @@ npm run intents:record            # the agent-driven intents, recording new or c
 npm run test:intents:e2e          # everything
 ```
 
-On Linux, wrap the run in `xvfb-run -a`. `npx e2e doctor` checks the setup. Each test writes a
+On Linux, wrap the run in `xvfb-run -a`. The phone target needs WebKit (`npx playwright install webkit`),
+or set `E2E_PHONE_CDP` to a running Chrome's DevTools WebSocket URL to use that instead. `npx e2e doctor` checks the setup. Each test writes a
 readable `trace.md` (every step, what changed on screen, the screen at failure) under `.e2e/results/`.
 
 ## Staying free
@@ -45,17 +54,24 @@ To record: install Claude Code, run `claude` once to sign in, then `npm run inte
 ## Adding an intent
 
 1. Add it to [`catalog.ts`](catalog.ts): the goal as the person would say it, the seed, and the outcomes.
-2. Add a reference path for each platform (`desktop/reference-paths.ts`).
+2. Say where it makes sense with `platforms` (default desktop only), and add a reference path for
+   each (`desktop/reference-paths.ts`, `phone/reference-paths.ts`, and the Playwright MCP runner's
+   `e2e/intents/reference-paths.ts`).
 3. `npx e2e run --exclude-tag agent` must pass: that proves the outcomes can both fail and pass.
 4. `npm run intents:record`, then commit `.e2e/cache/`.
 
-## Mobile
+## Phone
 
-The mobile app is a web app (an installable PWA), so it joins as a second target on e2e's web
-engine with an iPhone viewport. It reuses the desktop test ids where the thing is the same
-(`add-form`, `item-row`, `up-next`, `settings-button`...) and the same labels ("New item", "Add"),
-so an intent's goal and outcomes stay shared; only the seed/read-back adapter and the reference
-paths are per platform.
+The phone app is a web app (an installable PWA), so it runs on e2e's web engine in WebKit at an
+iPhone's size. It has no data of its own: it gets everything from the computer over sync. So the
+phone fixture seeds a desktop database with the same Seeder, runs the desktop's own sync code
+against a local relay, and joins the phone with a sync link, the way James does. Outcomes are read
+from that desktop database after the phone's edits sync back, so a phone change only counts if it
+really reaches the computer. The phone reuses the desktop's test ids and labels where the thing is
+the same, so goals and outcomes are shared; only the adapter and the reference paths differ.
+
+Shared on both: `mark-it-done`, `jot-it-down`, `get-going-on-music`. Logging, the weekly review and
+the brain dump are desktop-only, since the phone doesn't have them.
 
 ## Why outcomes are checked in code
 

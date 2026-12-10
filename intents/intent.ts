@@ -14,6 +14,8 @@ import { dayKey } from '../e2e/support/seed';
 import type { NudgeExport } from '../e2e/support/readback';
 
 export type Flow = 'Today' | 'Review' | 'Progress';
+/** Where an intent can be done. The phone app does cards and Up next; logging, reviews and the brain dump are desktop-only. */
+export type Platform = 'desktop' | 'phone';
 
 export interface Intent {
   /** Kebab-case, unique. Names the test and the files it writes. */
@@ -31,11 +33,15 @@ export interface Intent {
    * A check returns true, or false (or a string saying what it found instead).
    */
   outcomes: Record<string, (world: World) => boolean | string>;
+  /** The clients this goal makes sense on. Default: desktop only. */
+  platforms?: Platform[];
   /** Tool calls the agent gets before it's asked to wrap up. Default 25. */
   maxSteps?: number;
 }
 
 export const defineIntent = (intent: Intent) => intent;
+
+export const runsOn = (intent: Intent, platform: Platform) => (intent.platforms ?? ['desktop']).includes(platform);
 
 /** Run one outcome check. A check that throws (say, no item matched) reports why, rather than crashing the run. */
 export function safely(check: (w: World) => boolean | string, w: World): boolean | string {
