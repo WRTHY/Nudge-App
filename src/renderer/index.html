@@ -58,9 +58,11 @@
     </div>
   </nav>
 
-  <div class="update-bar" id="updateBar" hidden>
-    <span id="updateMsg"></span>
-    <button class="primary" id="updateGo">Restart to update</button>
+  <div class="update-bar" id="updateBar" data-testid="update-bar" role="status" hidden>
+    <span class="ub-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span>
+    <span class="ub-text"><b id="updateTitle"></b><span id="updateMsg"></span></span>
+    <button type="button" class="ghost" id="updateLater">Later</button>
+    <button type="button" class="primary" id="updateGo">Restart to update</button>
   </div>
 
   <div id="view-today">

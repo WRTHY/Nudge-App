@@ -1,7 +1,8 @@
 name: Mac build
 
 # Builds the universal Mac app (Apple silicon and Intel) on GitHub's free macOS runner. Ad-hoc signed,
-# not notarized (that needs a paid Apple account). Given a tag, it adds the .dmg and .zip to that release.
+# not notarized (that needs a paid Apple account). Given a tag, it adds the .dmg, .zip and latest-mac.yml
+# (the zip's checksum, which the app's own updater checks) to that release.
 #
 # Its own workflow so a busy macOS queue never holds up a pull request or the Windows release:
 # release.yml calls it after Windows has published, and it can be re-run by hand (Actions > Mac build >
@@ -26,7 +27,7 @@ on:
     branches: [main]
   # Also on pull requests that change how the Mac app is built.
   pull_request:
-    paths: ['.github/workflows/mac.yml', 'package.json', 'build/**']
+    paths: ['.github/workflows/mac.yml', 'package.json', 'build/**', 'src/main/macupdate.js', 'scripts/mac-update-check.js']
 
 permissions:
   contents: write
@@ -59,6 +60,10 @@ jobs:
           sleep 15
           kill -0 $pid
           kill $pid
+      - name: The release has the zip's checksum for the app's updater
+        run: test -f dist/latest-mac.yml && cat dist/latest-mac.yml
+      - name: The app can update itself (download, check, swap)
+        run: node scripts/mac-update-check.js dist/mac-universal/Nudge.app
       - if: ${{ inputs.tag != '' }}
         uses: softprops/action-gh-release@v2
         with:
@@ -66,4 +71,5 @@ jobs:
           files: |
             dist/*.dmg
             dist/*-mac.zip
+            dist/latest-mac.yml
           fail_on_unmatched_files: true

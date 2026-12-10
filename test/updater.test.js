@@ -40,7 +40,7 @@ test('installed build downloads an update and installs on request', async () => 
   let dropped = false;
   assert.equal(u.install(() => { dropped = true; }), true);
   assert.equal(dropped, true, 'close-to-tray guard is dropped before quitting');
-  assert.deepEqual(au.installed, { silent: false, runAfter: true });
+  assert.deepEqual(au.installed, { silent: true, runAfter: true }, "the installer runs silently, then reopens Nudge");
 });
 
 test('installed build reports up to date and errors', async () => {
