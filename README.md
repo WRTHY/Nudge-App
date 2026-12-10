@@ -1,64 +1,64 @@
 # Nudge test health
 
-Written by the [Health workflow](https://github.com/WRTHY/desktop-task-tracker/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/desktop-task-tracker/blob/main/scripts/health/record.mjs) on `main` rewrites it.
+Written by the [Health workflow](https://github.com/WRTHY/Nudge-App/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/Nudge-App/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-10 01:13 UTC from [ed93855](https://github.com/WRTHY/desktop-task-tracker/commit/ed93855e10d76d290b2ed28f2ba260259a02987d) ([run](https://github.com/WRTHY/desktop-task-tracker/actions/runs/48446373985)).
+Last updated 2026-12-10 03:00 UTC from [bb0ff30](https://github.com/WRTHY/Nudge-App/commit/bb0ff30e0393002cf4a5ee5bac936adadf1d0eb8) ([run](https://github.com/WRTHY/Nudge-App/actions/runs/48459523037)).
 
 | | Now | What it means |
 |---|---|---|
-| Unit tests | 239 / 239 passing | Logic in isolation: scoring, rhythm, the data layer, the AI client |
-| Unit line coverage | 87.6% (branches 85.6%) | Lines covered in the modules the unit tests load (UI glue is left to e2e) |
-| E2E tests | 178 / 178 passing | Playwright driving the real Electron app on Windows |
+| Unit tests | 243 / 243 passing | Logic in isolation: scoring, rhythm, the data layer, the AI client |
+| Unit line coverage | 84.3% (branches 85.9%) | Lines covered in the modules the unit tests load (UI glue is left to e2e) |
+| E2E tests | 179 / 179 passing | Playwright driving the real Electron app on Windows |
 | E2E flaky | 0 in the last run | Failed, then passed on the retry. Should be 0 |
-| E2E duration | 4.8 min | Whole suite, 2 workers |
-| Intents | off | Needs an `ANTHROPIC_API_KEY` repository secret, so for now only the harness self-tests run ([how](https://github.com/WRTHY/desktop-task-tracker/blob/main/e2e/intents/README.md)) |
+| E2E duration | 5.4 min | Whole suite, 2 workers |
+| Intents | off | Needs an `ANTHROPIC_API_KEY` repository secret, so for now only the harness self-tests run ([how](https://github.com/WRTHY/Nudge-App/blob/main/e2e/intents/README.md)) |
 | Intent harness self-tests | 19 / 20 passing | The intent harness and each intent's checks, with a scripted stand-in for Claude. No key needed |
-| E2E mutation score | 39% | Share of deliberate bugs the e2e specs catch ([how](https://github.com/WRTHY/desktop-task-tracker/blob/main/e2e/mutation/README.md)) |
+| E2E mutation score | 39% | Share of deliberate bugs the e2e specs catch ([how](https://github.com/WRTHY/Nudge-App/blob/main/e2e/mutation/README.md)) |
 
 ## Trends
 
 ```mermaid
 xychart-beta
     title "Tests"
-    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10"]
+    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10"]
     y-axis 0 --> 213
-    line [127, 127, 131, 135, 140, 142, 145, 145, 145, 147, 147, 148, 150, 150, 157, 160, 166, 172, 176, 180, 185, 185, 185, 185, 185, 177, 178, 178, 178, 178]
+    line [127, 131, 135, 140, 142, 145, 145, 145, 147, 147, 148, 150, 150, 157, 160, 166, 172, 176, 180, 185, 185, 185, 185, 185, 177, 178, 178, 178, 178, 179]
 ```
 
 
 ```mermaid
 xychart-beta
     title "Unit tests"
-    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10"]
-    y-axis 0 --> 275
-    line [132, 132, 134, 135, 143, 143, 148, 148, 148, 150, 150, 168, 170, 170, 188, 190, 199, 204, 213, 216, 219, 217, 219, 219, 220, 227, 233, 233, 239, 239]
+    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10"]
+    y-axis 0 --> 280
+    line [132, 134, 135, 143, 143, 148, 148, 148, 150, 150, 168, 170, 170, 188, 190, 199, 204, 213, 216, 219, 217, 219, 219, 220, 227, 233, 233, 239, 239, 243]
 ```
 
 
 ```mermaid
 xychart-beta
     title "Unit line coverage (%)"
-    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10"]
+    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10"]
     y-axis 0 --> 100
-    line [97.6, 97.6, 94.1, 94.1, 94.2, 94.2, 94, 94, 94, 94, 94, 94.4, 94.4, 94.4, 91.4, 91.5, 89, 89.3, 89.2, 89.3, 86.7, 87.9, 86.7, 87, 87, 87.2, 87.6, 87.6, 87.6, 87.6]
+    line [97.6, 94.1, 94.1, 94.2, 94.2, 94, 94, 94, 94, 94, 94.4, 94.4, 94.4, 91.4, 91.5, 89, 89.3, 89.2, 89.3, 86.7, 87.9, 86.7, 87, 87, 87.2, 87.6, 87.6, 87.6, 87.6, 84.3]
 ```
 
 
 ```mermaid
 xychart-beta
     title "E2E suite duration (minutes)"
-    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10"]
+    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10"]
     y-axis 0 --> 7
-    line [2.9, 3.9, 3.2, 2.4, 3.4, 4.2, 3.5, 4.5, 2.7, 4.5, 2.5, 4, 4.2, 2.8, 4.1, 4.4, 4.7, 3.2, 5.3, 4.2, 3.3, 4.2, 5.1, 4.3, 5.5, 5, 4, 5.2, 5.2, 4.8]
+    line [3.9, 3.2, 2.4, 3.4, 4.2, 3.5, 4.5, 2.7, 4.5, 2.5, 4, 4.2, 2.8, 4.1, 4.4, 4.7, 3.2, 5.3, 4.2, 3.3, 4.2, 5.1, 4.3, 5.5, 5, 4, 5.2, 5.2, 4.8, 5.4]
 ```
 
 
 ```mermaid
 xychart-beta
     title "Flaky e2e tests per run"
-    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10"]
+    x-axis ["12-02", "12-02", "12-02", "12-02", "12-02", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10"]
     y-axis 0 --> 2
-    bar [0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0]
+    bar [0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]
 ```
 
 
@@ -104,10 +104,10 @@ Each target pairs app modules with the specs meant to cover them. *Not reached* 
 
 | Test | Seconds |
 |---|---|
-| sync.spec.ts › sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back | 8.5 |
-| sync.spec.ts › instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own | 6.1 |
-| drag-drop.spec.ts › drag and drop › reorders rows inside a section, and the order sticks | 5.6 |
-| states.spec.ts › project states › the handle keeps its place after a restart | 5.6 |
-| capture.spec.ts › quick capture › Inbox items can be deleted with undo | 5.4 |
+| sync.spec.ts › sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back | 8.9 |
+| settings.spec.ts › due reminders: pick how long before, or off | 7.7 |
+| states.spec.ts › project states › Undo after finishing puts the handle back where it was | 7.5 |
+| setup.spec.ts › first-run setup › takes a fresh install from empty to projects with a focus | 7.2 |
+| sync.spec.ts › instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own | 7 |
 
 The raw numbers are in [`history.json`](history.json); badge data is in [`badges/`](badges).

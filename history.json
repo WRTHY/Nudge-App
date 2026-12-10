@@ -2248,5 +2248,60 @@
    },
    "intents": null
   }
+ },
+ {
+  "date": "2026-12-10T03:00:21.354Z",
+  "sha": "bb0ff30",
+  "run": "https://github.com/WRTHY/Nudge-App/actions/runs/48459523037",
+  "unit": {
+   "tests": 243,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 84.3,
+   "branches": 85.9
+  },
+  "e2e": {
+   "tests": 179,
+   "passed": 179,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 5.4,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 8.9,
+     "flaky": false
+    },
+    {
+     "name": "due reminders: pick how long before, or off",
+     "file": "settings.spec.ts",
+     "seconds": 7.7,
+     "flaky": false
+    },
+    {
+     "name": "project states › Undo after finishing puts the handle back where it was",
+     "file": "states.spec.ts",
+     "seconds": 7.5,
+     "flaky": false
+    },
+    {
+     "name": "first-run setup › takes a fresh install from empty to projects with a focus",
+     "file": "setup.spec.ts",
+     "seconds": 7.2,
+     "flaky": false
+    },
+    {
+     "name": "instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own",
+     "file": "sync.spec.ts",
+     "seconds": 7,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
