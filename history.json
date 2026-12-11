@@ -2997,5 +2997,60 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-11T22:24:13.796Z",
+  "sha": "4abda95",
+  "run": "https://github.com/WRTHY/Nudge-App/actions/runs/48886717184",
+  "unit": {
+   "tests": 285,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 84.9,
+   "branches": 86
+  },
+  "e2e": {
+   "tests": 188,
+   "passed": 188,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 5.3,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "AI breakdown (Anthropic API mocked) › with a key saved › shows a readable error when the API rejects the key",
+     "file": "ai.spec.ts",
+     "seconds": 8.5,
+     "flaky": false
+    },
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 8.4,
+     "flaky": false
+    },
+    {
+     "name": "AI breakdown (Anthropic API mocked) › with a key saved › the key can be removed again, and the free route comes back",
+     "file": "ai.spec.ts",
+     "seconds": 8.1,
+     "flaky": false
+    },
+    {
+     "name": "instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own",
+     "file": "sync.spec.ts",
+     "seconds": 6.8,
+     "flaky": false
+    },
+    {
+     "name": "a calm Today › the x takes a chip out of Done today, for today, and Undo puts it back",
+     "file": "today.spec.ts",
+     "seconds": 6.4,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
