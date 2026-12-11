@@ -59,7 +59,7 @@ Current testids:
 | Area | testid |
 |---|---|
 | Header | `theme-switch`, `menu-button`, `menu` |
-| Up next | `up-next`, `energy`, `focus-clock`, `next-step-form`, `ai-steps`, `up-next-progress`, `check-in`, `music-on` |
+| Up next | `up-next`, `energy`, `focus-clock`, `ai-steps`, `check-in` |
 | Dashboard | `pulse`, `streak`, `streak-freezes`, `streak-days`, `week-coverage`, `section-health`, `momentum` |
 | Lists | `day-card` (holds `routines`, `done-today`, `week-glance` with `week-glance-fold`), `routine`, `done-chip`, `inbox`, `inbox-row`, `add-form`, `sections`, `section`, `item-row`, `view-goals` (the Projects tab), `goal` (a project tile, with `data-title`; `number` with `goal-state` and `goal-text`, `number-form`), `project` (a project's page: `project-pct`, `project-cards`, `project-activity`, `project-focus`), `project-quiet`, `project-next`, `new-goal`, `goal-progress`, `aim-card`, `brainstorm`, `idea`, `week-bar`, `day-title`, `day-task`, `day-log`, `log-weight`, `log-lift`, `log-run`, `task-edit`, `start-task`, `due`, `item-progress`, `steps`, `step-row` |
 | Evenings | `evening-launch`, `wind-down`, `time-bar` (`time-bar-block`), `review-prompt`, `session-reward`, `earned-reward` (with `data-id`) |

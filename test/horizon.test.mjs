@@ -290,7 +290,7 @@ test('AI review: only offered ids, no repeats, at most three', () => {
   assert.throws(() => ai.parseReview({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'nope' }] }, []), /unexpected/);
 });
 
-test('db: goals are validated, saved, achieved and deleted with what they track', async () => {
+test('db: goals are validated, saved and deleted with what they track', async () => {
   const db = await openDatabase(null);
   const run = db.addMetric({ name: 'Run', unit: 'mi', kind: 'sum' });
   assert.throws(() => db.addGoal({ title: '', kind: 'metric', metricId: run, target: 5, due: '2026-12-31' }), /Name the goal/);
@@ -298,16 +298,10 @@ test('db: goals are validated, saved, achieved and deleted with what they track'
   assert.throws(() => db.addGoal({ title: 'x', kind: 'metric', metricId: run, target: 5, starts: '2026-06-01', due: '2026-01-01' }), /after the start/);
   assert.throws(() => db.addGoal({ title: 'x', kind: 'group', target: 5, due: '2026-12-31' }), /Pick a group/);
   const id = db.addGoal({ title: 'Run 500 miles', kind: 'metric', metricId: run, target: '500', starts: '2026-01-01', due: '2026-12-31' });
-  let g = db.lifeSnapshot().goals.find((x) => x.id === id);
+  const g = db.lifeSnapshot().goals.find((x) => x.id === id);
   assert.equal(g.target, 500);
   assert.equal(g.metricId, run);
-  db.updateGoal(id, { target: 400 });
-  db.achieveGoal(id, true);
-  g = db.lifeSnapshot().goals.find((x) => x.id === id);
-  assert.equal(g.target, 400);
-  assert.ok(g.doneAt);
-  db.achieveGoal(id, false);
-  assert.equal(db.lifeSnapshot().goals[0].doneAt, null);
+  assert.equal(g.doneAt, null);
   assert.equal(db.exportJson().goals.length, 1, 'backups include goals');
   db.deleteMetric(run);
   assert.equal(db.lifeSnapshot().goals.length, 0);

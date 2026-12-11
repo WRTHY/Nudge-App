@@ -1,11 +1,11 @@
-// Phase 2 "Rhythm": evening cards, the weekly review, rewards, stuck and welcome back, nudges, the tray dot.
+// Phase 2 "Rhythm": evening cards, the weekly review, rewards, welcome back, nudges, the tray dot.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import {
   rhythmSettings, eveningDay, isAfter, eveningCard, launchPick, lastFelt, windDownItem, journalAppend,
-  mondayOf, reviewWeek, reviewDue, lookBack, parkCandidates, isStuck, isWelcomeBack, nudgeStyleFor, nudgeCopy,
-  nudgeStats, nudgeSummary, trayWarmth, earnRule, bigDayProgress, roundsDone,
+  mondayOf, reviewWeek, reviewDue, lookBack, parkCandidates, isWelcomeBack, nudgeStyleFor, nudgeCopy,
+  nudgeStats, nudgeSummary, trayWarmth, earnRule, roundsDone,
 } from '../src/renderer/rhythm.mjs';
 import { suggest, isFocus, snoozed, dayKey } from '../src/renderer/scoring.mjs';
 
@@ -129,13 +129,6 @@ test('"Not now" can snooze for several days', () => {
   assert.equal(suggest([s], sections, NOW).length, 0);
 });
 
-test('stuck after three skips, asked once a fortnight', () => {
-  assert.equal(isStuck(item(1, 2, 5, { skips14: 2 }), NOW), false);
-  assert.equal(isStuck(item(1, 2, 5, { skips14: 3 }), NOW), true);
-  assert.equal(isStuck(item(1, 2, 5, { skips14: 4, lastStuck: NOW - 3 * DAY }), NOW), false);
-  assert.equal(isStuck(item(1, 2, 5, { skips14: 4, lastStuck: NOW - 15 * DAY }), NOW), true);
-});
-
 test('welcome back for a project dropped two weeks or more, not one never started', () => {
   assert.equal(isWelcomeBack(item(1, 2, 13), NOW), false);
   assert.equal(isWelcomeBack(item(1, 2, 14), NOW), true);
@@ -199,22 +192,6 @@ test('paintDot draws a coloured dot in the corner and leaves the rest alone', ()
 test('reward rules read plainly', () => {
   assert.equal(earnRule('small'), '10 minutes of focus');
   assert.equal(earnRule('big'), '60 minutes of focus in one day');
-});
-
-test('the pomodoro break shows how far today is from the big reward', () => {
-  const now = at('2026-12-04T15:00:00');
-  const s = (from, mins) => ({ startedAt: at(from), endedAt: at(from) + mins * 60000 });
-  const rewards = [{ id: 1, label: 'A Spindrift', size: 'small' }, { id: 4, label: 'A Slay the Spire run', size: 'big' }];
-  const sessions = [s('2026-12-03T22:00:00', 50), s('2026-12-04T13:00:00', 25), s('2026-12-04T14:00:00', 10), { startedAt: at('2026-12-04T14:40:00'), endedAt: null }];
-  const p = bigDayProgress({ sessions, rewards, earned: [], now });
-  assert.equal(p.minutes, 35); // yesterday and the running session don't count
-  assert.equal(p.left, 25);
-  assert.equal(p.big.label, 'A Slay the Spire run');
-  assert.equal(p.earned, null);
-  const got = bigDayProgress({ sessions, rewards, earned: [{ size: 'big', label: 'A Slay the Spire run', earnedAt: at('2026-12-04T14:10:00') }], now });
-  assert.equal(got.earned.label, 'A Slay the Spire run');
-  assert.equal(bigDayProgress({ sessions: [s('2026-12-04T09:00:00', 70)], now }).left, 0);
-  assert.equal(bigDayProgress({ now }).big, null);
 });
 
 test('pomodoro rounds fill four dots, then start a fresh set', () => {

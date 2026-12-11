@@ -11,7 +11,6 @@
 .goals-list > .aim { break-inside: avoid; margin-bottom: 12px; }
 .goals-empty { column-span: all; max-width: 52ch; margin: 8px 4px; color: var(--mute); font-size: 13px; }
 @media (max-width: 760px) { .goals-grid { grid-template-columns: 1fr; } }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 .aim {
   background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
