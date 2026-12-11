@@ -21,9 +21,10 @@ test.describe('projects', () => {
     await expect(ep.getByTestId('project-pct')).toHaveText('0%there');
     await expect(ep.getByTestId('project-next')).toContainText('Song 1');
 
-    // A card opens on Today, where it's an ordinary card.
+    // A card opens on Today, where it's an ordinary card (in the first section outside the day job,
+    // since no project has cards anywhere yet).
     await ep.getByRole('button', { name: 'Song 1', exact: true }).click();
-    await expect(nudge.sections.row('Song 1', 'Music').getByTestId('task-edit')).toBeVisible();
+    await expect(nudge.sections.row('Song 1', 'Personal').getByTestId('task-edit')).toBeVisible();
     await nudge.sections.finish('Song 1');
 
     await nudge.goTo('Projects');

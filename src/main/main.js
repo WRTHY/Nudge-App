@@ -685,7 +685,7 @@ function openWork(itemId) {
 
 function registerIpc() {
   // After any change, tell the other windows (the strip, the main window) to refresh.
-  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'timer:pause', 'timer:resume', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown', 'ai:checkIn', 'ai:review', 'app:openPlaylist', 'sync:status', 'sync:choose', 'sync:now', 'sync:stop', 'sync:relayOn', 'sync:relayOff', 'sync:link']);
+  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'app:exportSetup', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'timer:pause', 'timer:resume', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown', 'ai:checkIn', 'ai:review', 'app:openPlaylist', 'sync:status', 'sync:choose', 'sync:now', 'sync:stop', 'sync:relayOn', 'sync:relayOff', 'sync:link']);
   const handle = (name, fn) => ipcMain.handle(name, async (e, ...args) => {
     const res = await fn(...args);
     if (!READS.has(name)) {
@@ -926,7 +926,11 @@ function start() {
     // A brand-new install starts blank (first-run setup and packs fill it in); an existing one is
     // never re-seeded. Tests keep the classic starter unless they ask (NUDGE_STARTER=blank).
     const starter = process.env.NUDGE_STARTER || (process.env.NODE_ENV === 'test' ? 'classic' : 'blank');
-    db = await openDatabase(path.join(app.getPath('userData'), 'tracker.sqlite'), { wasmPath: wasmPath(), starter });
+    const dbFile = path.join(app.getPath('userData'), 'tracker.sqlite');
+    const fresh = !fs.existsSync(dbFile);
+    db = await openDatabase(dbFile, { wasmPath: wasmPath(), starter });
+    // A blank install starts without the body log on the week bar; first-run setup can turn it on.
+    if (fresh && starter === 'blank' && readSettings().bodyLog === undefined) writeSettings({ bodyLog: packs.BODY_OFF });
     aiKeys = ai.createKeyStore(app.getPath('userData'), safeStorage);
     const sc = syncConfig();
     if (sc.folder || sc.relay) {

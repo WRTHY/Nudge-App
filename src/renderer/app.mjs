@@ -1533,6 +1533,24 @@ $('stExport').onclick = async () => {
   const file = await api.exportJson();
   if (file) toast(`Saved backup to ${file}`);
 };
+$('stExportSetup').onclick = async () => {
+  try {
+    const file = await api.exportSetup();
+    if (file) toast(`Saved your setup to ${file}`);
+  } catch (err) { toast(`Couldn't export: ${cleanErr(err)}`); }
+};
+$('stImportSetup').onclick = async () => {
+  try {
+    const res = await api.importSetup();
+    if (!res) return;
+    settings = await api.settings();
+    const a = res.added;
+    const parts = [[a.sections, 'section'], [a.routines, 'repeating card'], [a.templates, 'template'], [a.rewards, 'reward'], [a.metrics, 'measurement']]
+      .filter(([n]) => n).map(([n, w]) => `${n} ${w}${n === 1 ? '' : 's'}`);
+    toast(parts.length ? `Added ${parts.join(', ')}` : 'Everything in that setup is already here');
+    await load();
+  } catch (err) { toast(`Couldn't import: ${cleanErr(err)}`); }
+};
 /* sync between PCs (Settings > Data) */
 const ago = (ts) => {
   if (!ts) return 'never';
