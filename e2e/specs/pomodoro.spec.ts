@@ -22,14 +22,29 @@ test.describe('pomodoro', () => {
     await expect(nudge.upNext.root.locator('.next-label')).toContainText('Break');
     await expect(nudge.upNext.clock.locator('#clock')).toHaveText(/^(5:00|4:5\d)$/);
     await expect(nudge.upNext.root.getByTestId('pomo-dots')).toHaveAttribute('aria-label', '1 of 4 rounds done');
-    // Round 1 was 25 minutes of focus: 35 more to the big reward.
-    await expect(nudge.upNext.root.getByTestId('pomo-toward')).toContainText('more earns');
+    // No reward talk on the dashboard: the break is just the clock.
+    await expect(nudge.upNext.root).not.toContainText(/earn|reward/i);
 
     await finishTimer(app);
     await expect(nudge.upNext.root.locator('.next-label')).toContainText("Break's over");
     await nudge.upNext.button('Start round 2').click();
     await expect(nudge.upNext.root.locator('.next-label')).toContainText('Round 2');
     await expect(nudge.upNext.clock.locator('#clock')).toHaveText(/^(25:00|24:5\d)$/);
+  });
+
+  test('Pause holds the clock, Resume carries on from the same time', async ({ app, nudge }) => {
+    await nudge.upNext.start();
+    const clock = nudge.upNext.clock.locator('#clock');
+    await nudge.upNext.button('Pause').click();
+    await expect(nudge.upNext.root.locator('.next-label')).toContainText('Paused');
+    const held = await clock.textContent();
+    await nudge.page.waitForTimeout(2200);
+    await expect(clock).toHaveText(held!);
+    expect(await app.evaluate(() => (globalThis as any).nudgeTimer.get().paused)).toBe(true);
+    await nudge.upNext.button('Resume').click();
+    await expect(nudge.upNext.root.locator('.next-label')).not.toContainText('Paused');
+    await expect(nudge.upNext.button('Pause')).toBeVisible();
+    expect(await app.evaluate(() => (globalThis as any).nudgeTimer.get().paused)).toBe(false);
   });
 
   test('Stop for now during a break ends it and asks how close it is', async ({ app, nudge }) => {
@@ -96,7 +111,8 @@ test.describe('focus screen', () => {
     await nudge.upNext.start();
     await expect(cover).toBeVisible();
     await expect(cover.getByTestId('cover-time')).toHaveText(/^(25:00|24:5\d)$/);
-    await expect(cover.getByTestId('cover-caption')).toHaveText('A painting comes into focus, from the centre out, as you work.');
+    // Nothing under the clock while it runs: the painting speaks for itself.
+    await expect(cover.getByTestId('cover-caption')).toHaveText('');
     // Offline in tests, so it paints its own colour study.
     await expect(cover).toHaveAttribute('data-source', 'study');
     await expect(cover.getByTestId('cover-art')).toHaveClass(/ready/);

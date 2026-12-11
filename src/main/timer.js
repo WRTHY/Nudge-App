@@ -6,18 +6,22 @@ class FocusTimer {
     this.now = now;
     this.onChange = onChange;
     this.onFinish = onFinish;
-    this.state = null; // { itemId, title, startedAt, endsAt, minutes, kind: 'focus' | 'break', round }
+    // { itemId, title, startedAt, endsAt, minutes, kind: 'focus' | 'break', round, pausedAt, pausedMs }
+    // While paused the clock stands still: pausedAt is set and resuming shifts startedAt and endsAt
+    // on by the pause, so progress picks up exactly where it stopped. pausedMs adds up every pause.
+    this.state = null;
     this.handle = null;
   }
 
   get() {
     if (!this.state) return null;
-    return { ...this.state, remainingMs: Math.max(0, this.state.endsAt - this.now()) };
+    const at = this.state.pausedAt ?? this.now();
+    return { ...this.state, paused: this.state.pausedAt != null, remainingMs: Math.max(0, this.state.endsAt - at) };
   }
 
   start(itemId, title, minutes = 10, { kind = 'focus', round = 1 } = {}) {
     const t = this.now();
-    this.state = { itemId, title: String(title || ''), startedAt: t, endsAt: t + minutes * 60000, minutes, kind, round };
+    this.state = { itemId, title: String(title || ''), startedAt: t, endsAt: t + minutes * 60000, minutes, kind, round, pausedAt: null, pausedMs: 0 };
     this.schedule();
     this.onChange(this.get());
     return this.get();
@@ -25,11 +29,39 @@ class FocusTimer {
 
   extend(minutes = 10) {
     if (!this.state) return null;
-    const base = Math.max(this.state.endsAt, this.now());
+    const paused = this.state.pausedAt != null;
+    const base = paused ? this.state.endsAt : Math.max(this.state.endsAt, this.now());
     this.state = { ...this.state, endsAt: base + minutes * 60000, minutes: this.state.minutes + minutes, finished: false };
+    if (!paused) this.schedule();
+    this.onChange(this.get());
+    return this.get();
+  }
+
+  /** Hold the clock. Nothing to pause once the time is up. */
+  pause() {
+    if (!this.state || this.state.finished || this.state.pausedAt != null) return this.get();
+    clearTimeout(this.handle);
+    this.handle = null;
+    this.state = { ...this.state, pausedAt: this.now() };
+    this.onChange(this.get());
+    return this.get();
+  }
+
+  /** Carry on from where it was held. */
+  resume() {
+    if (!this.state || this.state.pausedAt == null) return this.get();
+    const held = Math.max(0, this.now() - this.state.pausedAt);
+    const s = this.state;
+    this.state = { ...s, startedAt: s.startedAt + held, endsAt: s.endsAt + held, pausedAt: null, pausedMs: (s.pausedMs || 0) + held };
     this.schedule();
     this.onChange(this.get());
     return this.get();
+  }
+
+  /** Time spent paused so far, counting a pause still running. */
+  pausedMs() {
+    if (!this.state) return 0;
+    return (this.state.pausedMs || 0) + (this.state.pausedAt != null ? Math.max(0, this.now() - this.state.pausedAt) : 0);
   }
 
   stop() {

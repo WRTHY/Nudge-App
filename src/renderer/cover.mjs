@@ -1,32 +1,91 @@
-// The focus screen: while a focus session runs, the app steps back and a public-domain painting comes
-// into focus from the centre outwards as the time runs down. Its name is the reward at the end.
+// The focus screen: while a focus session runs, the app steps back and a public-domain painting is
+// painted in, stroke by stroke, as the time runs down. Broad strokes spread out from the middle
+// first, finer ones keep refining what is there, and the last stretch settles into the painting
+// itself. Its name is the reward at the end.
 // The controls stay hidden until you move the mouse; Esc (or "Show app") steps back to the app.
 // With no painting on disk yet (first run offline), it paints a colour study of its own.
 
-/** How wide the soft edge between the sharp centre and the blurred rest is, as a share of the reach. */
-export const FEATHER = 0.4;
+/** The three passes, as at a 720 pixel wide canvas (scaled to the real one): count, width and length ranges. */
+export const PASSES = [
+  { n: 700, w: [14, 22], len: [34, 70] },
+  { n: 2600, w: [7, 12], len: [18, 40] },
+  { n: 9000, w: [2.5, 5], len: [7, 18] },
+];
+/** Every stroke is down by this share of the session; the painting itself then settles in on top. */
+export const STROKES_BY = 0.92;
+/** From here to the end, the real painting fades in over the strokes. */
+export const SETTLE_FROM = 0.7;
 
-/**
- * Share of a rectangle inside an ellipse of its own shape, centred on it, whose radius r is measured
- * in "corner units" (r = 1 just touches the corners). The same for any aspect ratio.
- */
-export function areaInside(r) {
-  const p = Math.max(0, Number(r) || 0) * Math.SQRT2; // radius on a [-1, 1] square
-  if (p >= Math.SQRT2) return 1;
-  if (p <= 1) return Math.PI * p * p / 4;
-  return Math.sqrt(p * p - 1) + (p * p / 2) * (Math.PI / 2 - 2 * Math.acos(1 / p));
+/** A small seeded random number generator (mulberry32), so a session keeps its strokes. */
+export function seeded(seed) {
+  let a = (Math.floor(Math.abs(Number(seed) || 0)) % 4294967296) >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Smooth value noise on a coarse grid, 0..1, so the spreading edge is organic rather than a ring. */
+function noiseField(rand, cells = 4) {
+  const g = Array.from({ length: (cells + 1) * (cells + 1) }, rand);
+  const at = (i, j) => g[j * (cells + 1) + i];
+  const sm = (t) => t * t * (3 - 2 * t);
+  return (u, v) => {
+    const x = Math.min(cells - 1e-9, Math.max(0, u * cells)), y = Math.min(cells - 1e-9, Math.max(0, v * cells));
+    const i = Math.floor(x), j = Math.floor(y), fx = sm(x - i), fy = sm(y - j);
+    const top = at(i, j) * (1 - fx) + at(i + 1, j) * fx;
+    const bot = at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx;
+    return top * (1 - fy) + bot * fy;
+  };
 }
 
 /**
- * Where the half-sharp line sits at progress p (0..1), in corner units: placed so the share of the
- * painting in focus grows evenly with time (not racing out early, as a plain growing circle would),
- * with a soft glimpse at the centre the moment you start and the corners clear exactly at the end.
+ * Plan the strokes for a w x h canvas. sample(u, v) gives the painting at that spot (0..1 across and
+ * down) as { r, g, b, gx, gy }: its colour and the way its brightness slopes. Strokes run across the
+ * slope, along the forms, as a painter's would. Each stroke gets a time `at` (0..1): broad strokes
+ * from the middle out first, finer ones following behind. Sorted by time.
  */
-export function revealRadius(p, feather = FEATHER) {
-  const x = Math.min(1, Math.max(0, Number(p) || 0));
-  let lo = 0, hi = 1;
-  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (areaInside(m) < x) lo = m; else hi = m; }
-  return lo * (1 + feather / 2) + (1 - x) * feather * 0.15;
+export function planStrokes({ w, h, seed, sample, passes = PASSES }) {
+  const rand = seeded(seed);
+  const noise = noiseField(rand);
+  const k = Math.max(w, h) / 720;
+  const between = ([lo, hi]) => (lo + rand() * (hi - lo)) * k;
+  const list = [];
+  passes.forEach((pass, layer) => {
+    for (let i = 0; i < pass.n; i++) {
+      const u = rand(), v = rand();
+      const px = sample(u, v);
+      const angle = Math.atan2(px.gy, px.gx) + Math.PI / 2 + (rand() - 0.5) * 0.5;
+      const half = between(pass.len) / 2;
+      const fromMiddle = Math.hypot(u - 0.5, v - 0.5) / Math.SQRT1_2;
+      const at = 0.55 * (0.35 * noise(u, v) + 0.65 * fromMiddle) + 0.25 * layer + 0.1 * rand();
+      const jitter = () => (rand() - 0.5) * 14;
+      const ch = (c) => Math.round(Math.min(255, Math.max(0, c * 255 + jitter())));
+      list.push({ at, x: u * w, y: v * h, dx: Math.cos(angle) * half, dy: Math.sin(angle) * half, width: between(pass.w), color: `rgb(${ch(px.r)},${ch(px.g)},${ch(px.b)})` });
+    }
+  });
+  list.sort((a, b) => a.at - b.at);
+  const last = list.length ? list[list.length - 1].at : 1;
+  for (const st of list) st.at /= last || 1;
+  return list;
+}
+
+/** How many of the (time-sorted) strokes are down at progress p. */
+export function strokesDue(strokes, p) {
+  const t = Math.min(1, Math.max(0, Number(p) || 0)) / STROKES_BY;
+  if (t <= 0) return 0;
+  let lo = 0, hi = strokes.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (strokes[m].at <= t) lo = m + 1; else hi = m; }
+  return lo;
+}
+
+/** How much of the real painting shows over the strokes at progress p: none until SETTLE_FROM, all at the end. */
+export function settle(p) {
+  const x = Math.min(1, Math.max(0, ((Number(p) || 0) - SETTLE_FROM) / (1 - SETTLE_FROM)));
+  return (x * x * (3 - 2 * x)) ** 1.5;
 }
 
 /** Colour fields for the offline study, picked by the session so a session keeps its painting. */
@@ -75,63 +134,76 @@ export function createCover({ api, root, getSettings, heroButton }) {
   let piece = null;     // { title, artist, date, src, study }
   let idle = 0;
   let current = null;
-  let focus = null;     // { img, w, h, soft, mask, layer, drawn }
+  let focus = null;     // { img, w, h, paint, strokes, laid, drawn }
 
-  /** Size the canvas to the painting and make the soft, out-of-focus version the sharp centre grows over. */
-  function makeFocus(img) {
+  /** Size the canvas to the painting, read it at low resolution, and plan this session's strokes. */
+  function makeFocus(img, seed) {
     const canvas = $('.cv-art');
     const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
     const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
     canvas.width = w; canvas.height = h;
-    const sheet = () => Object.assign(document.createElement('canvas'), { width: w, height: h });
-    const soft = sheet();
-    const g = soft.getContext('2d');
-    const blur = Math.round(Math.max(w, h) / 45);
-    g.filter = `blur(${blur}px) saturate(.55) brightness(.42)`;
-    // overdraw past the edges so the blur doesn't pull dark in from outside the frame
-    g.drawImage(img, -blur * 2, -blur * 2, w + blur * 4, h + blur * 4);
+    const sheet = (cw = w, ch = h) => Object.assign(document.createElement('canvas'), { width: cw, height: ch });
     const sharp = sheet();
     sharp.getContext('2d').drawImage(img, 0, 0, w, h);
-    return { img: sharp, w, h, soft, mask: sheet(), drawn: -1 };
+    // A small, softened copy to pick colours and stroke directions from.
+    const sw = Math.max(2, Math.round(w * 360 / Math.max(w, h))), sh = Math.max(2, Math.round(h * 360 / Math.max(w, h)));
+    const small = sheet(sw, sh).getContext('2d', { willReadFrequently: true });
+    small.filter = 'blur(1.5px)';
+    small.drawImage(img, 0, 0, sw, sh);
+    const px = small.getImageData(0, 0, sw, sh).data;
+    const lum = (x, y) => {
+      const i = (Math.min(sh - 1, Math.max(0, y)) * sw + Math.min(sw - 1, Math.max(0, x))) * 4;
+      return 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    };
+    const sample = (u, v) => {
+      const x = Math.min(sw - 1, Math.floor(u * sw)), y = Math.min(sh - 1, Math.floor(v * sh)), i = (y * sw + x) * 4;
+      return { r: px[i] / 255, g: px[i + 1] / 255, b: px[i + 2] / 255, gx: lum(x + 2, y) - lum(x - 2, y), gy: lum(x, y + 2) - lum(x, y - 2) };
+    };
+    const strokes = planStrokes({ w, h, seed, sample });
+    // The bare canvas: near black, with a faint weave so it reads as a surface, not a hole.
+    const paint = sheet();
+    const g = paint.getContext('2d');
+    g.fillStyle = '#17151b';
+    g.fillRect(0, 0, w, h);
+    const rand = seeded(seed + 1);
+    g.globalAlpha = 0.05;
+    for (let i = 0; i < 1400; i++) {
+      g.fillStyle = rand() < 0.5 ? '#ffffff' : '#000000';
+      g.fillRect(rand() * w, rand() * h, 1 + rand() * 3, 1);
+    }
+    g.globalAlpha = 1;
+    g.lineCap = 'round';
+    return { img: sharp, w, h, paint, strokes, laid: 0, drawn: -1 };
   }
 
-  /** The sharp painting, seen through a soft-edged oval the shape of the frame, over the blurred one. */
+  /** Lay down every stroke that is due, then let the painting itself settle in over the last stretch. */
   function drawFocus(p) {
     const fc = focus;
-    const r = p >= 1 ? Infinity : revealRadius(p);
-    const key = Math.round((p >= 1 ? 2 : r) * 2000); // skip redraws too small to see
+    const due = strokesDue(fc.strokes, p);
+    const fade = settle(p);
+    const key = `${due}|${Math.round(fade * 400)}`;
     if (key === fc.drawn) return;
     fc.drawn = key;
-    const g = $('.cv-art').getContext('2d');
-    g.globalCompositeOperation = 'source-over';
-    if (r === Infinity) { g.drawImage(fc.img, 0, 0); return; }
-    const m = fc.mask.getContext('2d');
-    m.globalCompositeOperation = 'source-over';
-    m.clearRect(0, 0, fc.w, fc.h);
-    m.save();
-    m.translate(fc.w / 2, fc.h / 2);
-    m.scale(fc.w / 2 * Math.SQRT2, fc.h / 2 * Math.SQRT2);
-    const outer = r + FEATHER / 2, inner = Math.max(0, r - FEATHER / 2) / outer;
-    const grad = m.createRadialGradient(0, 0, 0, 0, 0, outer);
-    grad.addColorStop(0, '#000');
-    grad.addColorStop(inner, '#000');
-    for (let k = 1; k <= 8; k++) { // a smoothstep falloff: no visible line anywhere on the edge
-      const t = k / 8;
-      grad.addColorStop(inner + (1 - inner) * t, `rgba(0,0,0,${1 - t * t * (3 - 2 * t)})`);
+    const pg = fc.paint.getContext('2d');
+    for (; fc.laid < due; fc.laid++) { // strokes once laid stay, even if +10 min pulls the progress back
+      const st = fc.strokes[fc.laid];
+      pg.strokeStyle = st.color;
+      pg.lineWidth = st.width;
+      pg.beginPath();
+      pg.moveTo(st.x - st.dx, st.y - st.dy);
+      pg.lineTo(st.x + st.dx, st.y + st.dy);
+      pg.stroke();
     }
-    m.fillStyle = grad;
-    m.fillRect(-1.5, -1.5, 3, 3);
-    m.restore();
-    m.globalCompositeOperation = 'source-in';
-    m.drawImage(fc.img, 0, 0);
-    g.drawImage(fc.soft, 0, 0);
-    g.drawImage(fc.mask, 0, 0);
+    const g = $('.cv-art').getContext('2d');
+    g.globalAlpha = 1;
+    g.drawImage(fc.paint, 0, 0);
+    if (fade > 0) { g.globalAlpha = fade; g.drawImage(fc.img, 0, 0); g.globalAlpha = 1; }
   }
 
   root.innerHTML = `
     <div class="cv-ambient" aria-hidden="true"></div>
     <div class="cv-top"><span class="cv-task"></span><span class="cv-round"></span></div>
-    <figure class="cv-frame"><canvas class="cv-art" data-testid="cover-art" role="img" aria-label="A painting, coming into focus from the centre"></canvas></figure>
+    <figure class="cv-frame"><canvas class="cv-art" data-testid="cover-art" role="img" aria-label="A painting, being painted in stroke by stroke"></canvas></figure>
     <div class="cv-bottom">
       <b class="cv-time" data-testid="cover-time"></b>
       <p class="cv-caption" data-testid="cover-caption"></p>
@@ -147,7 +219,7 @@ export function createCover({ api, root, getSettings, heroButton }) {
     const brk = f.round % 4 === 0 ? 15 : 5;
     const list = f.finished
       ? [...(pomo ? [['break', `Take a ${brk} min break`, 'primary']] : []), ['extend', 'Keep going, +10 min', pomo ? 'secondary' : 'primary'], ['stop', 'Stop here', 'ghost']]
-      : [['extend', '+10 min', 'secondary'], ['stop', 'Stop (still counts)', 'ghost']];
+      : [['pause', f.paused ? 'Resume' : 'Pause', f.paused ? 'primary' : 'secondary'], ['extend', '+10 min', 'secondary'], ['stop', 'Stop (still counts)', 'ghost']];
     return `${list.map(([f2, label, cls]) => `<button type="button" class="${cls}" data-cv="${f2}">${label}</button>`).join('')}
       <button type="button" class="ghost cv-back" data-cv="back" title="Back to the app (Esc). The timer keeps running.">Show app</button>`;
   }
@@ -164,7 +236,7 @@ export function createCover({ api, root, getSettings, heroButton }) {
     const img = new Image();
     img.onload = () => {
       if (shownFor !== f.startedAt) return;
-      focus = makeFocus(img);
+      focus = makeFocus(img, f.startedAt);
       $('.cv-art').classList.add('ready');
       paint(current || f);
     };
@@ -175,17 +247,18 @@ export function createCover({ api, root, getSettings, heroButton }) {
 
   function caption(f) {
     if (!piece) return '';
-    if (!f.finished) return 'A painting comes into focus, from the centre out, as you work.';
+    if (!f.finished) return f.paused ? 'Paused' : '';
     return `<span class="cv-title"></span>${piece.artist ? ' <span class="cv-by"></span>' : ''}${piece.study ? '' : '<span class="cv-credit">Art Institute of Chicago, public domain</span>'}`;
   }
 
   function paint(f) {
-    const left = Math.max(0, f.endsAt - Date.now());
+    const left = Math.max(0, f.endsAt - (f.pausedAt ?? Date.now())); // a paused clock stands still
     const p = f.finished ? 1 : 1 - left / Math.max(1, f.endsAt - f.startedAt);
     root.style.setProperty('--cv-p', String(Math.round(p * 100) / 100));
     if (focus) drawFocus(p);
     $('.cv-time').textContent = f.finished ? `${f.minutes} minutes done` : mmss(left);
     root.classList.toggle('cv-done', !!f.finished);
+    root.classList.toggle('cv-paused', !f.finished && !!f.paused);
   }
 
   function render(f) {

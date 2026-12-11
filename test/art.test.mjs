@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { areaInside, revealRadius, studyFor, STUDIES } from '../src/renderer/cover.mjs';
+import { planStrokes, strokesDue, settle, seeded, PASSES, STROKES_BY, SETTLE_FROM, studyFor, STUDIES } from '../src/renderer/cover.mjs';
 
 const require = createRequire(import.meta.url);
 const { createArt, fits, POOL } = require('../src/main/art.js');
@@ -79,28 +79,56 @@ test('skips works with no image and very tall or very wide ones', () => {
   assert.equal(fits({ image_id: 'a' }), true);
 });
 
-test('the share of the picture inside the oval: none at the centre, all once it reaches the corners', () => {
-  assert.equal(areaInside(0), 0);
-  assert.ok(Math.abs(areaInside(Math.SQRT1_2) - Math.PI / 4) < 1e-9); // touches the middle of each side
-  assert.equal(areaInside(1), 1);
-  assert.equal(areaInside(3), 1);
-  for (let r = 0.05; r < 1; r += 0.05) assert.ok(areaInside(r) < areaInside(r + 0.05) || areaInside(r) === 1);
+// A painting with a soft left-to-right brightness ramp, for planning strokes without a canvas.
+const ramp = (u, v) => ({ r: u, g: v, b: 0.5, gx: 1, gy: 0 });
+const small = [{ n: 60, w: [14, 22], len: [34, 70] }, { n: 200, w: [7, 12], len: [18, 40] }, { n: 600, w: [2.5, 5], len: [7, 18] }];
+
+test('brushstrokes: nothing at the start, every stroke down before the end, and only ever more', () => {
+  const strokes = planStrokes({ w: 720, h: 540, seed: 42, sample: ramp, passes: small });
+  assert.equal(strokes.length, 860);
+  assert.equal(strokesDue(strokes, 0), 0, 'a bare canvas the moment you start');
+  assert.equal(strokesDue(strokes, -1), 0);
+  assert.equal(strokesDue(strokes, STROKES_BY), strokes.length);
+  assert.equal(strokesDue(strokes, 1), strokes.length);
+  let last = 0;
+  for (let i = 0; i <= 100; i++) { const n = strokesDue(strokes, i / 100); assert.ok(n >= last, `grows at ${i}`); last = n; }
+  for (let i = 1; i < strokes.length; i++) assert.ok(strokes[i].at >= strokes[i - 1].at, 'in time order');
 });
 
-test('the focus grows evenly with time: half the time, about half the picture in focus', () => {
-  const plain = (p) => revealRadius(p, 0); // with no soft edge, the half-sharp line is the whole story
-  for (const p of [0.1, 0.25, 0.5, 0.75, 0.9]) assert.ok(Math.abs(areaInside(plain(p)) - p) < 0.01, `at ${p}`);
+test('brushstrokes: broad strokes come first and spread out from the middle', () => {
+  const strokes = planStrokes({ w: 720, h: 540, seed: 7, sample: ramp, passes: small });
+  const first = strokes.slice(0, 60), last = strokes.slice(-60);
+  const avg = (l, f) => l.reduce((t, s) => t + f(s), 0) / l.length;
+  assert.ok(avg(first, (s) => s.width) > avg(last, (s) => s.width) * 2, 'broad first, fine last');
+  const fromMiddle = (s) => Math.hypot(s.x - 360, s.y - 270);
+  const early = strokes.filter((s) => s.width >= 14).slice(0, 20);
+  const late = strokes.filter((s) => s.width >= 14).slice(-20);
+  assert.ok(avg(early, fromMiddle) < avg(late, fromMiddle), 'the first broad strokes sit nearer the middle');
 });
 
-test('a soft glimpse at the start, every corner sharp at the end, and it only ever grows', () => {
-  const f = 0.4;
-  assert.ok(revealRadius(0, f) > 0, 'something to see the moment you start');
-  assert.ok(revealRadius(0, f) - f / 2 <= 0, 'but nothing fully sharp yet');
-  assert.ok(Math.abs(revealRadius(1, f) - f / 2 - 1) < 1e-6, 'the soft edge has cleared the corners');
-  let last = -1;
-  for (let i = 0; i <= 200; i++) { const r = revealRadius(i / 200, f); assert.ok(r > last, `grows at ${i}`); last = r; }
-  assert.equal(revealRadius(-1, f), revealRadius(0, f));
-  assert.equal(revealRadius(5, f), revealRadius(1, f));
+test('brushstrokes follow the forms: across the slope of the brightness', () => {
+  const strokes = planStrokes({ w: 720, h: 540, seed: 3, sample: ramp, passes: small });
+  // brightness rises left to right, so strokes run mostly up and down
+  const upright = strokes.filter((s) => Math.abs(s.dy) > Math.abs(s.dx)).length;
+  assert.ok(upright / strokes.length > 0.9);
+});
+
+test('brushstrokes: the same session paints the same way, and they scale with the canvas', () => {
+  const a = planStrokes({ w: 720, h: 540, seed: 99, sample: ramp, passes: small });
+  const b = planStrokes({ w: 720, h: 540, seed: 99, sample: ramp, passes: small });
+  assert.deepEqual(a, b);
+  const big = planStrokes({ w: 1440, h: 1080, seed: 99, sample: ramp, passes: small });
+  assert.ok(Math.abs(big[0].width - a[0].width * 2) < 1e-9);
+  assert.equal(seeded(5)(), seeded(5)());
+  assert.equal(PASSES.length, 3);
+});
+
+test('the painting itself settles in over the last stretch only', () => {
+  assert.equal(settle(0), 0);
+  assert.equal(settle(SETTLE_FROM), 0);
+  assert.equal(settle(1), 1);
+  assert.equal(settle(2), 1);
+  assert.ok(settle(0.85) > 0 && settle(0.85) < 1);
 });
 
 test('a session keeps the same colour study', () => {

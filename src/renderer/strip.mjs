@@ -105,7 +105,7 @@ function renderStartStreak() {
 
 function tick() {
   if (!focus) return;
-  $('clock').textContent = focus.finished ? '✓' : mmss(Math.max(0, focus.endsAt - Date.now()));
+  $('clock').textContent = focus.finished ? '✓' : mmss(Math.max(0, focus.endsAt - (focus.pausedAt ?? Date.now())));
 }
 setInterval(tick, 1000);
 

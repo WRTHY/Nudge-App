@@ -8,7 +8,7 @@ import { createRhythm } from './rhythm-ui.mjs';
 import { createOnboarding } from './onboarding.mjs';
 import { matchTemplate, describeTemplate, templateWeek } from './templates.mjs';
 import { createTemplatesUi } from './templates-ui.mjs';
-import { bigDayProgress, roundsDone, isWelcomeBack } from './rhythm.mjs';
+import { roundsDone, isWelcomeBack } from './rhythm.mjs';
 import { createMomentum } from './momentum-ui.mjs';
 import { suggestOptions } from './momentum.mjs';
 import { createHorizon } from './horizon-ui.mjs';
@@ -354,24 +354,47 @@ $('energy').addEventListener('click', (e) => {
   if (v === 'low') toast('Low tank: small steps and 5-minute sessions today. Any start counts.');
 });
 
+/* Chips taken out of Done today with their x, for today only. Kept on this device, keyed by the day,
+   so tomorrow starts clean and the work itself (streaks, moves) is untouched. */
+const HIDDEN_DONE = 'nudge.doneHidden';
+function hiddenDone() {
+  try {
+    const v = JSON.parse(localStorage.getItem(HIDDEN_DONE) || 'null');
+    return v && v.day === dayKey() ? new Set(v.ids) : new Set();
+  } catch { return new Set(); }
+}
+function hideDone(id) {
+  const ids = hiddenDone();
+  ids.add(id);
+  localStorage.setItem(HIDDEN_DONE, JSON.stringify({ day: dayKey(), ids: [...ids] }));
+}
+function unhideDone(id) {
+  const ids = hiddenDone();
+  ids.delete(id);
+  localStorage.setItem(HIDDEN_DONE, JSON.stringify({ day: dayKey(), ids: [...ids] }));
+}
+
+const X_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+
 /** Everything ticked today, as a growing list. A good day should look like one. */
 function renderDone(items) {
   const el = $('done');
-  const list = doneToday(notInbox(items));
-  const earned = rhythm.earnedHtml();
+  const hidden = hiddenDone();
+  const list = doneToday(notInbox(items)).filter((i) => !hidden.has(i.id));
   // It lives in the day card, so it only shows while that card is on today.
-  el.hidden = selectedDay !== dayKey() || (!list.length && !earned);
+  el.hidden = selectedDay !== dayKey() || !list.length;
   if (el.hidden) return;
   el.innerHTML = `<div class="done-head"><h3>Done today</h3><span class="done-count">${list.length}</span></div>
-    ${list.length ? `<div class="done-list">${list.map((i) => `<span class="done-chip" data-testid="done-chip">${CHECK}${esc(i.title)}</span>`).join('')}</div>` : ''}
-    ${earned}`;
+    <div class="done-list">${list.map((i) => `<span class="done-chip" data-testid="done-chip">${CHECK}<span class="done-chip-title">${esc(i.title)}</span><button type="button" class="done-x" data-testid="done-remove" data-id="${i.id}" aria-label="Take ${esc(i.title)} out of Done today" title="Not done: take it out of this list">${X_ICON}</button></span>`).join('')}</div>`;
 }
 $('done').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-testid=earned-reward]');
+  const b = e.target.closest('[data-testid=done-remove]');
   if (!b) return;
-  const on = b.getAttribute('aria-pressed') !== 'true';
-  act(() => api.rewards.enjoy(Number(b.dataset.id), on));
-  if (on) toast(`Enjoy ${b.textContent}. You earned it.`);
+  const id = Number(b.dataset.id);
+  const item = state.items.find((i) => i.id === id);
+  hideDone(id);
+  render();
+  toast(`Took ${item ? item.title : 'it'} out of Done today`, () => { unhideDone(id); render(); });
 });
 
 const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -424,13 +447,9 @@ function renderBreak(el) {
   const done = focus.finished;
   const next = focus.round + 1;
   el.className = `next timer break${done ? ' fresh' : ''}`;
-  const prog = bigDayProgress({ sessions: state.sessions, rewards: state.rhythm.rewards, earned: state.rhythm.earned });
-  const toward = prog.earned ? `Big reward earned: <b>${esc(prog.earned.label)}</b>`
-    : prog.big ? `${fmtMin(prog.left)} more earns <b>${esc(prog.big.label)}</b>` : '';
   el.innerHTML = `<div class="next-label"><span>${done ? "Break's over" : 'Break'}</span></div>
     ${taskLine(focus.title)}
     <div class="dial running" id="clockRing" data-testid="focus-clock">${RING}<span class="dial-face"><b id="clock">${done ? '0:00' : mmss(focus.remainingMs)}</b>${roundDotsHtml(roundsDone(focus.round, true))}</span></div>
-    ${toward ? `<p class="pomo-toward" data-testid="pomo-toward">${toward}</p>` : ''}
     <div class="next-actions">
       <button class="${done ? 'primary' : 'secondary'}" data-f="round">${done ? `Start round ${next}` : 'Skip the break'}</button>
       <button class="ghost" data-f="stop">Stop for now</button>
@@ -468,8 +487,9 @@ function renderFocus(el, item) {
   const done = focus.finished;
   const pomo = !!settings.pomodoro;
   const breakMins = focus.round % 4 === 0 ? 15 : 5;
-  el.className = `next timer${done ? ' fresh ended' : ''}`;
-  el.innerHTML = `<div class="next-label"><span>${done ? `${focus.minutes} minutes done` : pomo ? `Round ${focus.round || 1}` : 'Focus'}</span>${done ? '<span class="chip">Counts</span>' : ''}</div>
+  const paused = !done && !!focus.paused;
+  el.className = `next timer${done ? ' fresh ended' : ''}${paused ? ' paused' : ''}`;
+  el.innerHTML = `<div class="next-label"><span>${done ? `${focus.minutes} minutes done` : pomo ? `Round ${focus.round || 1}` : 'Focus'}${paused ? ' · Paused' : ''}</span>${done ? '<span class="chip">Counts</span>' : ''}</div>
     ${taskLine(focus.title)}
     ${momentum.focusCheckInHtml(focus.itemId)}
     ${done && item
@@ -479,7 +499,7 @@ function renderFocus(el, item) {
       ${done && pomo ? `<button class="primary" data-f="break">Take a ${breakMins} min break</button>` : ''}
       ${done
         ? `<button class="secondary" data-f="extend">+10 min</button><button class="${pomo ? 'ghost' : 'primary'}" data-f="close">Finish</button><button hidden data-f="stop"></button>`
-        : `<button class="secondary" data-f="extend">+10 min</button><button class="ghost" data-f="stop">Stop</button>
+        : `<button class="${paused ? 'primary' : 'secondary'}" data-f="pause" data-testid="pause" aria-pressed="${paused}">${paused ? 'Resume' : 'Pause'}</button><button class="secondary" data-f="extend">+10 min</button><button class="ghost" data-f="stop">Stop</button>
            ${settings.artFocus !== false ? '<button type="button" class="icon-btn cover-link" data-f="cover" aria-label="Focus screen" title="Focus screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>' : ''}`}
     </div>`;
   momentum.wireFocusCheckIn(el);
@@ -487,6 +507,7 @@ function renderFocus(el, item) {
   if (!done) tickClock();
   paintAll(el);
   el.querySelector('[data-f=extend]').onclick = () => api.timer.extend(10);
+  el.querySelector('[data-f=pause]')?.addEventListener('click', () => (focus.paused ? api.timer.resume() : api.timer.pause()));
   el.querySelector('[data-f=break]')?.addEventListener('click', async () => { focus = await api.timer.takeBreak(); await load(); });
   el.querySelector('[data-f=close]')?.addEventListener('click', () => endSession(false));
   // Stop mid-session, or "Stop here" on the focus screen once time is up: ask how close it is.
@@ -498,7 +519,7 @@ function tickClock() {
   cover.tick();
   if (!focus || !c || !ring) return;
   if (focus.finished) { ring.style.setProperty('--p', '100'); return; }
-  const left = Math.max(0, focus.endsAt - Date.now());
+  const left = Math.max(0, focus.endsAt - (focus.pausedAt ?? Date.now())); // a paused clock stands still
   const pct = (1 - left / (focus.endsAt - focus.startedAt)) * 100;
   c.textContent = mmss(left);
   ring.style.setProperty('--p', pct.toFixed(2));
@@ -513,10 +534,8 @@ function renderNext(sections, items) {
     el.className = 'next timer fresh ended';
     const last = state.sessions.find((x) => x.itemId === asked.id && Date.now() - x.endedAt < 15 * 60000);
     const worked = last ? Math.max(1, Math.round((last.endedAt - last.startedAt) / 60000)) : null;
-    const earned = last ? rhythm.earnedForSession(last.id) : [];
     el.innerHTML = `<div class="next-label"><span>${worked ? `${fmtMin(worked)} in. That counts.` : 'That counts'}</span></div>
       ${taskLine(asked.title)}
-      ${earned.length ? `<p class="earned-now" data-testid="session-reward">You earned ${earned.map((r) => `<b>${esc(r.label)}</b>`).join(' and ')}.</p>` : ''}
       ${momentum.afterCheckInHtml(asked.id)}
       ${asked.doneAt ? '' : progressAskHtml(asked)}
       <div class="next-actions"><button class="primary" data-a="askClose">Done</button></div>`;

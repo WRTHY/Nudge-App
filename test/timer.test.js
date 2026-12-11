@@ -46,3 +46,42 @@ test('a pomodoro break carries its kind and round', () => {
   assert.equal(b.endsAt, 5 * 60000);
   timer.stop();
 });
+
+test('pause holds the clock and resume carries on from there', () => {
+  let t = 0;
+  const changes = [];
+  const ft = new FocusTimer({ now: () => t, onChange: (s) => changes.push(s) });
+  ft.start(3, 'Edit the mix', 25);
+  t += 5 * 60000;
+  const p = ft.pause();
+  assert.equal(p.paused, true);
+  assert.equal(p.remainingMs, 20 * 60000);
+  t += 10 * 60000; // a long pause: nothing moves
+  assert.equal(ft.get().remainingMs, 20 * 60000);
+  assert.equal(ft.pausedMs(), 10 * 60000);
+  assert.equal(ft.pause().pausedAt, 5 * 60000, 'pausing twice keeps the first pause');
+  const r = ft.resume();
+  assert.equal(r.paused, false);
+  assert.equal(r.remainingMs, 20 * 60000);
+  assert.equal(r.endsAt - r.startedAt, 25 * 60000, 'the share done is where it was');
+  t += 60000;
+  assert.equal(ft.get().remainingMs, 19 * 60000);
+  assert.equal(ft.pausedMs(), 10 * 60000);
+  ft.stop();
+});
+
+test('extending while paused adds to the held time, and a finished timer has nothing to pause', () => {
+  let t = 0;
+  const ft = new FocusTimer({ now: () => t });
+  ft.start(1, 'x', 10);
+  t += 60000;
+  ft.pause();
+  t += 30 * 60000;
+  ft.extend(10);
+  assert.equal(ft.get().remainingMs, 19 * 60000);
+  assert.equal(ft.get().paused, true);
+  ft.resume();
+  ft.finish();
+  assert.equal(ft.pause().paused, false);
+  ft.stop();
+});

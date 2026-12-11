@@ -112,6 +112,8 @@ contextBridge.exposeInMainWorld('tracker', {
   timer: {
     start: call('timer:start'),
     extend: call('timer:extend'),
+    pause: call('timer:pause'),
+    resume: call('timer:resume'),
     stop: call('timer:stop'),
     takeBreak: call('timer:break'),
     get: call('timer:get'),

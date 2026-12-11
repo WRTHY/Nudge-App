@@ -1,4 +1,4 @@
-/* ---------- the focus screen: a painting comes into focus from the centre as the time runs down ---------- */
+/* ---------- the focus screen: a painting is painted in, stroke by stroke, as the time runs down ---------- */
 .cover {
   --cv-p: 0;
   position: fixed; inset: 0; z-index: 900; overflow: hidden;
@@ -17,7 +17,7 @@ body.covered { overflow: hidden; }
   position: absolute; inset: -12%; z-index: 0; pointer-events: none;
   background: center / cover no-repeat;
   filter: blur(70px) saturate(1.25) brightness(.55);
-  opacity: calc(.12 + (var(--cv-p) * .4));
+  opacity: calc(var(--cv-p) * .5); /* none at the start: the painting begins wholly hidden */
   transition: opacity 1s linear;
 }
 .cover::after { /* a quiet vignette */
@@ -66,3 +66,8 @@ body.covered { overflow: hidden; }
 }
 
 .next .cover-link { align-self: center; font-size: 12.5px; }
+
+/* Paused: the clock dims and the controls stay up, so Resume is right there. */
+.cover.cv-paused .cv-time { opacity: .5; }
+.cover.cv-paused .cv-actions { opacity: 1; transform: none; pointer-events: auto; }
+.cover.cv-paused { cursor: auto; }
