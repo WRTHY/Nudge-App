@@ -67,6 +67,7 @@ export class PlaywrightElectronRunner {
       perTest[t.id] = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
     }
     fs.writeFileSync(this.listFile, JSON.stringify([...this.listLines]));
+    if (process.env.MUTATION_REACH_FILE) this.writeReach(tests, perTest);
     return { status: DryRunStatus.Complete, tests, mutantCoverage: { static: {}, perTest } };
   }
 
@@ -94,6 +95,39 @@ export class PlaywrightElectronRunner {
     } finally {
       this.setActive(undefined);
     }
+  }
+
+  /**
+   * `run.mjs --reach`: which spec files reach which mutants. Used to pick a target's specs from
+   * evidence rather than by name (a spec that never touches the code can't kill its mutants).
+   */
+  writeReach(tests, perTest) {
+    // Which source file each mutant id lives in, read from the instrumented sandbox copy.
+    const fileOf = {};
+    const walkDir = (dir) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) walkDir(p);
+        else if (/\.(m?js)$/.test(e.name)) {
+          for (const m of fs.readFileSync(p, 'utf8').matchAll(/stryCov_\w+\(([^)]*)\)/g)) {
+            for (const id of m[1].match(/\d+/g) || []) fileOf[id] = path.relative(this.root, p).split(path.sep).join('/');
+          }
+        }
+      }
+    };
+    walkDir(path.join(this.root, 'src'));
+    const reach = {}; // file → spec → mutant ids reached
+    for (const t of tests) {
+      const spec = path.basename(t.fileName).replace(/\.spec\.ts$/, '');
+      for (const id of Object.keys(perTest[t.id] || {})) {
+        const file = fileOf[id] || '?';
+        ((reach[file] ||= {})[spec] ||= new Set()).add(id);
+      }
+    }
+    const total = {};
+    for (const id of Object.keys(fileOf)) total[fileOf[id]] = (total[fileOf[id]] || 0) + 1;
+    const out = Object.fromEntries(Object.entries(reach).map(([f, specs]) => [f, Object.fromEntries(Object.entries(specs).map(([k, v]) => [k, [...v]]))]));
+    fs.writeFileSync(process.env.MUTATION_REACH_FILE, JSON.stringify({ total, reach: out }));
   }
 
   async dispose() { fs.rmSync(this.work, { recursive: true, force: true }); }

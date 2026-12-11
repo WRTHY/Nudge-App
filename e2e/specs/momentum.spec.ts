@@ -14,7 +14,54 @@ function partOfDay(h = new Date().getHours()) {
   return x < 12 ? 'in the morning' : x < 17 ? 'in the afternoon' : x < 22 ? 'in the evening' : 'after 10 pm';
 }
 
-/** A song with four steps, the first one done, and a milestone third. */
+test.describe('steps on a routine', () => {
+  // A routine's steps reopen each time it comes round; they live in its edit panel.
+  test.use({
+    ...withData((s) => {
+      s.withoutStarterRoutine();
+      s.steps(s.item('Practise piano', { section: 'Music', repeatDays: [0, 1, 2, 3, 4, 5, 6] }), ['x Warm up', 'Scales', '*Play it through']);
+    }),
+    settings: { celebrations: true },
+  });
+
+  test('tick, star, add and remove steps, with a count, a burst and Undo', async ({ nudge }) => {
+    const steps = await nudge.steps('Practise piano');
+    const count = steps.root.locator('.steps-head span');
+    await expect(count).toHaveText('1 of 3 done');
+    await expect(steps.row('Warm up')).toHaveClass(/\bdone\b/);
+    await expect(steps.row('Scales')).not.toHaveClass(/\bdone\b/);
+    await expect(steps.milestone('Play it through')).toHaveAttribute('aria-pressed', 'true');
+    await expect(steps.milestone('Scales')).toHaveAttribute('aria-pressed', 'false');
+
+    await steps.tick('Scales');
+    await nudge.toast.expectMessage('Step done. 1 to go on Practise piano.');
+    await expect(nudge.page.getByTestId('celebration').first()).toBeAttached();
+    await expect(count).toHaveText('2 of 3 done');
+    await nudge.toast.undo();
+    await expect(steps.row('Scales').getByRole('button', { name: 'Done: Scales' })).toBeVisible();
+    await expect(count).toHaveText('1 of 3 done');
+
+    await steps.tick('Play it through');
+    await nudge.toast.expectMessage("Milestone: Play it through. It's in this week's journal.");
+    await steps.untick('Play it through');
+
+    await steps.milestone('Scales').click();
+    await expect(steps.milestone('Scales')).toHaveAttribute('aria-pressed', 'true');
+
+    await steps.add('Record a take', { milestone: true });
+    await expect(steps.milestone('Record a take')).toHaveAttribute('aria-pressed', 'true');
+    await expect(count).toHaveText('1 of 4 done');
+    // An empty step isn't added.
+    await steps.root.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(steps.root.getByTestId('step-row')).toHaveCount(4);
+
+    await steps.row('Warm up').getByRole('button', { name: 'Remove step Warm up' }).click();
+    await nudge.toast.expectMessage('Removed Warm up');
+    await expect(steps.row('Warm up')).toHaveCount(0);
+    await nudge.toast.undo();
+    await expect(steps.row('Warm up')).toBeVisible();
+  });
+});
 
 test.describe('celebrations and badges', () => {
   test.use({

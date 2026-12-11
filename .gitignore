@@ -9,6 +9,7 @@ playwright-report/
 blob-report/
 reports/
 .stryker-tmp/
+.stryker-tmp-unit/
 .wrangler/
 .dev.vars
 .e2e/*

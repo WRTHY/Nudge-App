@@ -7,6 +7,9 @@ name: Mutation
 #    previous night's results, so only mutants in code (or specs) that changed get run again.
 #  - Not on pull requests: a first full run takes hours, and PRs shouldn't wait on it. Run one by
 #    hand from the Actions tab (pick a branch and, optionally, targets) when a PR needs it.
+#  - Alongside, the unit tests (test/) face the same mutants in a few minutes, and a last job puts
+#    the layers together: a mutant counts as caught when either the e2e specs or the unit tests kill
+#    it. See e2e/mutation/layers.mjs.
 #
 # Runs on Linux under Xvfb: cheaper and faster than Windows, and the mutants are in app logic,
 # not platform code. The main CI job still runs the suite on Windows.
@@ -87,3 +90,56 @@ jobs:
           name: mutation-report-${{ matrix.target }}
           path: reports/mutation/${{ matrix.target }}/
           retention-days: 14
+
+  unit:
+    needs: plan
+    if: needs.plan.outputs.targets != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache/restore@v4
+        if: ${{ github.event.inputs.full != 'true' }}
+        with:
+          path: reports/mutation/unit/incremental.json
+          key: mutation-unit-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            mutation-unit-${{ github.ref_name }}-
+            mutation-unit-main-
+      - name: Run mutants against the unit tests
+        run: node e2e/mutation/run.mjs --unit ${{ github.event.inputs.targets }} ${{ github.event.inputs.full == 'true' && '--full' || '' }}
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() }}
+        with:
+          path: reports/mutation/unit/incremental.json
+          key: mutation-unit-${{ github.ref_name }}-${{ github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: mutation-report-unit
+          path: reports/mutation/unit/
+          retention-days: 14
+
+  # Both layers together, per target: which mutants the e2e specs catch, which the unit tests catch,
+  # and which nothing catches (the list worth reading).
+  layers:
+    needs: [plan, mutate, unit]
+    if: ${{ !cancelled() && needs.plan.outputs.targets != '[]' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: downloaded
+          pattern: mutation-report-*
+      - name: Combine
+        shell: bash
+        run: |
+          mkdir -p reports/mutation
+          for d in downloaded/mutation-report-*; do mv "$d" "reports/mutation/${d#downloaded/mutation-report-}"; done
+          node e2e/mutation/run.mjs --combine ${{ github.event.inputs.targets }}

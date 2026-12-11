@@ -116,15 +116,21 @@ export const CELEBRATE = { touch: 10, step: 14, session: 22, milestone: 40, badg
 
 /** Particles for a burst: angle, distance, size, delay and colour slot, from a seed so it's testable. */
 export function burst(n, seed = 1) {
+  // The random spread is decoration: tests pin the count and that a seed repeats, not the maths.
+  // Stryker disable next-line all: cosmetic randomness
   let x = seed >>> 0 || 1;
+  // Stryker disable next-line all: cosmetic randomness
   const rnd = () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) % 10000) / 10000; };
-  return Array.from({ length: n }, (_, i) => ({
+  // Stryker disable all: cosmetic particle geometry (restored right after this function)
+  const particle = (i) => ({
     angle: Math.round((360 / n) * i + rnd() * 24 - 12),
     dist: Math.round(40 + rnd() * 70),
     size: Math.round(5 + rnd() * 6),
     delay: Math.round(rnd() * 90),
     hue: i % 4,
-  }));
+  });
+  // Stryker restore all
+  return Array.from({ length: n }, (_, i) => particle(i));
 }
 
 /* ---------- learning from your history ---------- */

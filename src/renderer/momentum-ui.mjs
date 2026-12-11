@@ -2,7 +2,7 @@
 // themes, the playlist for dull tasks, the evening AI check-in, insights on Trends, and the daily
 // variety. The logic lives in momentum.mjs; app.mjs owns the shared state and calls in from render().
 import {
-  momentumSettings, progress, badges, themes, newlyEarned, unlockLine, burst, CELEBRATE, insights, novelty,
+  momentumSettings, badges, themes, newlyEarned, unlockLine, burst, CELEBRATE, insights, novelty,
   wantsCheckIn, isPlaylistUrl,
 } from './momentum.mjs';
 import { rhythmSettings, isAfter, lastFelt } from './rhythm.mjs';
@@ -26,30 +26,7 @@ export function createMomentum(deps) {
 
   /* ---------- steps and milestones ---------- */
 
-  const progressOf = (item) => progress(steps(), item.id);
-
-  /** The thin bar on a project row: how many steps are done. */
-  function rowProgressHtml(item) {
-    const p = progressOf(item);
-    if (!p) return '';
-    return `<span class="row-progress" data-testid="item-progress" title="${p.done} of ${p.total} steps done">
-      <span class="bar" role="progressbar" aria-label="Steps done" aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"><i data-pct="${p.pct}"></i></span>
-      <span class="count">${p.done}/${p.total}</span></span>`;
-  }
-
-  /** On Up next: the bar, and the next milestone to aim for. */
-  function upNextProgressHtml(item) {
-    const p = progressOf(item);
-    if (!p) return '';
-    return `<div class="next-progress" data-testid="up-next-progress">
-      <span class="bar" role="progressbar" aria-label="Steps done" aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"><i data-pct="${p.pct}"></i></span>
-      <span class="np-text">${p.done} of ${p.total} steps${p.milestone ? ` · next milestone: <b>${esc(p.milestone.title)}</b>` : p.done === p.total ? ' · all done' : ''}</span></div>`;
-  }
-
-  /** The open step that matches the item's "start with" step, so Up next can tick it off. */
-  const currentStep = (item) => steps().find((s) => s.itemId === item.id && s.doneAt == null && s.title === item.nextStep) || null;
-
-  /** In a project's edit panel: its steps and milestones. */
+  /** In a routine's edit panel: its steps and milestones. */
   function stepsEditHtml(item) {
     const own = steps().filter((s) => s.itemId === item.id);
     return `<div class="steps-edit" data-testid="steps" data-item="${item.id}">
@@ -116,6 +93,9 @@ export function createMomentum(deps) {
   function celebrate(kind, anchor = null) {
     if (!settings().celebrations) return;
     const layer = $('confetti');
+    // Where the burst starts and how each speck flies is decoration: no test should pin pixel
+    // positions or particle maths, so mutants in it aren't counted. Whether a burst happens is.
+    // Stryker disable all: cosmetic geometry, see above
     const r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
     const x = r && r.width ? r.left + r.width / 2 : innerWidth / 2;
     const y = r && r.height ? r.top + r.height / 2 : innerHeight / 3;
@@ -135,6 +115,7 @@ export function createMomentum(deps) {
         box.appendChild(i);
       }
     }
+    // Stryker restore all
     layer.appendChild(box);
     setTimeout(() => box.remove(), 1300);
   }
@@ -313,7 +294,7 @@ export function createMomentum(deps) {
   }
 
   return {
-    rowProgressHtml, upNextProgressHtml, stepsEditHtml, currentStep, toggleStep, sizeBars,
+    stepsEditHtml, toggleStep, sizeBars,
     celebrate, checkBadges, applyLook, look, openPanel, renderPanel,
     beginCheckIn, focusCheckInHtml, wireFocusCheckIn, endCheckIn, afterCheckInHtml, wireAfterCheckIn, clearCheckIn,
     insightsHtml,
