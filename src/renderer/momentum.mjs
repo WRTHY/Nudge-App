@@ -121,15 +121,16 @@ export function burst(n, seed = 1) {
   let x = seed >>> 0 || 1;
   // Stryker disable next-line all: cosmetic randomness
   const rnd = () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) % 10000) / 10000; };
-  return Array.from({ length: n }, (_, i) => ({
-    // Stryker disable all: cosmetic particle geometry
+  // Stryker disable all: cosmetic particle geometry (restored right after this function)
+  const particle = (i) => ({
     angle: Math.round((360 / n) * i + rnd() * 24 - 12),
     dist: Math.round(40 + rnd() * 70),
     size: Math.round(5 + rnd() * 6),
     delay: Math.round(rnd() * 90),
     hue: i % 4,
-    // Stryker restore all
-  }));
+  });
+  // Stryker restore all
+  return Array.from({ length: n }, (_, i) => particle(i));
 }
 
 /* ---------- learning from your history ---------- */
