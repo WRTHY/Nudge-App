@@ -56,7 +56,7 @@ function broadcast(channel, payload) {
 const timer = new FocusTimer({
   onChange: (t) => {
     broadcast('timer', t);
-    if (tray) tray.setToolTip(t && !t.finished ? `Nudge · ${t.kind === 'break' ? 'Break' : t.title} · ${Math.ceil(t.remainingMs / 60000)} min left` : baseTip());
+    if (tray) tray.setToolTip(t && !t.finished ? `Nudge · ${t.kind === 'break' ? 'Break' : t.title} · ${Math.ceil(t.remainingMs / 60000)} min left${t.paused ? ' (paused)' : ''}` : baseTip());
   },
   onFinish: (t) => {
     if (Notification.isSupported()) {
@@ -680,7 +680,7 @@ function openWork(itemId) {
 
 function registerIpc() {
   // After any change, tell the other windows (the strip, the main window) to refresh.
-  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown', 'ai:checkIn', 'ai:review', 'app:openPlaylist', 'sync:status', 'sync:choose', 'sync:now', 'sync:stop', 'sync:relayOn', 'sync:relayOff', 'sync:link']);
+  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'timer:pause', 'timer:resume', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown', 'ai:checkIn', 'ai:review', 'app:openPlaylist', 'sync:status', 'sync:choose', 'sync:now', 'sync:stop', 'sync:relayOn', 'sync:relayOff', 'sync:link']);
   const handle = (name, fn) => ipcMain.handle(name, async (e, ...args) => {
     const res = await fn(...args);
     if (!READS.has(name)) {
@@ -800,7 +800,7 @@ function registerIpc() {
     try { started = db.startItem(itemId); } catch { db.logStart(itemId); }
     // A repeating card still counts as done for this time once you sit down to it, as before.
     if (!touchedToday && !(started && started.touchId)) db.touch(itemId);
-    if (sessionId) db.endSession(sessionId);
+    if (sessionId) db.endSession(sessionId, timer.pausedMs());
     // No length given (the strip): 5 minutes on a low-energy day, else your usual length.
     const s = readSettings();
     const fallback = s.pomodoro ? 25 : s.showEnergy && db.snapshot().energy === 'low' ? 5 : s.focusMinutes || 10;
@@ -816,16 +816,19 @@ function registerIpc() {
   handle('timer:break', () => {
     const cur = timer.get();
     if (!cur || cur.kind === 'break') return cur;
-    if (sessionId) { db.endSession(sessionId); sessionId = null; }
+    if (sessionId) { db.endSession(sessionId, timer.pausedMs()); sessionId = null; }
     const t = timer.start(cur.itemId, cur.title, cur.round % 4 === 0 ? 15 : 5, { kind: 'break', round: cur.round });
     broadcast('refresh');
     return t;
   });
   handle('timer:extend', (minutes) => timer.extend(minutes || 10));
+  handle('timer:pause', () => timer.pause());
+  handle('timer:resume', () => timer.resume());
   // Stopping returns how long you actually worked (and your guess, if you made one).
   handle('timer:stop', () => {
+    const paused = timer.pausedMs();
     timer.stop();
-    const done = sessionId ? db.endSession(sessionId) : null;
+    const done = sessionId ? db.endSession(sessionId, paused) : null;
     sessionId = null;
     broadcast('refresh');
     return done;
@@ -908,7 +911,7 @@ function start() {
     scheduleTicks();
   });
   app.on('will-quit', () => globalShortcut.unregisterAll());
-  app.on('before-quit', () => { quitting = true; if (macUpdate) macUpdate.onQuit(); if (sessionId && db) { db.endSession(sessionId); sessionId = null; } runSync(); });
+  app.on('before-quit', () => { quitting = true; if (macUpdate) macUpdate.onQuit(); if (sessionId && db) { db.endSession(sessionId, timer.pausedMs()); sessionId = null; } runSync(); });
   app.on('window-all-closed', () => { /* stay in the tray */ });
   // Mac: clicking the Dock icon brings the window back.
   app.on('activate', () => { if (win) { win.show(); win.focus(); } });

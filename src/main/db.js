@@ -1145,10 +1145,11 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
      * The session ends. Returns it, with how long it actually ran and any rewards it earned:
      * a small one for 10 minutes, a medium one for 25, and a big one the first time a day's focus passes an hour.
      */
-    endSession(id) {
+    // pausedMs: time the timer stood paused, left out so the session is as long as the work was.
+    endSession(id, pausedMs = 0) {
       const s = one('SELECT id, item_id, started_at, ended_at, planned_min, guess_min FROM sessions WHERE id = ?', [id]);
       if (!s) return null;
-      const end = s.ended_at ?? now();
+      const end = s.ended_at ?? Math.max(s.started_at, now() - Math.max(0, Number(pausedMs) || 0));
       const workedMin = Math.max(1, Math.round((end - s.started_at) / 60000));
       let earned = [];
       if (s.ended_at == null) {

@@ -3,7 +3,7 @@
 // app.mjs owns the shared state and calls into this module from render().
 import {
   rhythmSettings, eveningDay, eveningCard, launchPick, lastFelt, windDownItem, journalAppend, mondayOf,
-  reviewWeek, reviewDue, lookBack, parkCandidates, FOCUS_MAX, REWARD_SIZES, EARN, earnRule, nudgeStats, nudgeSummary,
+  reviewWeek, reviewDue, lookBack, parkCandidates, FOCUS_MAX, REWARD_SIZES, earnRule, nudgeStats, nudgeSummary,
 } from './rhythm.mjs';
 import { suggest, daysSince } from './scoring.mjs';
 import { doneToday } from './pulse.mjs';
@@ -41,8 +41,6 @@ export function createRhythm(deps) {
     const item = pick && pick.item;
     const sec = item && sections.find((s) => s.id === item.sectionId);
     const felt = item ? lastFelt(item, sessions, items) : null;
-    const small = rewards().find((r) => r.size === 'small');
-    const big = rewards().find((r) => r.size === 'big');
     const mins = deps.sessionLength();
     const music = sec && /music|song|mix/i.test(sec.name);
     el.innerHTML = `
@@ -59,7 +57,6 @@ export function createRhythm(deps) {
         ${felt ? `<p class="ev-felt">Last time you wrote: <q>${esc(felt)}</q></p>` : ''}
         ${deps.aiHtml(item)}
       </div>` : '<p class="ev-item">Nothing personal on the list yet. Add a project below and it shows up here at project time.</p>'}
-      ${small || big ? `<p class="ev-rewards">${small ? `${EARN.small} minutes earns <b>${esc(small.label)}</b>.` : ''} ${big ? `An hour tonight earns <b>${esc(big.label)}</b>.` : ''}</p>` : ''}
       ${item ? `<div class="ev-actions">
         <button type="button" class="primary" data-ev="start">Start ${mins} min</button>
         <button type="button" class="secondary" data-ev="ai">Break it down</button>
@@ -340,24 +337,6 @@ export function createRhythm(deps) {
     act(() => api.rewards.add(label, $('rewardSize').value)).then(renderSettings);
   });
 
-  /* ---------- rewards you've earned ---------- */
-
-  /** Earned rewards still to enjoy, plus today's, for the Done today card. */
-  function earnedList() {
-    const today = new Date().toDateString();
-    return (state().rhythm?.earned || []).filter((e) => !e.enjoyedAt || new Date(e.earnedAt).toDateString() === today);
-  }
-
-  function earnedHtml() {
-    const list = earnedList();
-    if (!list.length) return '';
-    return `<div class="earned-list"><span class="earned-label">Earned</span>${list.map((e) => `<button type="button" class="reward-chip" data-testid="earned-reward" data-id="${e.id}" data-size="${e.size}" aria-pressed="${!!e.enjoyedAt}" title="${e.enjoyedAt ? 'Enjoyed. Click to undo.' : 'Click once you have enjoyed it'}">${esc(e.label)}</button>`).join('')}</div>`;
-  }
-
-  /** On the card after a session: what that session earned. */
-  function earnedForSession(sessionId) {
-    return (state().rhythm?.earned || []).filter((e) => e.sessionId === sessionId);
-  }
 
   return {
     render(focusing) {
@@ -383,8 +362,6 @@ export function createRhythm(deps) {
     },
     renderReview: () => renderReview(),
     reviewCandidates: () => projects(),
-    earnedHtml,
-    earnedForSession,
     closeAll() { $('review').hidden = true; },
   };
 }

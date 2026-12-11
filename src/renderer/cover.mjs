@@ -19,14 +19,15 @@ export function areaInside(r) {
 
 /**
  * Where the half-sharp line sits at progress p (0..1), in corner units: placed so the share of the
- * painting in focus grows evenly with time (not racing out early, as a plain growing circle would),
- * with a soft glimpse at the centre the moment you start and the corners clear exactly at the end.
+ * painting in focus grows evenly with time (not racing out early, as a plain growing circle would).
+ * At the start the soft edge sits wholly inside the centre point, so the whole painting begins
+ * obscured; the corners clear exactly at the end.
  */
 export function revealRadius(p, feather = FEATHER) {
   const x = Math.min(1, Math.max(0, Number(p) || 0));
   let lo = 0, hi = 1;
   for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (areaInside(m) < x) lo = m; else hi = m; }
-  return lo * (1 + feather / 2) + (1 - x) * feather * 0.15;
+  return lo * (1 + feather / 2) - (1 - x) * feather / 2;
 }
 
 /** Colour fields for the offline study, picked by the session so a session keeps its painting. */
@@ -105,13 +106,15 @@ export function createCover({ api, root, getSettings, heroButton }) {
     const g = $('.cv-art').getContext('2d');
     g.globalCompositeOperation = 'source-over';
     if (r === Infinity) { g.drawImage(fc.img, 0, 0); return; }
+    const outer = r + FEATHER / 2;
+    if (outer <= 0) { g.drawImage(fc.soft, 0, 0); return; } // nothing in focus yet: all obscured
     const m = fc.mask.getContext('2d');
     m.globalCompositeOperation = 'source-over';
     m.clearRect(0, 0, fc.w, fc.h);
     m.save();
     m.translate(fc.w / 2, fc.h / 2);
     m.scale(fc.w / 2 * Math.SQRT2, fc.h / 2 * Math.SQRT2);
-    const outer = r + FEATHER / 2, inner = Math.max(0, r - FEATHER / 2) / outer;
+    const inner = Math.max(0, r - FEATHER / 2) / outer;
     const grad = m.createRadialGradient(0, 0, 0, 0, 0, outer);
     grad.addColorStop(0, '#000');
     grad.addColorStop(inner, '#000');
@@ -147,7 +150,7 @@ export function createCover({ api, root, getSettings, heroButton }) {
     const brk = f.round % 4 === 0 ? 15 : 5;
     const list = f.finished
       ? [...(pomo ? [['break', `Take a ${brk} min break`, 'primary']] : []), ['extend', 'Keep going, +10 min', pomo ? 'secondary' : 'primary'], ['stop', 'Stop here', 'ghost']]
-      : [['extend', '+10 min', 'secondary'], ['stop', 'Stop (still counts)', 'ghost']];
+      : [['pause', f.paused ? 'Resume' : 'Pause', f.paused ? 'primary' : 'secondary'], ['extend', '+10 min', 'secondary'], ['stop', 'Stop (still counts)', 'ghost']];
     return `${list.map(([f2, label, cls]) => `<button type="button" class="${cls}" data-cv="${f2}">${label}</button>`).join('')}
       <button type="button" class="ghost cv-back" data-cv="back" title="Back to the app (Esc). The timer keeps running.">Show app</button>`;
   }
@@ -175,17 +178,18 @@ export function createCover({ api, root, getSettings, heroButton }) {
 
   function caption(f) {
     if (!piece) return '';
-    if (!f.finished) return 'A painting comes into focus, from the centre out, as you work.';
+    if (!f.finished) return f.paused ? 'Paused' : '';
     return `<span class="cv-title"></span>${piece.artist ? ' <span class="cv-by"></span>' : ''}${piece.study ? '' : '<span class="cv-credit">Art Institute of Chicago, public domain</span>'}`;
   }
 
   function paint(f) {
-    const left = Math.max(0, f.endsAt - Date.now());
+    const left = Math.max(0, f.endsAt - (f.pausedAt ?? Date.now())); // a paused clock stands still
     const p = f.finished ? 1 : 1 - left / Math.max(1, f.endsAt - f.startedAt);
     root.style.setProperty('--cv-p', String(Math.round(p * 100) / 100));
     if (focus) drawFocus(p);
     $('.cv-time').textContent = f.finished ? `${f.minutes} minutes done` : mmss(left);
     root.classList.toggle('cv-done', !!f.finished);
+    root.classList.toggle('cv-paused', !f.finished && !!f.paused);
   }
 
   function render(f) {

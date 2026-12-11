@@ -1,5 +1,5 @@
 /* Phase 2 "Rhythm": the evening launch and wind-down cards, the weekly review prompt and panel,
-   Evenings & rewards, earned rewards, the stuck card and welcome back.
+   Evenings & rewards settings, the stuck card and welcome back.
    Built on the tokens in theme.css and the hero look in zones.css. */
 
 /* ---------- evening cards: a night-sky version of the hero ---------- */
@@ -48,8 +48,6 @@
 .ev-felt q { color: var(--ink); font-style: italic; }
 .ev-step-form { width: 100%; }
 .evening .chip-btn { background: rgb(255 255 255 / .14); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22); color: inherit; }
-.ev-rewards { margin: 12px 0 0; font-size: 13px; color: var(--mute); }
-.ev-rewards b { color: #fde68a; font-weight: 650; }
 .ev-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
 .ev-actions .ghost { margin-left: auto; }
 .evening .ai-box { width: 100%; }
@@ -94,14 +92,6 @@
 .rs-reward, .rs-add { display: grid; grid-template-columns: 1fr 110px auto; gap: 6px; align-items: center; }
 .overlay .panel .rs-reward input, .overlay .panel .rs-add input { padding: 7px 10px; }
 
-/* ---------- rewards you've earned ---------- */
-.earned-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
-.earned-label { font-size: 12px; font-weight: 650; color: var(--mute); margin-right: 2px; }
-.reward-chip { font: 600 12px/1 var(--font); padding: 5px 10px; border-radius: 99px; border: 0; cursor: pointer; color: light-dark(#7c2d12, #fde68a); background: light-dark(#fde68a, rgb(251 191 36 / .2)); box-shadow: inset 0 0 0 1px light-dark(rgb(180 83 9 / .35), rgb(251 191 36 / .4)); }
-.reward-chip[data-size="big"] { background: light-dark(#fdba74, rgb(249 115 22 / .28)); }
-.reward-chip[aria-pressed="true"] { opacity: .55; text-decoration: line-through; }
-.next .earned-now { margin: 6px 0 0; font-size: 14px; }
-.next .earned-now b { color: #fde68a; }
 .next .step-form label + input + label { margin-top: 6px; }
 
 /* ---------- stuck, welcome back, tags ---------- */

@@ -92,10 +92,10 @@ test('the focus grows evenly with time: half the time, about half the picture in
   for (const p of [0.1, 0.25, 0.5, 0.75, 0.9]) assert.ok(Math.abs(areaInside(plain(p)) - p) < 0.01, `at ${p}`);
 });
 
-test('a soft glimpse at the start, every corner sharp at the end, and it only ever grows', () => {
+test('all obscured at the start, every corner sharp at the end, and it only ever grows', () => {
   const f = 0.4;
-  assert.ok(revealRadius(0, f) > 0, 'something to see the moment you start');
-  assert.ok(revealRadius(0, f) - f / 2 <= 0, 'but nothing fully sharp yet');
+  assert.ok(revealRadius(0, f) + f / 2 <= 1e-9, 'not even the soft edge has reached the centre yet');
+  assert.ok(revealRadius(0.02, f) + f / 2 > 0, 'but it starts coming in right away');
   assert.ok(Math.abs(revealRadius(1, f) - f / 2 - 1) < 1e-6, 'the soft edge has cleared the corners');
   let last = -1;
   for (let i = 0; i <= 200; i++) { const r = revealRadius(i / 200, f); assert.ok(r > last, `grows at ${i}`); last = r; }

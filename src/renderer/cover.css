@@ -66,3 +66,8 @@ body.covered { overflow: hidden; }
 }
 
 .next .cover-link { align-self: center; font-size: 12.5px; }
+
+/* Paused: the clock dims and the controls stay up, so Resume is right there. */
+.cover.cv-paused .cv-time { opacity: .5; }
+.cover.cv-paused .cv-actions { opacity: 1; transform: none; pointer-events: auto; }
+.cover.cv-paused { cursor: auto; }

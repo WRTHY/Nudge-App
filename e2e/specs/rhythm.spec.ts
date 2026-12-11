@@ -21,7 +21,7 @@ test.describe('evening launch', () => {
     await expect(nudge.launch.root).toBeVisible();
     await expect(nudge.launch.item).toHaveText('Finish the song');
     await expect(nudge.launch.step).toContainText('Open the session');
-    await expect(nudge.launch.rewards).toContainText('10 minutes earns A cold drink');
+    await expect(nudge.launch.root).not.toContainText(/earns/);
     await expect(nudge.upNext.root).toBeHidden();
     await expect(nudge.energy).toBeHidden();
 
@@ -111,12 +111,9 @@ test.describe('weekly review', () => {
 test.describe('rewards', () => {
   test.use(withData((s) => { s.withoutStarterRoutine(); s.session(s.item('Finish the song', { section: 'Music' }), 15); }));
 
-  test('a 15-minute session earned a small reward, ticked off once enjoyed', async ({ nudge }) => {
-    const chip = nudge.doneToday.getByTestId('earned-reward');
-    await expect(chip).toHaveText('A cold drink');
-    await chip.click();
-    await expect(chip).toHaveAttribute('aria-pressed', 'true');
-    await nudge.toast.expectMessage('Enjoy A cold drink. You earned it.');
+  test('a session still earns in the background, but the dashboard never mentions rewards', async ({ nudge }) => {
+    await expect(nudge.page.getByTestId('earned-reward')).toHaveCount(0);
+    await expect(nudge.page.locator('#todayMain')).not.toContainText(/earned|reward/i);
   });
 
   test('the reward menu can be edited and keeps after a restart', async ({ nudge, relaunch }) => {

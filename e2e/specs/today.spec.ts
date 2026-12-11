@@ -34,6 +34,19 @@ test.describe('a calm Today', () => {
     await expect(card.getByTestId('week-bars')).toBeHidden();
   });
 
+  test('the x takes a chip out of Done today, for today, and Undo puts it back', async ({ nudge, relaunch }) => {
+    const done = nudge.page.getByTestId('done-today');
+    await done.getByRole('button', { name: 'Take Review QA-1423 out of Done today' }).click();
+    await expect(done).toBeHidden();
+    await nudge.toast.expectMessage('Took Review QA-1423 out of Done today');
+    await nudge.toast.undo();
+    await expect(done.getByTestId('done-chip')).toHaveText(['Review QA-1423']);
+    await done.getByTestId('done-remove').click();
+    await expect(done).toBeHidden();
+    const again = await relaunch();
+    await expect(again.page.getByTestId('done-today')).toBeHidden();
+  });
+
   test('the Inbox sits in the sections column on a wide window', async ({ nudge }) => {
     await nudge.page.setViewportSize({ width: 1280, height: 900 });
     const inbox = (await nudge.inbox.boundingBox())!;

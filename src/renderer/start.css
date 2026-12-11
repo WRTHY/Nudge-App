@@ -59,6 +59,13 @@
 .done-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .done-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 3px 9px 3px 6px; border-radius: 99px; background: color-mix(in srgb, var(--fresh) 12%, var(--surface-2)); }
 .done-chip svg { width: 12px; height: 12px; fill: none; stroke: var(--fresh); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.done-chip:has(.done-x) { padding-right: 3px; }
+/* The x: quiet until you reach for it, then it takes the chip out of today's list. */
+.done-x { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 2px; padding: 0; border: 0; border-radius: 99px; background: none; color: var(--mute); cursor: pointer; opacity: .55; transition: opacity .15s, background .15s, transform .25s var(--spring); }
+.done-x svg { width: 10px; height: 10px; stroke: currentColor; stroke-width: 2.6; }
+.done-chip:hover .done-x, .done-x:focus-visible { opacity: 1; }
+.done-x:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); }
+.done-x:active { transform: scale(.82); }
 @media (prefers-reduced-motion: no-preference) {
   .done-chip:last-child { animation: pop-in .45s var(--spring); }
   @keyframes pop-in { from { transform: scale(.6); opacity: 0; } }
@@ -98,8 +105,6 @@ code { font-size: .92em; background: var(--surface-2); padding: 0 4px; border-ra
   .pomo-dots i.on:last-of-type, .pomo-dots i.on:has(+ i:not(.on)) { animation: dot-pop .45s cubic-bezier(.34, 1.56, .64, 1); }
 }
 @keyframes dot-pop { from { transform: scale(.4); } to { transform: scale(1); } }
-.next .pomo-toward { margin: 8px 0 0; font-size: 13.5px; color: var(--mute); }
-.next .pomo-toward b { color: #fde68a; font-weight: 650; }
 .ai-box .ai-all { margin-top: 8px; }
 .ask-claude { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / .14); display: grid; gap: 6px; }
 .ask-claude p { margin: 0; opacity: .85; }
