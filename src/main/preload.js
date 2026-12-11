@@ -108,6 +108,9 @@ contextBridge.exposeInMainWorld('tracker', {
   onSync: (fn) => ipcRenderer.on('sync', (_e, s) => fn(s)),
   setAlwaysOnTop: call('app:setAlwaysOnTop'),
   exportJson: call('app:exportJson'),
+  exportSetup: call('app:exportSetup'),
+  importSetup: call('app:importSetup'),
+  applyPack: call('db:applyPack'),
   onRefresh: (fn) => ipcRenderer.on('refresh', () => fn()),
   timer: {
     start: call('timer:start'),
