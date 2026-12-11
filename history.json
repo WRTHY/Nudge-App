@@ -2827,5 +2827,62 @@
    },
    "intents": null
   }
+ },
+ {
+  "date": "2026-12-11T06:49:08.422Z",
+  "sha": "6aaa98f",
+  "run": "https://github.com/WRTHY/Nudge-App/actions/runs/48729975526",
+  "unit": {
+   "tests": 260,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 84.9,
+   "branches": 85.9
+  },
+  "e2e": {
+   "tests": 184,
+   "passed": 183,
+   "failed": 0,
+   "flaky": 1,
+   "skipped": 0,
+   "minutes": 5.5,
+   "flakyTests": [
+    "horizon.spec.ts › social stats › add an account and import its history from a CSV"
+   ],
+   "slowest": [
+    {
+     "name": "social stats › add an account and import its history from a CSV",
+     "file": "horizon.spec.ts",
+     "seconds": 17.5,
+     "flaky": true
+    },
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 9.3,
+     "flaky": false
+    },
+    {
+     "name": "instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own",
+     "file": "sync.spec.ts",
+     "seconds": 7,
+     "flaky": false
+    },
+    {
+     "name": "a calm Today › the x takes a chip out of Done today, for today, and Undo puts it back",
+     "file": "today.spec.ts",
+     "seconds": 6.7,
+     "flaky": false
+    },
+    {
+     "name": "Start opens the work › the square Start on the card opens the link and moves it to Ongoing, without a timer",
+     "file": "work.spec.ts",
+     "seconds": 6.5,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]

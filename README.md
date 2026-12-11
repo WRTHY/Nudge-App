@@ -2,15 +2,15 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/Nudge-App/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/Nudge-App/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-11 04:01 UTC from [ca042ab](https://github.com/WRTHY/Nudge-App/commit/ca042ab0e4f3368c20db1f36a04e81c242bade3b) ([run](https://github.com/WRTHY/Nudge-App/actions/runs/48709879863)).
+Last updated 2026-12-11 06:49 UTC from [6aaa98f](https://github.com/WRTHY/Nudge-App/commit/6aaa98fbca81853275c273f28173b4ffa018faea) ([run](https://github.com/WRTHY/Nudge-App/actions/runs/48729975526)).
 
 | | Now | What it means |
 |---|---|---|
-| Unit tests | 256 / 256 passing | Logic in isolation: scoring, rhythm, the data layer, the AI client |
+| Unit tests | 260 / 260 passing | Logic in isolation: scoring, rhythm, the data layer, the AI client |
 | Unit line coverage | 84.9% (branches 85.9%) | Lines covered in the modules the unit tests load (UI glue is left to e2e) |
-| E2E tests | 182 / 182 passing | Playwright driving the real Electron app on Windows |
-| E2E flaky | 0 in the last run | Failed, then passed on the retry. Should be 0 |
-| E2E duration | 4.2 min | Whole suite, 2 workers |
+| E2E tests | 184 / 184 passing | Playwright driving the real Electron app on Windows |
+| E2E flaky | 1 in the last run | Failed, then passed on the retry. Should be 0 |
+| E2E duration | 5.5 min | Whole suite, 2 workers |
 | Intents | off | Needs an `ANTHROPIC_API_KEY` repository secret, so for now only the harness self-tests run ([how](https://github.com/WRTHY/Nudge-App/blob/main/e2e/intents/README.md)) |
 | Intent harness self-tests | 29 / 29 passing | The intent harness and each intent's checks, with a scripted stand-in for Claude. No key needed |
 | E2E mutation score | 39% | Share of deliberate bugs the e2e specs catch ([how](https://github.com/WRTHY/Nudge-App/blob/main/e2e/mutation/README.md)) |
@@ -20,45 +20,45 @@ Last updated 2026-12-11 04:01 UTC from [ca042ab](https://github.com/WRTHY/Nudge-
 ```mermaid
 xychart-beta
     title "Tests"
-    x-axis ["12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10"]
+    x-axis ["12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-11"]
     y-axis 0 --> 213
-    line [147, 147, 148, 150, 150, 157, 160, 166, 172, 176, 180, 185, 185, 185, 185, 185, 177, 178, 178, 178, 178, 179, 179, 179, 182, 182, 182, 182, 182, 182]
+    line [147, 148, 150, 150, 157, 160, 166, 172, 176, 180, 185, 185, 185, 185, 185, 177, 178, 178, 178, 178, 179, 179, 179, 182, 182, 182, 182, 182, 182, 184]
 ```
 
 
 ```mermaid
 xychart-beta
     title "Unit tests"
-    x-axis ["12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10"]
-    y-axis 0 --> 295
-    line [150, 150, 168, 170, 170, 188, 190, 199, 204, 213, 216, 219, 217, 219, 219, 220, 227, 233, 233, 239, 239, 243, 243, 243, 254, 254, 254, 254, 256, 256]
+    x-axis ["12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-11"]
+    y-axis 0 --> 299
+    line [150, 168, 170, 170, 188, 190, 199, 204, 213, 216, 219, 217, 219, 219, 220, 227, 233, 233, 239, 239, 243, 243, 243, 254, 254, 254, 254, 256, 256, 260]
 ```
 
 
 ```mermaid
 xychart-beta
     title "Unit line coverage (%)"
-    x-axis ["12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10"]
+    x-axis ["12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-11"]
     y-axis 0 --> 100
-    line [94, 94, 94.4, 94.4, 94.4, 91.4, 91.5, 89, 89.3, 89.2, 89.3, 86.7, 87.9, 86.7, 87, 87, 87.2, 87.6, 87.6, 87.6, 87.6, 84.3, 84.3, 84.3, 84.9, 84.9, 84.9, 84.9, 84.9, 84.9]
+    line [94, 94.4, 94.4, 94.4, 91.4, 91.5, 89, 89.3, 89.2, 89.3, 86.7, 87.9, 86.7, 87, 87, 87.2, 87.6, 87.6, 87.6, 87.6, 84.3, 84.3, 84.3, 84.9, 84.9, 84.9, 84.9, 84.9, 84.9, 84.9]
 ```
 
 
 ```mermaid
 xychart-beta
     title "E2E suite duration (minutes)"
-    x-axis ["12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10"]
+    x-axis ["12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-11"]
     y-axis 0 --> 7
-    line [4.5, 2.5, 4, 4.2, 2.8, 4.1, 4.4, 4.7, 3.2, 5.3, 4.2, 3.3, 4.2, 5.1, 4.3, 5.5, 5, 4, 5.2, 5.2, 4.8, 5.4, 5.2, 5.2, 5.5, 3.4, 5.8, 5, 4.2, 4.2]
+    line [2.5, 4, 4.2, 2.8, 4.1, 4.4, 4.7, 3.2, 5.3, 4.2, 3.3, 4.2, 5.1, 4.3, 5.5, 5, 4, 5.2, 5.2, 4.8, 5.4, 5.2, 5.2, 5.5, 3.4, 5.8, 5, 4.2, 4.2, 5.5]
 ```
 
 
 ```mermaid
 xychart-beta
     title "Flaky e2e tests per run"
-    x-axis ["12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10"]
+    x-axis ["12-03", "12-03", "12-03", "12-03", "12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-11"]
     y-axis 0 --> 3
-    bar [0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 0, 1, 0, 1, 0]
+    bar [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 0, 1, 0, 1, 0, 1]
 ```
 
 
@@ -104,10 +104,14 @@ Each target pairs app modules with the specs meant to cover them. *Not reached* 
 
 | Test | Seconds |
 |---|---|
-| sync.spec.ts › sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back | 8.2 |
-| momentum.spec.ts › themes › a 7-day streak unlocks Sunset; Ocean stays locked; the pick survives a restart | 6.6 |
-| momentum.spec.ts › celebrations and badges › a new badge is announced once, and ticking something gives a short burst | 5.5 |
-| sync.spec.ts › instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own | 5.3 |
-| ai.spec.ts › AI breakdown (Anthropic API mocked) › without a key, it never calls the API (the free route is in breakdown.spec) | 4.6 |
+| horizon.spec.ts › social stats › add an account and import its history from a CSV | 17.5 |
+| sync.spec.ts › sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back | 9.3 |
+| sync.spec.ts › instant sync through a relay › the first PC turns it on, the second pastes the sync link, and edits show up on their own | 7 |
+| today.spec.ts › a calm Today › the x takes a chip out of Done today, for today, and Undo puts it back | 6.7 |
+| work.spec.ts › Start opens the work › the square Start on the card opens the link and moves it to Ongoing, without a timer | 6.5 |
+
+## Flaky in the last run
+
+- horizon.spec.ts › social stats › add an account and import its history from a CSV
 
 The raw numbers are in [`history.json`](history.json); badge data is in [`badges/`](badges).
