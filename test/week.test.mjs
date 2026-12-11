@@ -90,3 +90,37 @@ test('day titles', () => {
   assert.equal(dayTitle('2026-12-04', TODAY), 'Tomorrow · Friday, Dec 4');
   assert.equal(dayTitle('2026-12-07', TODAY), 'Monday, Dec 7');
 });
+
+/* ---------- the Body log pack (settings.bodyLog) ---------- */
+import { createRequire } from 'node:module';
+import { bodyConfig, bodySpecs, CLASSIC_BODY } from '../src/renderer/week.mjs';
+import { parseLog } from '../src/renderer/smart.mjs';
+
+test('the window cleans the body log the same way the main process does', () => {
+  const { cleanBody } = createRequire(import.meta.url)('../src/main/packs.js');
+  for (const v of [undefined, null, {}, { on: false }, { lifts: ['Squat', 'Squat', ' ', 'Press'], weighDay: 0, weightUnit: 'kg', distUnit: 'km' },
+    { weighDay: null }, { weighDay: 9, weightUnit: 'stone' }, { weighDay: '' }]) {
+    assert.deepEqual(bodyConfig(v), cleanBody(v), JSON.stringify(v));
+  }
+  assert.deepEqual(bodyConfig(undefined), CLASSIC_BODY, 'no setting = the classic log');
+});
+
+test('a custom body log rotates its own lifts, weighs in on its own day, in its own units', () => {
+  const cfg = bodyConfig({ lifts: ['Squat', 'Press'], weighDay: 5, weightUnit: 'kg', distUnit: 'km' });
+  const metrics = [{ id: 1, name: 'Squat' }, { id: 2, name: 'Press' }, { id: 3, name: 'Weight' }];
+  const e = [{ metricId: 1, day: '2026-11-30', value: 140 }];
+  assert.equal(workoutFor(e, metrics, '2026-11-30', cfg).lift, 'Squat');
+  assert.equal(workoutFor(e, metrics, '2026-12-01', cfg).lift, 'Press');
+  assert.equal(weighIn([], metrics, '2026-11-30', cfg), null, 'not Monday');
+  assert.ok(weighIn([], metrics, '2026-12-04', cfg), 'Friday');
+  assert.equal(weighIn([], metrics, '2026-12-04', bodyConfig({ weighDay: null })), null, 'no weigh-in at all');
+  assert.equal(bodySpecs(cfg).lift('Press').unit, 'kg');
+  assert.equal(bodySpecs(cfg).run.unit, 'km');
+});
+
+test('the add box only creates the body log lifts', () => {
+  assert.equal(parseLog('squat 315', []).create.name, 'Squat');
+  assert.equal(parseLog('press 60', [], ['Press'], 'kg').create.unit, 'kg');
+  assert.equal(parseLog('squat 315', [], []), null, 'Body log off: nothing to create');
+  assert.equal(parseLog('deadlifted 405', []).create.name, 'Deadlift');
+});

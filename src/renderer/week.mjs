@@ -1,4 +1,4 @@
-// The week: James plans and logs in one-week chunks, Monday to Sunday. Pure helpers for the day
+// The week: planned and logged in one-week chunks, Monday to Sunday. Pure helpers for the day
 // bar at the top of Today and the panel under it (what's due, the weigh-in, the workout). Easy to test.
 
 import { dayKey, isRecurring, repeatDays } from './scoring.mjs';
@@ -44,35 +44,58 @@ export function weekCounts(items, day, today = dayKey()) {
 }
 
 /* ---------- the body: weigh-in and workouts ----------
-   Weight goes in every Monday morning. He lifts 4-5 days a week; the first three workout days of
-   the week are bench, deadlift and squat, in that order, and he runs on workout days. A workout
-   day is any day with a lift or a run logged. */
+   The Body log pack (settings.bodyLog): a weigh-in on one day of the week, a rotation of lifts (the
+   first workout days of the week go through them in order) and runs on workout days. A workout day
+   is any day with a lift or a run logged. With no setting, it's the classic log: bench, deadlift,
+   squat, weigh-in Mondays, lb and miles. */
 
-export const LIFT_ORDER = ['Bench', 'Deadlift', 'Squat'];
-export const BODY = {
-  weight: { name: 'Weight', unit: 'lb', kind: 'latest' },
-  run: { name: 'Run', unit: 'mi', kind: 'sum' },
-  lift: (name) => ({ name, unit: 'lb', kind: 'best', grp: 'Lifts' }),
-};
+export const CLASSIC_BODY = { on: true, lifts: ['Bench', 'Deadlift', 'Squat'], weighDay: 1, weightUnit: 'lb', distUnit: 'mi' };
+export const LIFT_ORDER = CLASSIC_BODY.lifts;
+
+/** settings.bodyLog, cleaned. Same rules as cleanBody in src/main/packs.js (test/week.test.mjs checks they agree). */
+export function bodyConfig(v) {
+  if (!v || typeof v !== 'object') return { ...CLASSIC_BODY, lifts: [...CLASSIC_BODY.lifts] };
+  const lifts = (Array.isArray(v.lifts) ? v.lifts : []).map((x) => String(x ?? '').trim().slice(0, 30)).filter(Boolean);
+  const wd = Number(v.weighDay);
+  return {
+    on: v.on !== false,
+    lifts: [...new Set(lifts)].slice(0, 6),
+    weighDay: v.weighDay === null ? null : (v.weighDay !== '' && v.weighDay != null && Number.isInteger(wd) && wd >= 0 && wd <= 6 ? wd : 1),
+    weightUnit: ['lb', 'kg'].includes(v.weightUnit) ? v.weightUnit : 'lb',
+    distUnit: ['mi', 'km'].includes(v.distUnit) ? v.distUnit : 'mi',
+  };
+}
+
+/** What a first log creates: the weight, the run and each lift, in this log's units. */
+export function bodySpecs(cfg = CLASSIC_BODY) {
+  return {
+    weight: { name: 'Weight', unit: cfg.weightUnit, kind: 'latest' },
+    run: { name: 'Run', unit: cfg.distUnit, kind: 'sum' },
+    lift: (name) => ({ name, unit: cfg.weightUnit, kind: 'best', grp: 'Lifts' }),
+  };
+}
+export const BODY = bodySpecs();
+
 const named = (metrics, name) => (metrics || []).find((m) => !m.archived && !m.social && m.name.toLowerCase() === name.toLowerCase())
   || (metrics || []).find((m) => !m.archived && !m.social && m.name.toLowerCase().split(/\s+/)[0] === name.toLowerCase());
 
 /** The measurements the day panel logs to (any may be missing until the first log creates it). */
-export function bodyMetrics(metrics) {
+export function bodyMetrics(metrics, cfg = CLASSIC_BODY) {
   return {
     weight: named(metrics, 'Weight') || null,
     run: named(metrics, 'Run') || null,
-    lifts: Object.fromEntries(LIFT_ORDER.map((n) => [n, named(metrics, n) || null])),
+    lifts: Object.fromEntries(cfg.lifts.map((n) => [n, named(metrics, n) || null])),
   };
 }
 
 /**
  * The workout for `day`: which workout of the week it is (1-based) and the lift it calls for (the
- * next of bench, deadlift, squat not yet logged this week; null once all three are in), plus
- * anything already logged that day.
+ * next of the rotation not yet logged this week; null once all are in), plus anything already
+ * logged that day.
  */
-export function workoutFor(entries, metrics, day) {
-  const b = bodyMetrics(metrics);
+export function workoutFor(entries, metrics, day, cfg = CLASSIC_BODY) {
+  const LIFT_ORDER = cfg.lifts;
+  const b = bodyMetrics(metrics, cfg);
   const liftIds = new Set(Object.values(b.lifts).filter(Boolean).map((m) => m.id));
   const runId = b.run?.id;
   const week = new Set(weekOf(day));
@@ -93,10 +116,10 @@ export function workoutFor(entries, metrics, day) {
   };
 }
 
-/** The Monday weigh-in: due on Mondays, with what's logged. */
-export function weighIn(entries, metrics, day) {
-  if (noon(day).getDay() !== 1) return null;
-  const w = bodyMetrics(metrics).weight;
+/** The weekly weigh-in: due on the log's weigh-in day (Monday by default), with what's logged. */
+export function weighIn(entries, metrics, day, cfg = CLASSIC_BODY) {
+  if (cfg.weighDay == null || noon(day).getDay() !== cfg.weighDay) return null;
+  const w = bodyMetrics(metrics, cfg).weight;
   return { entry: w ? (entries || []).filter((e) => e.day === day && e.metricId === w.id).at(-1) || null : null };
 }
 
