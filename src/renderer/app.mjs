@@ -8,7 +8,7 @@ import { createRhythm } from './rhythm-ui.mjs';
 import { createOnboarding } from './onboarding.mjs';
 import { matchTemplate, describeTemplate, templateWeek } from './templates.mjs';
 import { createTemplatesUi } from './templates-ui.mjs';
-import { roundsDone, isWelcomeBack } from './rhythm.mjs';
+import { roundsDone, isWelcomeBack, setDayJob } from './rhythm.mjs';
 import { createMomentum } from './momentum-ui.mjs';
 import { suggestOptions } from './momentum.mjs';
 import { createHorizon } from './horizon-ui.mjs';
@@ -177,6 +177,7 @@ function render() {
   // Re-rendering mid-drag would swap out the row being dragged. Anything that renders
   // directly (the timer, AI status) waits for the drop too.
   if (sortable.active() || bars.busy()) { renderAfterDrag = true; return; }
+  setDayJob(settings.dayJob);
   const { sections, items } = state;
   const today = dayKey();
   const moved = items.filter((i) => daysSince(i.lastTouched) === 0).length;
@@ -755,6 +756,17 @@ function renderDay(items) {
     ${logHtml}`;
   for (const [k, v] of Object.entries(typed)) { const x = el.querySelector(`[data-log="${k}"] input`); if (x) x.value = v; }
   if (focused) el.querySelector(`[data-log="${focused}"] input`)?.focus();
+}
+
+/** Rename a section, keeping the day-job list (settings.dayJob, by name) pointing at it. */
+async function renameSection(id, name) {
+  const old = state.sections.find((x) => x.id === id)?.name;
+  await api.renameSection(id, name);
+  const list = settings.dayJob;
+  if (old && Array.isArray(list) && list.some((n) => n.toLowerCase() === old.toLowerCase())) {
+    const next = list.map((n) => (n.toLowerCase() === old.toLowerCase() ? String(name).trim().slice(0, 40) : n));
+    settings = { ...settings, dayJob: await api.setSetting('dayJob', next) };
+  }
 }
 
 /** The Body log pack's settings (classic bench/deadlift/squat when never set). */
@@ -1447,12 +1459,12 @@ $('sections').addEventListener('change', (e) => {
 $('sections').addEventListener('keydown', (e) => {
   const r = e.target.dataset.rename;
   if (!r) return;
-  if (e.key === 'Enter') { const v = e.target.value; renaming = null; act(() => api.renameSection(Number(r), v)); }
+  if (e.key === 'Enter') { const v = e.target.value; renaming = null; act(() => renameSection(Number(r), v)); }
   if (e.key === 'Escape') { renaming = null; render(); }
 });
 $('sections').addEventListener('focusout', (e) => {
   const r = e.target.dataset?.rename;
-  if (r && renaming) { const v = e.target.value; renaming = null; act(() => api.renameSection(Number(r), v)); }
+  if (r && renaming) { const v = e.target.value; renaming = null; act(() => renameSection(Number(r), v)); }
 });
 
 /* ---------- settings: one page, grouped by job (replaces the ⋯ menu) ---------- */

@@ -72,8 +72,18 @@ export function eveningCard({ now = Date.now(), settings = {}, moments = [], foc
 
 /* ---------- the evening launch: one personal project ---------- */
 
-/** Work sections are left out of the evening pick. A section counts as work if its name starts with "Work". */
-export const isWorkSection = (section) => !!section && /^(work|job|office)\b/i.test(section.name);
+/*
+ * Day-job sections are left out of the evening pick and the starting streak. First-run setup asks
+ * which they are (settings.dayJob, a list of section names); until then a section counts as the
+ * day job if its name starts with Work, Job or Office.
+ */
+let dayJob = null;
+/** Set from settings.dayJob each time settings load. Anything but a list goes back to the name rule. */
+export function setDayJob(names) {
+  dayJob = Array.isArray(names) ? new Set(names.map((n) => String(n).trim().toLowerCase())) : null;
+}
+export const isWorkSection = (section) => !!section
+  && (dayJob ? dayJob.has(String(section.name).trim().toLowerCase()) : /^(work|job|office)\b/i.test(section.name));
 
 /** The personal project to offer at project time: the top suggestion outside work sections. */
 export function launchPick(suggestions, sections) {
