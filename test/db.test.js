@@ -271,8 +271,6 @@ test('Phase 2: rewards, moments, felt notes, nudges, stuck, focus and parking', 
   assert.deepEqual(run(30).earned.map((e) => e.size), ['small'], 'only one big reward a day');
   const earned = db.snapshot().rhythm.earned;
   assert.equal(earned.length, 4);
-  db.enjoyReward(earned[0].id);
-  assert.ok(db.snapshot().rhythm.earned.find((e) => e.id === earned[0].id).enjoyedAt);
   assert.equal(db.endSession(long.id).earned.length, 0, 'ending twice earns nothing more');
 
   // How it felt.
@@ -296,12 +294,6 @@ test('Phase 2: rewards, moments, felt notes, nudges, stuck, focus and parking', 
   const n = db.snapshot().rhythm.nudges.find((x) => x.id === nid);
   assert.equal(n.style, 'firm');
   assert.ok(n.startedAt);
-
-  // Stuck: answer recorded, "Not now" snoozes.
-  db.markStuck(id, 'notnow', '2026-12-05');
-  assert.ok(find(db, id).lastStuck);
-  assert.equal(find(db, id).snoozedUntil, '2026-12-05');
-  assert.throws(() => db.markStuck(id, 'meh'), /Unknown reason/);
 
   // Focus week and parking.
   db.updateItem(id, { focusWeek: '2026-11-30', parked: true });

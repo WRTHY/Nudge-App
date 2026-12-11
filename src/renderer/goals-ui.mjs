@@ -15,13 +15,6 @@ import { progressHtml, paintAll } from './progress.mjs';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/** How far a goal has come: its cards, finished ones counted. Pure, for tests. */
-export function aimProgress(aim, items) {
-  const cards = items.filter((i) => i.aimId === aim.id);
-  const done = cards.filter((i) => i.doneAt).length;
-  return { cards, done, total: cards.length, pct: cards.length ? Math.round((done / cards.length) * 100) : 0 };
-}
-
 /**
  * The section a new card for this goal goes into: where most of its cards are, else where most
  * goal cards of any goal are, else the first section outside the day job, else the first.

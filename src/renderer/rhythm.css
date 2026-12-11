@@ -1,5 +1,5 @@
 /* Phase 2 "Rhythm": the evening launch and wind-down cards, the weekly review prompt and panel,
-   Evenings & rewards settings, the stuck card and welcome back.
+   Evenings & rewards settings and welcome back.
    Built on the tokens in theme.css and the hero look in zones.css. */
 
 /* ---------- evening cards: a night-sky version of the hero ---------- */
@@ -92,13 +92,8 @@
 .rs-reward, .rs-add { display: grid; grid-template-columns: 1fr 110px auto; gap: 6px; align-items: center; }
 .overlay .panel .rs-reward input, .overlay .panel .rs-add input { padding: 7px 10px; }
 
-.next .step-form label + input + label { margin-top: 6px; }
-
-/* ---------- stuck, welcome back, tags ---------- */
-.stuck-why { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-.next .stuck-why .chip-btn { padding: 6px 12px; font-size: 13px; }
+/* ---------- welcome back, tags ---------- */
 .next.welcome .next-label > span:first-child { color: #fde68a; }
-.next-meter .fresh-start { font: 650 15px/1 var(--font-display); padding: 6px 12px; border-radius: 99px; background: rgb(255 255 255 / .14); }
 .tag.parked { color: var(--mute); font-style: italic; }
 .tag.focus { color: var(--fresh); font-weight: 600; }
 
