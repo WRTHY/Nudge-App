@@ -2942,5 +2942,60 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-11T19:37:39.398Z",
+  "sha": "2c83fff",
+  "run": "https://github.com/WRTHY/Nudge-App/actions/runs/48858453078",
+  "unit": {
+   "tests": 268,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 84.9,
+   "branches": 86.4
+  },
+  "e2e": {
+   "tests": 187,
+   "passed": 187,
+   "failed": 0,
+   "flaky": 0,
+   "skipped": 0,
+   "minutes": 3.7,
+   "flakyTests": [],
+   "slowest": [
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 6.6,
+     "flaky": false
+    },
+    {
+     "name": "AI breakdown (Anthropic API mocked) › without a key, it never calls the API (the free route is in breakdown.spec)",
+     "file": "ai.spec.ts",
+     "seconds": 5.3,
+     "flaky": false
+    },
+    {
+     "name": "drag and drop › reorders sections by their headers",
+     "file": "drag-drop.spec.ts",
+     "seconds": 5.1,
+     "flaky": false
+    },
+    {
+     "name": "drag and drop › drags an Inbox item straight into a section",
+     "file": "drag-drop.spec.ts",
+     "seconds": 4.8,
+     "flaky": false
+    },
+    {
+     "name": "drag and drop › moves a row to another section, with undo",
+     "file": "drag-drop.spec.ts",
+     "seconds": 4.7,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
