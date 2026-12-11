@@ -13,6 +13,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { unitIndex, compareTarget } from '../../e2e/mutation/layers.mjs';
 
 const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
 const results = path.resolve(arg('results', 'health-input'));
@@ -70,15 +71,22 @@ function e2e() {
   };
 }
 
+// Each e2e target's counts, plus `caught`: mutants the e2e specs or the unit tests kill, when the run
+// also tested the unit layer (mutation-report-unit). See e2e/mutation/layers.mjs.
 function mutation() {
   if (!fs.existsSync(results)) return null;
+  const unitText = read('mutation-report-unit', 'mutation.json');
+  const unit = unitText ? unitIndex(JSON.parse(unitText)) : null;
   const targets = {};
-  for (const dir of fs.readdirSync(results).filter((d) => d.startsWith('mutation-report-'))) {
+  for (const dir of fs.readdirSync(results).filter((d) => d.startsWith('mutation-report-') && d !== 'mutation-report-unit')) {
     const file = path.join(results, dir, 'mutation.json');
     if (!fs.existsSync(file)) continue;
+    const report = JSON.parse(fs.readFileSync(file, 'utf8'));
     const c = { Killed: 0, Timeout: 0, Survived: 0, NoCoverage: 0 };
-    for (const f of Object.values(JSON.parse(fs.readFileSync(file, 'utf8')).files)) for (const m of f.mutants) if (m.status in c) c[m.status]++;
-    targets[dir.replace('mutation-report-', '')] = { killed: c.Killed + c.Timeout, survived: c.Survived, noCoverage: c.NoCoverage };
+    for (const f of Object.values(report.files)) for (const m of f.mutants) if (m.status in c) c[m.status]++;
+    const t = { killed: c.Killed + c.Timeout, survived: c.Survived, noCoverage: c.NoCoverage };
+    if (unit) t.caught = compareTarget(report, unit).counts.either;
+    targets[dir.replace('mutation-report-', '')] = t;
   }
   return Object.keys(targets).length ? { targets } : null;
 }
@@ -153,7 +161,10 @@ function mutationNow(rows = history) {
   for (const r of rows) for (const [name, t] of Object.entries(r.mutation?.targets || {})) targets[name] = { ...t, date: r.date };
   const killed = Object.values(targets).reduce((s, t) => s + t.killed, 0);
   const total = Object.values(targets).reduce((s, t) => s + t.killed + t.survived + t.noCoverage, 0);
-  return { targets, score: total ? round((100 * killed) / total) : null };
+  // Any layer: only once every target has a combined count, so old and new targets don't mix.
+  const all = Object.values(targets);
+  const caught = all.length && all.every((t) => t.caught != null) ? all.reduce((s, t) => s + t.caught, 0) : null;
+  return { targets, score: total ? round((100 * killed) / total) : null, anyLayer: caught != null && total ? round((100 * caught) / total) : null };
 }
 
 // ---- badges (shields.io endpoint format) ----
@@ -173,6 +184,7 @@ if (E) {
   badge('flaky', 'flaky (last 10 runs)', flaky, flaky === 0 ? 'brightgreen' : flaky <= 2 ? 'yellow' : 'red');
 }
 if (M.score != null) badge('mutation', 'e2e mutation score', `${M.score}%`, colour(M.score, 80, 60));
+if (M.anyLayer != null) badge('mutation-any', 'mutation score (unit + e2e)', `${M.anyLayer}%`, colour(M.anyLayer, 80, 60));
 // The latest Intents run decides: with no API key it runs only the harness self-tests, and the
 // intents show as off (grey), not failing.
 const lastIntents = [...history].reverse().find((r) => r.intents)?.intents;
@@ -194,12 +206,19 @@ function chart(title, key, series, { yMax, type = 'line' } = {}) {
     series.length > 1 ? `\n${series.map((s, i) => `${['First', 'Second', 'Third'][i]} line: ${s.name}.`).join(' ')}\n` : ''].join('\n');
 }
 
-const mutationHistory = history.map((r, i) => ({ date: r.date, mutation: r.mutation ? { score: mutationNow(history.slice(0, i + 1)).score } : null }));
+const mutationHistory = history.map((r, i) => {
+  if (!r.mutation) return { date: r.date, mutation: null };
+  const now = mutationNow(history.slice(0, i + 1));
+  return { date: r.date, mutation: { score: now.score, anyLayer: now.anyLayer } };
+});
 const mutationChart = (() => {
   const rows = mutationHistory.filter((r) => r.mutation).slice(-SHOWN);
   if (rows.length < 2) return '_Mutation score: the chart starts after two runs._\n';
-  return ['```mermaid', 'xychart-beta', '    title "E2E mutation score (%)"', `    x-axis [${rows.map((r) => `"${label(r)}"`).join(', ')}]`,
-    '    y-axis 0 --> 100', `    line [${rows.map((r) => r.mutation.score ?? 0).join(', ')}]`, '```', ''].join('\n');
+  const layered = rows.some((r) => r.mutation.anyLayer != null);
+  return ['```mermaid', 'xychart-beta', `    title "${layered ? 'Mutation score (%)' : 'E2E mutation score (%)'}"`, `    x-axis [${rows.map((r) => `"${label(r)}"`).join(', ')}]`,
+    '    y-axis 0 --> 100', `    line [${rows.map((r) => r.mutation.score ?? 0).join(', ')}]`,
+    ...(layered ? [`    line [${rows.map((r) => r.mutation.anyLayer ?? 0).join(', ')}]`] : []), '```',
+    layered ? '\nFirst line: e2e specs alone. Second line: caught by unit or e2e tests (0 before it was measured).\n' : ''].join('\n');
 })();
 
 const lastRun = history[history.length - 1];
@@ -218,7 +237,8 @@ if (intentsOff) md.push(`| Intents | off | Needs an \`ANTHROPIC_API_KEY\` reposi
 const H = lastIntents?.harness;
 if (H?.tests) md.push(`| Intent harness self-tests | ${H.tests - H.failed} / ${H.tests} passing | The intent harness and each intent's checks, with a scripted stand-in for Claude. No key needed |`);
 if (I?.costUsd != null) md.push(`| Intent run cost | about $${I.costUsd.toFixed(2)} | Model tokens for the last intent run, at list price |`);
-if (M.score != null) md.push(`| E2E mutation score | ${M.score}% | Share of deliberate bugs the e2e specs catch ([how](${REPO}/blob/main/e2e/mutation/README.md)) |`);
+if (M.anyLayer != null) md.push(`| Mutation score, unit + e2e | ${M.anyLayer}% | Share of deliberate bugs that some test catches, unit or e2e: the rest could ship unnoticed ([how](${REPO}/blob/main/e2e/mutation/README.md#test-layers)) |`);
+if (M.score != null) md.push(`| E2E mutation score | ${M.score}% | Share of deliberate bugs the e2e specs alone catch ([how](${REPO}/blob/main/e2e/mutation/README.md)) |`);
 md.push('');
 
 md.push('## Trends', '');
@@ -234,11 +254,12 @@ md.push(chart('Intents achieved', 'intents', [
 ]), '');
 
 if (Object.keys(M.targets).length) {
-  md.push('## Mutation score by area', '', 'Each target pairs app modules with the specs meant to cover them. *Not reached* means no test in those specs runs that code at all.', '');
-  md.push('| Area | Score | Caught | Missed | Not reached | Last run |', '|---|---|---|---|---|---|');
+  md.push('## Mutation score by area', '', 'Each target pairs app modules with the specs meant to cover them. *Not reached* means no test in those specs runs that code at all. *Unit + e2e* counts a mutant as caught when the unit tests or the specs kill it.', '');
+  md.push('| Area | E2E score | Caught | Missed | Not reached | Unit + e2e | Last run |', '|---|---|---|---|---|---|---|');
   for (const [name, t] of Object.entries(M.targets).sort()) {
     const total = t.killed + t.survived + t.noCoverage;
-    md.push(`| ${name} | ${total ? round((100 * t.killed) / total) : 'n/a'}% | ${t.killed} | ${t.survived} | ${t.noCoverage} | ${t.date.slice(0, 10)} |`);
+    const any = t.caught != null && total ? `${round((100 * t.caught) / total)}%` : '–';
+    md.push(`| ${name} | ${total ? round((100 * t.killed) / total) : 'n/a'}% | ${t.killed} | ${t.survived} | ${t.noCoverage} | ${any} | ${t.date.slice(0, 10)} |`);
   }
   md.push('');
 }

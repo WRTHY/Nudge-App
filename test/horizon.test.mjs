@@ -160,6 +160,116 @@ test('AI review: the context lists the week, goals and projects by id, nothing m
   assert.match(text, /- 9: Site \| Work \| never touched \| no first step/);
 });
 
+// Edge cases found by mutation testing (npm run test:mutation -- --unit): each pins a boundary or
+// a branch no test above reached, and that a user would notice if it broke.
+
+test('timeLeft: where days turn into weeks and weeks into months', () => {
+  assert.equal(timeLeft('2026-12-01', '2026-12-14'), '13 days left');
+  assert.equal(timeLeft('2026-12-01', '2026-12-15'), '2 weeks left');
+  assert.equal(timeLeft('2026-01-01', '2026-03-11'), '10 weeks left'); // 69 days
+  assert.equal(timeLeft('2026-01-01', '2026-03-12'), '2 months left'); // 70 days
+  assert.equal(timeLeft('2026-12-02', '2026-12-01'), 'Ended yesterday');
+  assert.equal(timeLeft('2026-12-05', '2026-12-01'), 'Ended 4 days ago');
+});
+
+test('goals: just inside the on-pace band, and a total aimed at zero', () => {
+  const metrics = [{ id: 1, name: 'Run', unit: 'mi', kind: 'sum' }];
+  const g = goal({ kind: 'metric', metricId: 1, target: 100, starts: '2026-01-01', due: '2026-01-11' }); // 10 days
+  const on = (v, today) => goalStatus(g, { metrics, entries: [entry(1, '2026-01-02', v)] }, today);
+  // Half way through the window: 46 is within 5 points of the expected 50, 44 is not.
+  assert.equal(on(46, '2026-01-06').state, 'on-pace');
+  assert.equal(on(44, '2026-01-06').state, 'behind');
+  assert.equal(on(60, '2026-01-06').state, 'ahead');
+  assert.equal(on(59, '2026-01-06').state, 'on-pace');
+  // A goal of zero is met by zero.
+  const zero = goal({ kind: 'metric', metricId: 1, target: 0 });
+  assert.equal(goalStatus(zero, { metrics, entries: [entry(1, '2026-03-01', 0)] }, '2026-07-02').state, 'achieved');
+});
+
+test('goals: going down with no higher start counts only once the goal is reached', () => {
+  const weight = [{ id: 2, name: 'Weight', unit: 'lb', kind: 'latest' }];
+  const down = goal({ kind: 'metric', metricId: 2, target: 180, dir: 'down' });
+  // Nothing logged before the goal began, so there's no start to measure from.
+  assert.equal(goalStatus(down, { metrics: weight, entries: [entry(2, '2026-07-01', 185)] }, '2026-07-02').pct, 0);
+  assert.equal(goalStatus(down, { metrics: weight, entries: [entry(2, '2026-07-01', 180)] }, '2026-07-02').state, 'achieved');
+  // A start at the goal itself isn't "above" it either.
+  const flat = [entry(2, '2025-12-01', 180), entry(2, '2026-07-01', 181)];
+  assert.equal(goalStatus(down, { metrics: weight, entries: flat }, '2026-07-02').pct, 0);
+  // The latest entry in the window, and the latest before it as the start, whatever order they come in.
+  const shuffled = [entry(2, '2026-07-01', 190), entry(2, '2025-12-20', 200), entry(2, '2025-11-01', 210), entry(2, '2026-03-01', 195)];
+  assert.equal(goalStatus(down, { metrics: weight, entries: shuffled }, '2026-07-02').pct, 0.5);
+});
+
+test('goals: a best counts the highest, and a group leaves out archived lifts and other groups', () => {
+  const bench = [{ id: 1, name: 'Bench', unit: 'lb', kind: 'best' }];
+  const g = goal({ kind: 'metric', metricId: 1, target: 250 });
+  const es = [entry(1, '2026-02-01', 225), entry(1, '2026-03-01', 200)];
+  assert.equal(goalStatus(g, { metrics: bench, entries: es }, '2026-07-02').value, 225);
+
+  const metrics = [
+    { id: 1, name: 'Squat', unit: 'lb', kind: 'best', grp: 'club' },
+    { id: 2, name: 'Old press', unit: 'lb', kind: 'best', grp: 'club', archived: 1 },
+    { id: 3, name: 'Curl', unit: 'lb', kind: 'best', grp: 'arms' },
+    { id: 4, name: 'Deadlift', unit: 'lb', kind: 'best', grp: 'club' },
+  ];
+  const club = goal({ kind: 'group', grp: 'club', target: 1000 });
+  const entries = [
+    entry(1, '2026-03-01', 300), entry(2, '2026-03-01', 150), entry(3, '2026-03-01', 90),
+    // Deadlift not re-tested this year: its best from before counts, the highest one, and only its own.
+    entry(4, '2025-10-01', 365), entry(4, '2025-11-01', 340), entry(1, '2025-11-01', 999),
+  ];
+  const s = goalStatus(club, { metrics, entries }, '2026-07-02');
+  assert.equal(s.value, 665);
+  assert.equal(s.text, '665 of 1,000 lb across 2');
+  // An entry on the start day itself is this year's, not an old best.
+  const onStart = goalStatus(club, { metrics, entries: [entry(4, '2026-01-01', 400), entry(1, '2026-03-01', 300)] }, '2026-07-02');
+  assert.equal(onStart.value, 700);
+});
+
+test('goals: the same state sorts by the nearest due date', () => {
+  const list = [['2026-09-01', 'behind'], ['2026-03-01', 'behind'], ['2026-06-01', 'behind']].map(([due, state]) => ({ goal: { due }, status: { state } }));
+  assert.deepEqual(sortGoals(list).map((x) => x.goal.due), ['2026-03-01', '2026-06-01', '2026-09-01']);
+});
+
+test('social: quoted cells, tabs, a date column that is not first, and blank values', () => {
+  const quoted = parseSocialCsv('"Nov 1, 2026","1,500"\n"Nov 2, 2026","say ""hi"""');
+  assert.deepEqual(quoted.rows, [{ day: '2026-11-01', value: 1500 }]);
+  assert.equal(quoted.skipped, 1);
+  const tabs = parseSocialCsv('2026-11-01\t 70 \n2026-11-02\t\n');
+  assert.deepEqual(tabs.rows, [{ day: '2026-11-01', value: 70 }]);
+  assert.equal(tabs.skipped, 1, 'a blank value is skipped, not read as 0');
+  // A header with the date second and no follower-like name: the other column is the number.
+  const swapped = parseSocialCsv('Visitors,Day\n12,2026-11-01\n15,2026-11-02');
+  assert.deepEqual(swapped.rows, [{ day: '2026-11-01', value: 12 }, { day: '2026-11-02', value: 15 }]);
+  const unnamed = parseSocialCsv('Date,Amount\n2026-11-01,12');
+  assert.deepEqual(unnamed.rows, [{ day: '2026-11-01', value: 12 }]);
+  const named = parseSocialCsv('Fans,Date\n12,2026-11-01');
+  assert.deepEqual(named.rows, [{ day: '2026-11-01', value: 12 }]);
+  // A first line with a date anywhere in it is data, not a header.
+  assert.deepEqual(parseSocialCsv('x,2026-11-01').rows, []);
+  assert.equal(parseSocialCsv('x,2026-11-01').skipped, 1);
+});
+
+test('social: growth ignores days after today and entries in any order', () => {
+  const es = [entry(1, '2026-12-01', 210), entry(1, '2026-10-01', 100), entry(1, '2026-12-05', 999), entry(1, '2026-11-01', 150)];
+  assert.deepEqual(socialGrowth(1, es, '2026-12-01'), { now: 210, change: 60 });
+});
+
+test('AI review: singular words, and lines only for what there is', () => {
+  const text = reviewContext({ back: { moved: 1, sessions: 1, minutes: 0, quiet: [] }, candidates: [] });
+  assert.match(text, /^Last 7 days: 1 thing moved, 1 focus session\.$/m);
+  assert.doesNotMatch(text, /quiet|journal|Passed on|Goals:/);
+  const long = reviewContext({
+    back: { moved: 0, sessions: 0, quiet: [] }, candidates: [],
+    journalLine: 'x'.repeat(250), stuck: ['a', 'b', 'c', 'd', 'e', 'f'],
+    goals: Array.from({ length: 8 }, (_, i) => ({ title: `G${i}`, state: 'ahead', text: 't', left: 'Due today' })),
+  });
+  assert.match(long, /journal line for the week: x{200}$/m);
+  assert.match(long, /Passed on a lot: a, b, c, d, e\.$/m);
+  assert.equal((long.match(/^- G\d/gm) || []).length, 6);
+  assert.match(long, /- G0: Ahead, t, due today/);
+});
+
 test('AI review: the request carries the context and the last turns', () => {
   const history = Array.from({ length: 14 }, (_, i) => ({ role: i % 2 ? 'user' : 'assistant', content: `t${i}` }));
   const req = ai.buildReview({ context: 'CTX', history });

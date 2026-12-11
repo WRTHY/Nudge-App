@@ -6,7 +6,10 @@
 //
 //   name      used on the command line (`npm run test:mutation -- up-next`) and for the report folder
 //   mutate    Stryker mutate patterns (globs, or `file:startLine-endLine` to narrow a big file)
-//   specs     spec files under e2e/specs that should catch a broken line in `mutate`
+//   specs     spec files under e2e/specs that should catch a broken line in `mutate`. Chosen from
+//             evidence: `npm run test:mutation -- --reach` runs every spec once and lists the specs
+//             that reach each file. Add one when it reaches a dozen or so mutants the listed specs
+//             don't; a mutant no listed spec reaches is "no coverage" however good the specs are.
 //   break     the run fails if the mutation score drops below this (null: report only). Set
 //             from the first nightly baseline, a little under the score it reached
 //
@@ -17,19 +20,19 @@ export const TARGETS = [
   {
     name: 'up-next',
     mutate: ['src/renderer/scoring.mjs'],
-    specs: ['up-next', 'strip', 'projects'],
+    specs: ['up-next', 'strip', 'projects', 'week', 'rhythm', 'setup', 'horizon'],
     break: null,
   },
   {
     name: 'quick-add',
     mutate: ['src/renderer/smart.mjs'],
-    specs: ['quick-log', 'capture', 'projects'],
+    specs: ['quick-log', 'capture', 'projects', 'up-next'],
     break: null,
   },
   {
     name: 'streaks',
     mutate: ['src/renderer/pulse.mjs', 'src/renderer/order.mjs'],
-    specs: ['streaks', 'drag-drop', 'projects'],
+    specs: ['streaks', 'drag-drop', 'projects', 'states', 'work'],
     break: null,
   },
   {
@@ -47,31 +50,31 @@ export const TARGETS = [
   {
     name: 'rhythm',
     mutate: ['src/renderer/rhythm.mjs', 'src/renderer/rhythm-ui.mjs'],
-    specs: ['rhythm'],
+    specs: ['rhythm', 'horizon', 'settings', 'pomodoro'],
     break: null,
   },
   {
     name: 'momentum',
     mutate: ['src/renderer/momentum.mjs', 'src/renderer/momentum-ui.mjs'],
-    specs: ['momentum', 'ai'],
+    specs: ['momentum', 'ai', 'goals', 'templates', 'week', 'projects'],
     break: null,
   },
   {
     name: 'horizon',
     mutate: ['src/renderer/horizon.mjs', 'src/renderer/horizon-ui.mjs'],
-    specs: ['horizon'],
+    specs: ['horizon', 'goals'],
     break: null,
   },
   {
     name: 'life',
     mutate: ['src/renderer/life.mjs', 'src/renderer/stats.mjs'],
-    specs: ['life', 'quick-log'],
+    specs: ['life', 'quick-log', 'horizon'],
     break: null,
   },
   {
     name: 'windows',
     mutate: ['src/renderer/strip.mjs', 'src/renderer/capture.mjs', 'src/main/timer.js'],
-    specs: ['strip', 'capture', 'pomodoro', 'up-next'],
+    specs: ['strip', 'capture', 'pomodoro', 'up-next', 'timebar'],
     break: null,
   },
 ];

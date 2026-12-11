@@ -5,6 +5,10 @@
 //   npm run test:mutation -- --list       list the targets
 //   npm run test:mutation -- --changed origin/main
 //                                         only targets whose source or specs changed since that ref
+//   npm run test:mutation -- --unit       the unit tests (test/) against the same mutants, minutes not hours
+//   npm run test:mutation -- --combine    e2e + unit per target, from the reports on disk (see layers.mjs)
+//   npm run test:mutation -- --reach [targets]
+//                                         which specs reach each target's code (one run of every spec)
 //   node e2e/mutation/run.mjs --matrix [--changed ref]   target names as JSON, for CI
 //
 // Runs Stryker once per target with a Playwright + Electron test runner (playwright-electron-runner.mjs). Results are incremental:
@@ -16,6 +20,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { TARGETS, EXCLUDED_MUTATORS } from './targets.mjs';
+import { runUnit, combine, combinedMarkdown } from './layers.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const OUT = path.join(ROOT, 'reports', 'mutation');
@@ -39,8 +44,49 @@ if (changedRef) {
   const harness = [...changed].some((f) => f.startsWith('e2e/mutation/'));
   chosen = chosen.filter((t) => harness || [...t.mutate.map((f) => f.replace(/:\d.*$/, "")), ...t.specs.map((s) => `e2e/specs/${s}.spec.ts`)].some((f) => changed.has(f)));
 }
+if (args.includes('--reach')) { reach(chosen); process.exit(0); }
+if (args.includes('--unit') || args.includes('--combine')) {
+  const ok = args.includes('--unit') ? runUnit({ root: ROOT, out: OUT, targets: chosen, excluded: EXCLUDED_MUTATORS, full: args.includes('--full') }) : true;
+  const md = combinedMarkdown(combine({ out: OUT, targets: chosen }));
+  console.log(`\n${md}`);
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+  process.exit(ok ? 0 : 1);
+}
 if (args.includes('--matrix')) { console.log(JSON.stringify(chosen.map((t) => t.name))); process.exit(0); }
 if (!chosen.length) { console.log('No mutation targets affected.'); process.exit(0); }
+
+/**
+ * --reach: one initial run of every spec against every chosen target's code, then a table of which
+ * specs reach each file and how many mutants only unlisted specs reach. Use it to choose a target's
+ * specs from evidence: a mutant no listed spec reaches is "no coverage" however good the tests are.
+ */
+function reach(targets) {
+  const dir = path.join(OUT, '_reach');
+  fs.mkdirSync(dir, { recursive: true });
+  const allSpecs = fs.readdirSync(path.join(ROOT, 'e2e', 'specs')).filter((f) => f.endsWith('.spec.ts')).map((f) => f.replace(/\.spec\.ts$/, ''));
+  const file = path.join(dir, 'stryker.config.json');
+  const reachFile = path.join(dir, 'reach.json');
+  const config = { ...configFor({ name: '_reach', mutate: targets.flatMap((t) => t.mutate) }), dryRunOnly: true, incremental: false, reporters: ['clear-text'] };
+  fs.writeFileSync(file, JSON.stringify(config, null, 2));
+  const run = spawnSync('npx', ['stryker', 'run', path.relative(ROOT, file)], {
+    cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32',
+    env: { ...process.env, MUTATION_SPECS: allSpecs.join(','), MUTATION_REACH_FILE: reachFile },
+  });
+  if (run.status !== 0 || !fs.existsSync(reachFile)) process.exit(1);
+  const { total, reach: byFile } = JSON.parse(fs.readFileSync(reachFile, 'utf8'));
+  for (const t of targets) {
+    console.log(`\n${t.name} (listed: ${t.specs.join(', ')})`);
+    for (const f of t.mutate.map((m) => m.replace(/:\d.*$/, ''))) {
+      const specs = byFile[f] || {};
+      const listed = new Set(t.specs.flatMap((s) => specs[s] || []));
+      const extra = Object.entries(specs).filter(([s]) => !t.specs.includes(s))
+        .map(([s, ids]) => [s, ids.filter((id) => !listed.has(id)).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
+      const anyone = new Set(Object.values(specs).flat());
+      console.log(`  ${f}: ${total[f] ?? '?'} mutants, listed specs reach ${listed.size}, any spec reaches ${anyone.size}`);
+      for (const [s, n] of extra) console.log(`    + ${s.padEnd(12)} reaches ${n} more`);
+    }
+  }
+}
 
 function configFor(t) {
   const dir = path.join(OUT, t.name);
@@ -106,10 +152,10 @@ const score = ({ Killed = 0, Timeout = 0, Survived = 0, NoCoverage = 0 }) => {
   return total ? (100 * (Killed + Timeout)) / total : NaN;
 };
 
-const lines = ['| Target | Score | Killed | Timeout | Survived | Minutes | Gate |', '|---|---|---|---|---|---|---|'];
+const lines = ['| Target | Score | Killed | Timeout | Survived | No coverage | Minutes | Gate |', '|---|---|---|---|---|---|---|---|'];
 for (const r of rows) {
   const c = r.counts;
-  lines.push(`| ${r.t.name} | ${score(c).toFixed(1)}% | ${c.Killed ?? 0} | ${c.Timeout ?? 0} | ${c.Survived ?? 0} | ${r.minutes} | ${r.ok ? `ok (≥ ${r.t.break ?? '—'})` : '**below threshold or error**'} |`);
+  lines.push(`| ${r.t.name} | ${score(c).toFixed(1)}% | ${c.Killed ?? 0} | ${c.Timeout ?? 0} | ${c.Survived ?? 0} | ${c.NoCoverage ?? 0} | ${r.minutes} | ${r.ok ? `ok (≥ ${r.t.break ?? '—'})` : '**below threshold or error**'} |`);
 }
 const survivorList = rows.filter((r) => r.survivors.length).map((r) =>
   `\n<details><summary>${r.t.name}: ${r.survivors.length} surviving mutants</summary>\n\n${r.survivors.map((s) => `- ${s}`).join('\n')}\n</details>`).join('\n');

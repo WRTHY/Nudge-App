@@ -36,6 +36,7 @@
     "@playwright/test": "1.65.1",
     "@stryker-mutator/api": "10.1.1",
     "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/tap-runner": "10.1.1",
     "e2e": "0.26.1",
     "electron": "45.5.0",
     "electron-builder": "26.18.0",

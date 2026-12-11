@@ -18,14 +18,22 @@ export class ThisWeek {
     await expect(this.metric(m.name)).toBeVisible();
   }
 
-  /** Log a value and wait for it to land: the view re-renders after each save, which would wipe a value typed meanwhile. */
+  /**
+   * Log a value and wait for it to land. The view re-renders after each save (and once more after a
+   * new measurement is added), and a re-render between typing and clicking Log wipes the value, so
+   * the form submits empty and nothing is logged. Retry until the entry shows, but never log twice.
+   */
   async log(name: string, value: number) {
     const card = this.metric(name);
     const entries = card.locator('.chip-e');
     const before = await entries.count();
-    await card.getByLabel(`Value for ${name}`).fill(String(value));
-    await card.getByRole('button', { name: 'Log' }).click();
-    await expect(entries).toHaveCount(before + 1);
+    await expect(async () => {
+      if ((await entries.count()) === before) {
+        await card.getByLabel(`Value for ${name}`).fill(String(value));
+        await card.getByRole('button', { name: 'Log' }).click();
+      }
+      await expect(entries).toHaveCount(before + 1, { timeout: 1_000 });
+    }).toPass();
   }
 
   async setMilestone(text: string) {
