@@ -12,10 +12,12 @@ test('a goal is as far along as its cards', () => {
   assert.deepEqual(aimProgress({ id: 7 }, items), { cards: [], done: 0, total: 0, pct: 0 });
 });
 
-test('a new card for a goal goes where its other cards are, else Music', () => {
+test('a new card for a goal goes where its other cards are, else where goal cards usually go', () => {
   const items = [{ aimId: 5, sectionId: 2 }, { aimId: 5, sectionId: 2 }, { aimId: 5, sectionId: 1 }];
   assert.equal(aimSection({ id: 5 }, items, sections).name, 'Personal');
-  assert.equal(aimSection({ id: 6 }, items, sections).name, 'Music');
+  assert.equal(aimSection({ id: 6 }, items, sections).name, 'Personal', 'most goal cards outside work are in Personal');
+  assert.equal(aimSection({ id: 6 }, [{ aimId: 1, sectionId: 3 }], sections).name, 'Music', 'goal cards live in Music');
+  assert.equal(aimSection({ id: 6 }, [], sections).name, 'Personal', 'first section outside the day job');
   assert.equal(aimSection({ id: 6 }, [], [{ id: 1, name: 'Work' }]).name, 'Work');
   assert.equal(aimSection({ id: 6 }, [], [{ id: 9, name: 'Inbox' }]), null);
 });

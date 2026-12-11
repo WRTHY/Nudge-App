@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const { openDatabase, localDay } = require('./db');
 const { readWorkbookFile } = require('./importer');
+const packs = require('./packs');
 const { FocusTimer } = require('./timer');
 const { createUpdates, fetchLatestTag, isNewer, RELEASES_URL } = require('./updater');
 const { createMacUpdate } = require('./macupdate');
@@ -103,6 +104,10 @@ const WINDOW_SETTINGS = {
   pomodoro: (v) => typeof v === 'boolean',
   artFocus: (v) => typeof v === 'boolean',
   onboarded: (v) => typeof v === 'boolean',
+  // Which sections are the day job (evenings leave them out). Null = any section named Work/Job/Office.
+  dayJob: (v) => v === null || (Array.isArray(v) && v.length <= 10 && v.every((x) => typeof x === 'string' && x.trim() && x.length <= 40)),
+  // The body log on the week bar (packs.js). Saved cleaned, so anything object-shaped is accepted here.
+  bodyLog: (v) => !!v && typeof v === 'object' && !Array.isArray(v),
 };
 
 function readSettings() {
@@ -680,7 +685,7 @@ function openWork(itemId) {
 
 function registerIpc() {
   // After any change, tell the other windows (the strip, the main window) to refresh.
-  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'timer:pause', 'timer:resume', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown', 'ai:checkIn', 'ai:review', 'app:openPlaylist', 'sync:status', 'sync:choose', 'sync:now', 'sync:stop', 'sync:relayOn', 'sync:relayOff', 'sync:link']);
+  const READS = new Set(['app:info', 'app:setTheme', 'update:check', 'update:install', 'app:exportSetup', 'db:snapshot', 'db:lifeSnapshot', 'db:touchesFor', 'app:settings', 'timer:get', 'timer:pause', 'timer:resume', 'capture:key', 'strip:openMain', 'capture:show', 'capture:close', 'strip:hide', 'ai:status', 'ai:breakDown', 'ai:checkIn', 'ai:review', 'app:openPlaylist', 'sync:status', 'sync:choose', 'sync:now', 'sync:stop', 'sync:relayOn', 'sync:relayOff', 'sync:link']);
   const handle = (name, fn) => ipcMain.handle(name, async (e, ...args) => {
     const res = await fn(...args);
     if (!READS.has(name)) {
@@ -728,6 +733,7 @@ function registerIpc() {
     if (!ok) throw new Error(`Unknown setting ${key}`);
     if (!ok(value)) throw new Error(`That isn't a valid value for ${key}`);
     if (key === 'strip') { setStrip(value); return value; } // opens or closes it and keeps the tray menu in step
+    if (key === 'bodyLog') value = packs.cleanBody(value);
     return writeSettings({ [key]: value })[key];
   });
   handle('db:markMoment', (kind, day) => db.markMoment(kind, day));
@@ -861,6 +867,34 @@ function registerIpc() {
   handle('app:setTheme', (t) => setTheme(t));
   ipcMain.on('theme:get', (e) => { e.returnValue = currentTheme(); });
   handle('app:setAlwaysOnTop', (on) => { writeSettings({ alwaysOnTop: !!on }); win.setAlwaysOnTop(!!on); return !!on; });
+  // Setups (packs.js): the shape of this install, without its history, as a file; and back again.
+  handle('app:exportSetup', async () => {
+    const { canceled, filePath } = await dialog.showSaveDialog(win, {
+      title: 'Export setup',
+      defaultPath: 'nudge-setup.json',
+      filters: [{ name: 'Nudge setup', extensions: ['json'] }],
+    });
+    if (canceled || !filePath) return null;
+    const settings = readSettings();
+    const carried = packs.setupSettings(Object.fromEntries(packs.SETUP_SETTINGS.filter((k) => k in settings).map((k) => [k, settings[k]])));
+    fs.writeFileSync(filePath, JSON.stringify({ ...db.exportSetup(), exportedAt: new Date().toISOString(), settings: carried }, null, 2));
+    return filePath;
+  });
+  handle('app:importSetup', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: 'Import setup', properties: ['openFile'], filters: [{ name: 'Nudge setup', extensions: ['json'] }],
+    });
+    if (canceled || !filePaths?.length) return null;
+    const res = db.importSetup(fs.readFileSync(filePaths[0], 'utf8'));
+    if (Object.keys(res.settings).length) writeSettings(res.settings);
+    return res;
+  });
+  // A pack from first-run setup: its rows go in the database, its settings (if any) in settings.json.
+  handle('db:applyPack', (id, opts) => {
+    const res = db.applyPack(id, opts);
+    if (Object.keys(res.settings).length) writeSettings(res.settings);
+    return res;
+  });
   handle('app:exportJson', async () => {
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
       title: 'Export backup',
@@ -889,7 +923,14 @@ function start() {
   });
   app.whenReady().then(async () => {
     nativeTheme.themeSource = currentTheme();
-    db = await openDatabase(path.join(app.getPath('userData'), 'tracker.sqlite'), { wasmPath: wasmPath() });
+    // A brand-new install starts blank (first-run setup and packs fill it in); an existing one is
+    // never re-seeded. Tests keep the classic starter unless they ask (NUDGE_STARTER=blank).
+    const starter = process.env.NUDGE_STARTER || (process.env.NODE_ENV === 'test' ? 'classic' : 'blank');
+    const dbFile = path.join(app.getPath('userData'), 'tracker.sqlite');
+    const fresh = !fs.existsSync(dbFile);
+    db = await openDatabase(dbFile, { wasmPath: wasmPath(), starter });
+    // A blank install starts without the body log on the week bar; first-run setup can turn it on.
+    if (fresh && starter === 'blank' && readSettings().bodyLog === undefined) writeSettings({ bodyLog: packs.BODY_OFF });
     aiKeys = ai.createKeyStore(app.getPath('userData'), safeStorage);
     const sc = syncConfig();
     if (sc.folder || sc.relay) {

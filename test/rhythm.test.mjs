@@ -225,3 +225,17 @@ test('pomodoro rounds fill four dots, then start a fresh set', () => {
   assert.equal(roundsDone(5, false), 0);
   assert.equal(roundsDone(5, true), 1);
 });
+
+test('day-job sections come from settings.dayJob, else the Work/Job/Office name rule', async () => {
+  const { setDayJob, isWorkSection } = await import('../src/renderer/rhythm.mjs');
+  try {
+    assert.equal(isWorkSection({ name: 'Work' }), true);
+    assert.equal(isWorkSection({ name: 'Studio' }), false);
+    setDayJob(['Studio']);
+    assert.equal(isWorkSection({ name: 'studio ' }), true, 'case and spaces ignored');
+    assert.equal(isWorkSection({ name: 'Work' }), false, 'the list replaces the name rule');
+    setDayJob([]);
+    assert.equal(isWorkSection({ name: 'Work' }), false, 'an empty list: no day job at all');
+  } finally { setDayJob(null); }
+  assert.equal(isWorkSection({ name: 'Work' }), true);
+});

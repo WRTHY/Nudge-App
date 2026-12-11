@@ -10,6 +10,7 @@ import { dueLabel, progressOf, linkName } from './task.mjs';
 import { goalStatus, STATE_LABEL } from './horizon.mjs';
 import { dayKey, daysSince, freshness, isRecurring } from './scoring.mjs';
 import { rowState } from './order.mjs';
+import { isWorkSection } from './rhythm.mjs';
 import { progressHtml, paintAll } from './progress.mjs';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,13 +22,21 @@ export function aimProgress(aim, items) {
   return { cards, done, total: cards.length, pct: cards.length ? Math.round((done / cards.length) * 100) : 0 };
 }
 
-/** The section a new card for this goal goes into: where most of its cards are, else Music, else the first. */
+/**
+ * The section a new card for this goal goes into: where most of its cards are, else where most
+ * goal cards of any goal are, else the first section outside the day job, else the first.
+ */
 export function aimSection(aim, items, sections) {
   const open = sections.filter((s) => s.name !== 'Inbox');
-  const count = {};
-  for (const i of items) if (i.aimId === aim.id) count[i.sectionId] = (count[i.sectionId] || 0) + 1;
-  const best = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
-  return (best && open.find((s) => s.id === Number(best[0]))) || open.find((s) => s.name === 'Music') || open[0] || null;
+  const most = (keep) => {
+    const count = {};
+    for (const i of items) if (keep(i)) count[i.sectionId] = (count[i.sectionId] || 0) + 1;
+    const ranked = Object.entries(count).sort((a, b) => b[1] - a[1]);
+    for (const [id] of ranked) { const s = open.find((x) => x.id === Number(id)); if (s) return s; }
+    return null;
+  };
+  return most((i) => i.aimId === aim.id) || most((i) => i.aimId != null && !isWorkSection(open.find((x) => x.id === i.sectionId)))
+    || open.find((s) => !isWorkSection(s)) || open[0] || null;
 }
 
 /** A card's progress as its bar shows it (an Ongoing card never reads as untouched). */

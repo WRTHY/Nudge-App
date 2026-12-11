@@ -2,6 +2,7 @@
 //
 //  dataDir    a fresh temp folder per test (NUDGE_DATA_DIR), so no test sees another's data
 //  seed       optional, per describe: `test.use({ seed: (s) => { ... } })` builds the database first
+//  starter    what a brand-new database starts with: 'classic' (default) or 'blank' (a real new install)
 //  settings   settings.json written before launch (the next-up strip is off unless a test turns it on)
 //  anthropic  a local mock of the Anthropic API; the app is always pointed at it
 //  app        the launched Electron app, traced; trace + screenshot attached on failure
@@ -25,6 +26,7 @@ type Fixtures = {
   /** Wrapped in an object: Playwright would treat a bare function option as a fixture. Use `withData`. */
   seed: { build: SeedFn } | undefined;
   settings: Record<string, unknown>;
+  starter: 'classic' | 'blank';
   dataDir: string;
   anthropic: MockAnthropic;
   app: ElectronApplication;
@@ -43,7 +45,7 @@ export async function mainWindow(app: ElectronApplication): Promise<Page> {
   return page;
 }
 
-export async function launch(dataDir: string, anthropic: MockAnthropic) {
+export async function launch(dataDir: string, anthropic: MockAnthropic, starter: 'classic' | 'blank' = 'classic') {
   const args = [ROOT];
   // Linux CI containers run as root without a setuid sandbox; Windows doesn't need this.
   if (process.platform === 'linux') args.push('--no-sandbox', '--password-store=basic');
@@ -52,7 +54,7 @@ export async function launch(dataDir: string, anthropic: MockAnthropic) {
   delete env.ELECTRON_RUN_AS_NODE;
   return electron.launch({
     args,
-    env: { ...env, NUDGE_DATA_DIR: dataDir, ANTHROPIC_BASE_URL: anthropic.url, NODE_ENV: 'test' },
+    env: { ...env, NUDGE_DATA_DIR: dataDir, ANTHROPIC_BASE_URL: anthropic.url, NODE_ENV: 'test', NUDGE_STARTER: starter },
     timeout: 30_000,
   });
 }
@@ -106,6 +108,7 @@ export const test = base.extend<Fixtures>({
   seed: [undefined, { option: true }],
   // Evening cards and nudges follow the real clock, so they're off unless a test turns them on.
   settings: [{ ...E2E_SETTINGS }, { option: true }],
+  starter: ['classic', { option: true }],
 
   dataDir: async ({ seed, settings }, use) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nudge-e2e-'));
@@ -122,10 +125,10 @@ export const test = base.extend<Fixtures>({
     await mock.stop();
   },
 
-  app: async ({ dataDir, anthropic }, use, testInfo) => {
+  app: async ({ dataDir, anthropic, starter }, use, testInfo) => {
     const runs: Run[] = [];
     runsOf.set(testInfo, runs);
-    const first = { app: await launch(dataDir, anthropic), trace: testInfo.outputPath('trace-run1.zip') };
+    const first = { app: await launch(dataDir, anthropic, starter), trace: testInfo.outputPath('trace-run1.zip') };
     runs.push(first);
     await startTracing(first.app);
     await use(first.app);
@@ -148,12 +151,12 @@ export const test = base.extend<Fixtures>({
     await use(nudge);
   },
 
-  relaunch: async ({ app, dataDir, anthropic }, use, testInfo) => {
+  relaunch: async ({ app, dataDir, anthropic, starter }, use, testInfo) => {
     void app; // depends on app so the first run exists before any relaunch
     await use(async () => {
       const runs = runsOf.get(testInfo)!;
       await finishRun(runs[runs.length - 1], false, testInfo, `run${runs.length}`);
-      const next = { app: await launch(dataDir, anthropic), trace: testInfo.outputPath(`trace-run${runs.length + 1}.zip`) };
+      const next = { app: await launch(dataDir, anthropic, starter), trace: testInfo.outputPath(`trace-run${runs.length + 1}.zip`) };
       runs.push(next);
       await startTracing(next.app);
       const nudge = new NudgePage(await mainWindow(next.app));

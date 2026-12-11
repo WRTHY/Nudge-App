@@ -8,7 +8,7 @@ import { createRhythm } from './rhythm-ui.mjs';
 import { createOnboarding } from './onboarding.mjs';
 import { matchTemplate, describeTemplate, templateWeek } from './templates.mjs';
 import { createTemplatesUi } from './templates-ui.mjs';
-import { roundsDone, isWelcomeBack } from './rhythm.mjs';
+import { roundsDone, isWelcomeBack, setDayJob } from './rhythm.mjs';
 import { createMomentum } from './momentum-ui.mjs';
 import { suggestOptions } from './momentum.mjs';
 import { createHorizon } from './horizon-ui.mjs';
@@ -20,7 +20,7 @@ import { progressHtml, paintAll, installProgress } from './progress.mjs';
 import { eveningBar, drawBar, durationLabel } from './timebar.mjs';
 import { starterSteps, buildPrompt, parsePasted, claudeUrl } from './breakdown.mjs';
 import { updateWords, updateLink } from './update.mjs';
-import { weekOf, addDays as shiftDay, dayPlan, weekCounts, workoutFor, weighIn, dayTitle, bodyMetrics, BODY } from './week.mjs';
+import { weekOf, addDays as shiftDay, dayPlan, weekCounts, workoutFor, weighIn, dayTitle, bodyMetrics, bodyConfig, bodySpecs } from './week.mjs';
 
 const api = window.tracker;
 const $ = (id) => document.getElementById(id);
@@ -177,6 +177,7 @@ function render() {
   // Re-rendering mid-drag would swap out the row being dragged. Anything that renders
   // directly (the timer, AI status) waits for the drop too.
   if (sortable.active() || bars.busy()) { renderAfterDrag = true; return; }
+  setDayJob(settings.dayJob);
   const { sections, items } = state;
   const today = dayKey();
   const moved = items.filter((i) => daysSince(i.lastTouched) === 0).length;
@@ -757,25 +758,43 @@ function renderDay(items) {
   if (focused) el.querySelector(`[data-log="${focused}"] input`)?.focus();
 }
 
-/** The weigh-in (Mondays) and the workout, for today or a day already gone. */
+/** Rename a section, keeping the day-job list (settings.dayJob, by name) pointing at it. */
+async function renameSection(id, name) {
+  const old = state.sections.find((x) => x.id === id)?.name;
+  await api.renameSection(id, name);
+  const list = settings.dayJob;
+  if (old && Array.isArray(list) && list.some((n) => n.toLowerCase() === old.toLowerCase())) {
+    const next = list.map((n) => (n.toLowerCase() === old.toLowerCase() ? String(name).trim().slice(0, 40) : n));
+    settings = { ...settings, dayJob: await api.setSetting('dayJob', next) };
+  }
+}
+
+/** The Body log pack's settings (classic bench/deadlift/squat when never set). */
+const bodyCfg = () => bodyConfig(settings.bodyLog);
+/** Lifts the add box may create on a first log ("squat 315"), and their unit. */
+const logLifts = () => { const c = bodyCfg(); return [c.on ? c.lifts : [], c.weightUnit]; };
+
+/** The weigh-in and the workout, for today or a day already gone. Nothing when the Body log is off. */
 function bodyHtml(day, today) {
-  if (day > today) return '';
-  const w = weighIn(body.entries, body.metrics, day);
-  const wo = workoutFor(body.entries, body.metrics, day);
+  const cfg = bodyCfg();
+  if (day > today || !cfg.on) return '';
+  const w = weighIn(body.entries, body.metrics, day, cfg);
+  const wo = workoutFor(body.entries, body.metrics, day, cfg);
   const field = (key, label, unit, entry, hint) => `<form class="log-line" data-log="${key}" data-testid="log-${key}">
       <span class="log-label">${label}${hint ? ` <em>${hint}</em>` : ''}</span>
       ${entry ? `<span class="log-val">${esc(String(entry.value))} ${unit}</span><button type="button" class="link" data-unlog="${entry.id}" aria-label="Remove ${label} ${entry.value}">Undo</button>`
         : `<input inputmode="decimal" aria-label="${label} in ${unit}" placeholder="${unit}"><button class="btn-sm">Log</button>`}
     </form>`;
   const lines = [];
-  if (w) lines.push(field('weight', 'Weigh-in', 'lb', w.entry, ''));
-  if (wo.lift) lines.push(field('lift', wo.lift, 'lb', wo.liftEntry, `workout ${wo.number}`));
-  lines.push(field('run', 'Run', 'mi', wo.runEntry, !wo.lift ? `workout ${wo.number}` : ''));
+  if (w) lines.push(field('weight', 'Weigh-in', cfg.weightUnit, w.entry, ''));
+  if (wo.lift) lines.push(field('lift', esc(wo.lift), cfg.weightUnit, wo.liftEntry, `workout ${wo.number}`));
+  lines.push(field('run', 'Run', cfg.distUnit, wo.runEntry, !wo.lift ? `workout ${wo.number}` : ''));
   return `<div class="day-log" data-testid="day-log">${lines.join('')}</div>`;
 }
 
 async function metricFor(spec) {
-  const found = spec.name === 'Weight' ? bodyMetrics(body.metrics).weight : spec.name === 'Run' ? bodyMetrics(body.metrics).run : bodyMetrics(body.metrics).lifts[spec.name];
+  const b = bodyMetrics(body.metrics, bodyCfg());
+  const found = spec.name === 'Weight' ? b.weight : spec.name === 'Run' ? b.run : b.lifts[spec.name];
   return found ? found.id : api.addMetric(spec);
 }
 
@@ -785,7 +804,9 @@ $('routines').addEventListener('submit', async (e) => {
   const input = f && f.querySelector('input');
   const value = Number(String(input?.value || '').replace(',', '.'));
   if (!f || !(value > 0)) return;
-  const wo = workoutFor(body.entries, body.metrics, selectedDay);
+  const cfg = bodyCfg();
+  const wo = workoutFor(body.entries, body.metrics, selectedDay, cfg);
+  const BODY = bodySpecs(cfg);
   const spec = f.dataset.log === 'weight' ? BODY.weight : f.dataset.log === 'run' ? BODY.run : BODY.lift(wo.lift);
   try {
     const id = await api.logEntry(await metricFor(spec), value, selectedDay);
@@ -1105,7 +1126,7 @@ $('add').addEventListener('submit', (e) => {
   e.preventDefault();
   const tpl = matchTemplate($('addText').value, state.templates);
   if (tpl) { useTemplate(tpl); return; }
-  const log = parseLog($('addText').value, metricList);
+  const log = parseLog($('addText').value, metricList, ...logLifts());
   if (log) { quickLog(log); return; }
   const parsed = parseSmart($('addText').value, state.sections);
   if (!parsed.title) return;
@@ -1201,7 +1222,7 @@ function onAddInput() {
     $('addSuggest').hidden = true;
     return;
   }
-  const log = parseLog(addText.value, metricList);
+  const log = parseLog(addText.value, metricList, ...logLifts());
   $('addGo').textContent = log ? 'Log' : 'Add';
   if (log) {
     $('addHint').hidden = false;
@@ -1438,12 +1459,12 @@ $('sections').addEventListener('change', (e) => {
 $('sections').addEventListener('keydown', (e) => {
   const r = e.target.dataset.rename;
   if (!r) return;
-  if (e.key === 'Enter') { const v = e.target.value; renaming = null; act(() => api.renameSection(Number(r), v)); }
+  if (e.key === 'Enter') { const v = e.target.value; renaming = null; act(() => renameSection(Number(r), v)); }
   if (e.key === 'Escape') { renaming = null; render(); }
 });
 $('sections').addEventListener('focusout', (e) => {
   const r = e.target.dataset?.rename;
-  if (r && renaming) { const v = e.target.value; renaming = null; act(() => api.renameSection(Number(r), v)); }
+  if (r && renaming) { const v = e.target.value; renaming = null; act(() => renameSection(Number(r), v)); }
 });
 
 /* ---------- settings: one page, grouped by job (replaces the ⋯ menu) ---------- */
@@ -1511,6 +1532,24 @@ $('stImport').onclick = async () => {
 $('stExport').onclick = async () => {
   const file = await api.exportJson();
   if (file) toast(`Saved backup to ${file}`);
+};
+$('stExportSetup').onclick = async () => {
+  try {
+    const file = await api.exportSetup();
+    if (file) toast(`Saved your setup to ${file}`);
+  } catch (err) { toast(`Couldn't export: ${cleanErr(err)}`); }
+};
+$('stImportSetup').onclick = async () => {
+  try {
+    const res = await api.importSetup();
+    if (!res) return;
+    settings = await api.settings();
+    const a = res.added;
+    const parts = [[a.sections, 'section'], [a.routines, 'repeating card'], [a.templates, 'template'], [a.rewards, 'reward'], [a.metrics, 'measurement']]
+      .filter(([n]) => n).map(([n, w]) => `${n} ${w}${n === 1 ? '' : 's'}`);
+    toast(parts.length ? `Added ${parts.join(', ')}` : 'Everything in that setup is already here');
+    await load();
+  } catch (err) { toast(`Couldn't import: ${cleanErr(err)}`); }
 };
 /* sync between PCs (Settings > Data) */
 const ago = (ts) => {

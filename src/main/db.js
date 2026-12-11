@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const initSqlJs = require('sql.js');
+const packs = require('./packs');
 
 /** Tables whose rows have a local number id; sync gives each row a global id (gid) too. */
 const SYNC_ID_TABLES_V14 = ['sections', 'templates', 'items', 'metrics', 'rewards', 'sessions', 'touches', 'entries', 'skips', 'earned', 'nudges', 'stuck', 'steps', 'goals'];
@@ -266,6 +267,8 @@ const cleanTime = (v) => {
 };
 
 const DEFAULT_SECTIONS = ['Work', 'Personal', 'Music'];
+/** A new install's sections: plain ones that onboarding renames. */
+const BLANK_SECTIONS = ['Work', 'Personal'];
 const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? ''));
 /** Social platforms a measurement can come from. "other" covers anything else. */
 const SOCIAL = ['instagram', 'tiktok', 'youtube', 'x', 'spotify', 'soundcloud', 'other'];
@@ -349,7 +352,16 @@ function cleanGoal(g, full) {
   return out;
 }
 
-async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
+/**
+ * What a brand-new database starts with. 'blank' (new installs): two plain sections and the starter
+ * reward menu, nothing personal. 'classic' (the original install, and most tests): also the Music
+ * section, the weekly "Record a MM" routine and the "review" ticket template. Existing databases
+ * never re-seed, so this only matters the first time a file is created.
+ */
+const STARTERS = ['blank', 'classic'];
+
+async function openDatabase(file, { wasmPath, now = () => Date.now(), starter = 'classic' } = {}) {
+  if (!STARTERS.includes(starter)) throw new Error(`Unknown starter: ${starter}`);
   const SQL = await initSqlJs(wasmPath ? { locateFile: () => wasmPath } : undefined);
   const exists = file && fs.existsSync(file);
   const db = exists ? new SQL.Database(fs.readFileSync(file)) : new SQL.Database();
@@ -382,26 +394,28 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
 
   // migrations
   const version = one('PRAGMA user_version').user_version;
+  // A fresh 'blank' database skips the personal starter rows; packs (applyPack) add them on request.
+  const classic = version > 0 || starter === 'classic';
   if (version < MIGRATIONS.length) {
     tx(() => {
       for (let v = version; v < MIGRATIONS.length; v++) db.exec(MIGRATIONS[v]);
       run(`PRAGMA user_version = ${MIGRATIONS.length}`);
       if (version === 0) {
-        DEFAULT_SECTIONS.forEach((name, i) =>
+        (classic ? DEFAULT_SECTIONS : BLANK_SECTIONS).forEach((name, i) =>
           run('INSERT INTO sections (name, position, created_at) VALUES (?, ?, ?)', [name, i, now()]));
       }
       if (version < 7) {
         DEFAULT_REWARDS.forEach(([label, size], i) =>
           run('INSERT INTO rewards (label, size, position, created_at) VALUES (?, ?, ?, ?)', [label, size, i, now()]));
       }
-      if (version < 11) {
+      if (version < 11 && classic) {
         // A starter template: a ticket review (one-off, in Work). The weekly mix lives on its routine (see 12).
         const sec = (name) => one('SELECT id FROM sections WHERE name = ?', [name])?.id
           ?? one("SELECT id FROM sections WHERE name <> 'Inbox' ORDER BY position, id")?.id ?? null;
         run(`INSERT OR IGNORE INTO templates (trigger, title, section_id, kind, steps, repeat_days, tickets, created_at)
              VALUES ('review', 'Review {}', ?, 'task', NULL, NULL, 1, ?)`, [sec('Work'), now()]);
       }
-      if (version < 3) {
+      if (version < 3 && classic) {
         // The first recurring item: record a Mix Monday every Monday.
         let music = one("SELECT id FROM sections WHERE name = 'Music'");
         if (!music) {
@@ -1399,6 +1413,102 @@ async function openDatabase(file, { wasmPath, now = () => Date.now() } = {}) {
         }
         return { metrics: Object.keys(ids).length, entries: n, journal: j };
       });
+    },
+
+    /* ---------- setups: an install's shape without its history (see packs.js) ---------- */
+
+    /** Sections, repeating routines, templates, rewards and measurements, by name, for Export setup. */
+    exportSetup() {
+      const secName = Object.fromEntries(all('SELECT id, name FROM sections').map((x) => [x.id, x.name]));
+      const routines = all(`SELECT id, section_id AS sectionId, title, kind, repeat_days AS repeatDays, cue_time AS cueTime, work, music
+                            FROM items WHERE repeat_days IS NOT NULL AND done_at IS NULL ORDER BY section_id, position, id`)
+        .map((r) => ({
+          title: r.title, section: secName[r.sectionId] || null, kind: r.kind, repeatDays: r.repeatDays,
+          cueTime: r.cueTime || null, work: r.work || null, music: !!r.music,
+          steps: all('SELECT title FROM steps WHERE item_id = ? ORDER BY position, id', [r.id]).map((x) => x.title),
+        }));
+      return packs.normalize({
+        sections: all("SELECT name FROM sections WHERE name <> 'Inbox' ORDER BY position, created_at, id").map((x) => x.name),
+        routines,
+        templates: api.templates().map((t) => ({
+          trigger: t.trigger, title: t.title, section: secName[t.sectionId] || null, kind: t.kind,
+          steps: t.steps, repeatDays: t.repeatDays, tickets: t.tickets,
+        })),
+        rewards: all('SELECT label, size FROM rewards ORDER BY position, id'),
+        metrics: all(`SELECT name, unit, kind, goal, goal_dir AS goalDir, grp, grp_goal AS grpGoal FROM metrics
+                      WHERE social IS NULL AND archived = 0 ORDER BY position, id`),
+      });
+    },
+
+    /**
+     * Merge a setup (or a pack's setup) in. Adds what's missing, matched by name: a section, a
+     * routine (an open repeating card with that title), a template (its trigger word), a reward (its
+     * label), a measurement (its name). Never deletes, renames or duplicates. Settings are the
+     * caller's job (they live in settings.json). Returns how many of each were added.
+     */
+    importSetup(raw) {
+      const s = packs.parseSetup(raw);
+      const added = { sections: 0, routines: 0, templates: 0, rewards: 0, metrics: 0 };
+      tx(() => {
+        const sectionId = (name) => {
+          const n = String(name ?? '').trim().slice(0, 40);
+          if (!n) return one("SELECT id FROM sections WHERE name <> 'Inbox' ORDER BY position, id")?.id ?? null;
+          const found = one('SELECT id FROM sections WHERE lower(name) = lower(?)', [n]);
+          if (found) return found.id;
+          const pos = one('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM sections').p;
+          run('INSERT INTO sections (name, position, created_at) VALUES (?, ?, ?)', [n, pos, now()]);
+          added.sections++;
+          return lastId();
+        };
+        for (const name of s.sections) sectionId(name);
+        for (const r of s.routines) {
+          const title = String(r.title ?? '').trim().slice(0, 140);
+          const rep = cleanDays(r.repeatDays);
+          if (!title || !rep) continue;
+          if (one('SELECT id FROM items WHERE title = ? AND repeat_days IS NOT NULL AND done_at IS NULL', [title])) continue;
+          const sec = sectionId(r.section);
+          if (sec == null) continue;
+          const steps = (Array.isArray(r.steps) ? r.steps : []).map((x) => String(x ?? '').trim().slice(0, 140)).filter(Boolean).slice(0, 12);
+          run(`INSERT INTO items (section_id, title, kind, created_at, repeat_days, cue_time, work, music, next_step)
+               VALUES (?, ?, 'project', ?, ?, ?, ?, ?, ?)`,
+            [sec, title, now(), rep, /^([01]\d|2[0-3]):[0-5]\d$/.test(String(r.cueTime ?? '')) ? r.cueTime : null, cleanWork(r.work), r.music ? 1 : 0, steps[0] ?? null]);
+          const itemId = lastId();
+          steps.forEach((st, i) => run('INSERT INTO steps (item_id, title, milestone, position, created_at) VALUES (?, ?, 0, ?, ?)', [itemId, st, i, now()]));
+          added.routines++;
+        }
+        for (const t of s.templates) {
+          let trigger;
+          try { trigger = cleanTrigger(t.trigger); } catch { continue; }
+          const title = String(t.title ?? '').trim().slice(0, 140);
+          if (!title || one('SELECT id FROM templates WHERE trigger = ?', [trigger])) continue;
+          const tickets = !!t.tickets && !one('SELECT id FROM templates WHERE tickets = 1');
+          run(`INSERT INTO templates (trigger, title, section_id, kind, steps, repeat_days, tickets, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [trigger, title, sectionId(t.section), t.kind === 'project' ? 'project' : 'task', cleanSteps(t.steps), cleanDays(t.repeatDays), tickets ? 1 : 0, now()]);
+          added.templates++;
+        }
+        for (const r of s.rewards) {
+          const label = String(r.label ?? '').trim().slice(0, 80);
+          if (!label || one('SELECT id FROM rewards WHERE lower(label) = lower(?)', [label])) continue;
+          const pos = one('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM rewards').p;
+          run('INSERT INTO rewards (label, size, position, created_at) VALUES (?, ?, ?, ?)', [label, SIZES.includes(r.size) ? r.size : 'small', pos, now()]);
+          added.rewards++;
+        }
+        for (const m of s.metrics) {
+          const name = String(m.name ?? '').trim().slice(0, 40);
+          if (!name || one('SELECT id FROM metrics WHERE lower(name) = lower(?) AND social IS NULL', [name])) continue;
+          const pos = one('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM metrics').p;
+          run(`INSERT INTO metrics (name, unit, kind, goal, goal_dir, grp, grp_goal, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [name, String(m.unit || '').slice(0, 12), ['sum', 'latest', 'best'].includes(m.kind) ? m.kind : 'sum',
+              numOrNull(m.goal), m.goalDir === 'down' ? 'down' : 'up', strOrNull(m.grp), numOrNull(m.grpGoal), pos, now()]);
+          added.metrics++;
+        }
+      });
+      return { added, settings: packs.setupSettings(s.settings) };
+    },
+
+    /** Turn on a pack (packs.js): adds its rows; the settings it carries come back for the caller to save. */
+    applyPack(id, opts = {}) {
+      return api.importSetup(packs.packSetup(id, opts));
     },
 
     /** Full JSON export, for backups. */

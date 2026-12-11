@@ -2,6 +2,7 @@
 import { suggest, daysSince, freshness, checklist } from './scoring.mjs';
 import { suggestOptions } from './momentum.mjs';
 import { startStreakInfo } from './pulse.mjs';
+import { setDayJob } from './rhythm.mjs';
 import { eveningBar, drawBar } from './timebar.mjs';
 
 const api = window.tracker;
@@ -24,6 +25,7 @@ const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 
 
 async function load() {
   [state, settings] = await Promise.all([api.snapshot(), api.settings().catch(() => ({}))]);
+  setDayJob(settings.dayJob);
   render();
 }
 
