@@ -2,7 +2,7 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/Nudge-App/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/Nudge-App/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-12 03:48 UTC from [4abda95](https://github.com/WRTHY/Nudge-App/commit/4abda95218a9be570559ea04b80977f6f8b3c9de) ([run](https://github.com/WRTHY/Nudge-App/actions/runs/48916391442)).
+Last updated 2026-12-12 03:54 UTC from [4abda95](https://github.com/WRTHY/Nudge-App/commit/4abda95218a9be570559ea04b80977f6f8b3c9de) ([run](https://github.com/WRTHY/Nudge-App/actions/runs/48927560723)).
 
 | | Now | What it means |
 |---|---|---|
@@ -12,7 +12,7 @@ Last updated 2026-12-12 03:48 UTC from [4abda95](https://github.com/WRTHY/Nudge-
 | E2E flaky | 0 in the last run | Failed, then passed on the retry. Should be 0 |
 | E2E duration | 5.3 min | Whole suite, 2 workers |
 | Intents | off | Needs an `ANTHROPIC_API_KEY` repository secret, so for now only the harness self-tests run ([how](https://github.com/WRTHY/Nudge-App/blob/main/e2e/intents/README.md)) |
-| Intent harness self-tests | 29 / 29 passing | The intent harness and each intent's checks, with a scripted stand-in for Claude. No key needed |
+| Intent harness self-tests | 28 / 29 passing | The intent harness and each intent's checks, with a scripted stand-in for Claude. No key needed |
 | E2E mutation score | 42.3% | Share of deliberate bugs the e2e specs alone catch ([how](https://github.com/WRTHY/Nudge-App/blob/main/e2e/mutation/README.md)) |
 
 ## Trends
@@ -74,10 +74,10 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "Intents achieved"
-    x-axis ["12-04", "12-04", "12-05", "12-06", "12-08", "12-08", "12-10", "12-11"]
+    x-axis ["12-04", "12-04", "12-05", "12-06", "12-08", "12-08", "12-10", "12-11", "12-12"]
     y-axis 0 --> 1
-    line [0, 0, 0, 0, 0, 0, 0, 0]
-    line [0, 0, 0, 0, 0, 0, 0, 0]
+    line [0, 0, 0, 0, 0, 0, 0, 0, 0]
+    line [0, 0, 0, 0, 0, 0, 0, 0, 0]
 ```
 
 First line: achieved. Second line: intents.
