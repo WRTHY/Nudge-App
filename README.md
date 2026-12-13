@@ -2,7 +2,7 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/Nudge-App/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/Nudge-App/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-13 02:31 UTC from [4abda95](https://github.com/WRTHY/Nudge-App/commit/4abda95218a9be570559ea04b80977f6f8b3c9de) ([run](https://github.com/WRTHY/Nudge-App/actions/runs/49056642931)).
+Last updated 2026-12-13 03:02 UTC from [4abda95](https://github.com/WRTHY/Nudge-App/commit/4abda95218a9be570559ea04b80977f6f8b3c9de) ([run](https://github.com/WRTHY/Nudge-App/actions/runs/49047408149)).
 
 | | Now | What it means |
 |---|---|---|
@@ -13,7 +13,7 @@ Last updated 2026-12-13 02:31 UTC from [4abda95](https://github.com/WRTHY/Nudge-
 | E2E duration | 5.3 min | Whole suite, 2 workers |
 | Intents | off | Needs an `ANTHROPIC_API_KEY` repository secret, so for now only the harness self-tests run ([how](https://github.com/WRTHY/Nudge-App/blob/main/e2e/intents/README.md)) |
 | Intent harness self-tests | 29 / 29 passing | The intent harness and each intent's checks, with a scripted stand-in for Claude. No key needed |
-| E2E mutation score | 42.3% | Share of deliberate bugs the e2e specs alone catch ([how](https://github.com/WRTHY/Nudge-App/blob/main/e2e/mutation/README.md)) |
+| E2E mutation score | 44.1% | Share of deliberate bugs the e2e specs alone catch ([how](https://github.com/WRTHY/Nudge-App/blob/main/e2e/mutation/README.md)) |
 
 ## Trends
 
@@ -65,9 +65,9 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "E2E mutation score (%)"
-    x-axis ["12-04", "12-04", "12-05", "12-06", "12-08", "12-08", "12-09", "12-11", "12-12"]
+    x-axis ["12-04", "12-04", "12-05", "12-06", "12-08", "12-08", "12-09", "12-11", "12-12", "12-13"]
     y-axis 0 --> 100
-    line [41.8, 41.8, 41.5, 41.6, 40.9, 39, 39, 39, 42.3]
+    line [41.8, 41.8, 41.5, 41.6, 40.9, 39, 39, 39, 42.3, 44.1]
 ```
 
 
@@ -89,16 +89,16 @@ Each target pairs app modules with the specs meant to cover them. *Not reached* 
 
 | Area | E2E score | Caught | Missed | Not reached | Unit + e2e | Last run |
 |---|---|---|---|---|---|---|
-| breakdown | 57.4% | 31 | 18 | 5 | 87% | 2026-12-12 |
+| breakdown | 57.4% | 31 | 18 | 5 | 87% | 2026-12-13 |
 | horizon | 46.8% | 403 | 323 | 136 | – | 2026-12-11 |
-| life | 32.3% | 224 | 264 | 206 | – | 2026-12-09 |
+| life | 34.6% | 240 | 323 | 131 | 46.5% | 2026-12-13 |
 | momentum | 47.1% | 363 | 255 | 153 | 60.3% | 2026-12-12 |
-| quick-add | 27% | 107 | 180 | 109 | 69.9% | 2026-12-12 |
-| rhythm | 39.1% | 368 | 353 | 221 | – | 2026-12-11 |
+| quick-add | 27% | 107 | 180 | 109 | 69.9% | 2026-12-13 |
+| rhythm | 46.3% | 420 | 305 | 182 | 72.7% | 2026-12-13 |
 | streaks | 56.2% | 236 | 160 | 24 | – | 2026-12-11 |
-| time-bar | 52.9% | 45 | 39 | 1 | 87.1% | 2026-12-12 |
-| up-next | 34.1% | 134 | 226 | 33 | 76.1% | 2026-12-12 |
-| windows | 59.2% | 151 | 92 | 12 | 72.2% | 2026-12-12 |
+| time-bar | 52.9% | 45 | 39 | 1 | 87.1% | 2026-12-13 |
+| up-next | 34.6% | 136 | 226 | 31 | 76.6% | 2026-12-13 |
+| windows | 59.2% | 151 | 92 | 12 | 72.2% | 2026-12-13 |
 
 ## Slowest e2e tests (last run)
 
