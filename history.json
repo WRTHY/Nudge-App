@@ -3253,5 +3253,77 @@
    },
    "intents": null
   }
+ },
+ {
+  "date": "2026-12-15T07:43:07.264Z",
+  "sha": "4abda95",
+  "run": "https://github.com/WRTHY/Nudge-App/actions/runs/49474925846",
+  "unit": null,
+  "e2e": null,
+  "mutation": {
+   "targets": {
+    "breakdown": {
+     "killed": 31,
+     "survived": 18,
+     "noCoverage": 5,
+     "caught": 47
+    },
+    "horizon": {
+     "killed": 470,
+     "survived": 301,
+     "noCoverage": 91,
+     "caught": 643
+    },
+    "life": {
+     "killed": 251,
+     "survived": 312,
+     "noCoverage": 131,
+     "caught": 331
+    },
+    "momentum": {
+     "killed": 362,
+     "survived": 255,
+     "noCoverage": 154,
+     "caught": 465
+    },
+    "quick-add": {
+     "killed": 107,
+     "survived": 180,
+     "noCoverage": 109,
+     "caught": 277
+    },
+    "rhythm": {
+     "killed": 405,
+     "survived": 316,
+     "noCoverage": 186,
+     "caught": 658
+    },
+    "streaks": {
+     "killed": 266,
+     "survived": 136,
+     "noCoverage": 18,
+     "caught": 370
+    },
+    "time-bar": {
+     "killed": 45,
+     "survived": 39,
+     "noCoverage": 1,
+     "caught": 74
+    },
+    "up-next": {
+     "killed": 134,
+     "survived": 226,
+     "noCoverage": 33,
+     "caught": 299
+    },
+    "windows": {
+     "killed": 151,
+     "survived": 92,
+     "noCoverage": 12,
+     "caught": 184
+    }
+   }
+  },
+  "intents": null
  }
 ]
