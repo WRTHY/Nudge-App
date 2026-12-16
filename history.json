@@ -3355,5 +3355,59 @@
    },
    "intents": null
   }
+ },
+ {
+  "date": "2026-12-16T06:38:15.874Z",
+  "sha": "4abda95",
+  "run": "https://github.com/WRTHY/Nudge-App/actions/runs/49714588388",
+  "unit": null,
+  "e2e": null,
+  "mutation": {
+   "targets": {
+    "breakdown": {
+     "killed": 31,
+     "survived": 18,
+     "noCoverage": 5,
+     "caught": 47
+    },
+    "horizon": {
+     "killed": 474,
+     "survived": 297,
+     "noCoverage": 91,
+     "caught": 647
+    },
+    "life": {
+     "killed": 241,
+     "survived": 322,
+     "noCoverage": 131,
+     "caught": 323
+    },
+    "momentum": {
+     "killed": 363,
+     "survived": 255,
+     "noCoverage": 153,
+     "caught": 465
+    },
+    "quick-add": {
+     "killed": 107,
+     "survived": 180,
+     "noCoverage": 109,
+     "caught": 277
+    },
+    "rhythm": {
+     "killed": 397,
+     "survived": 335,
+     "noCoverage": 175,
+     "caught": 655
+    },
+    "up-next": {
+     "killed": 134,
+     "survived": 226,
+     "noCoverage": 33,
+     "caught": 299
+    }
+   }
+  },
+  "intents": null
  }
 ]
