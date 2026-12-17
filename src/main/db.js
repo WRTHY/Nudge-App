@@ -1182,13 +1182,17 @@ async function openDatabase(file, { wasmPath, now = () => Date.now(), starter = 
         const made = all(`SELECT i.id, i.title, s.name FROM items i JOIN sections s ON s.id = i.section_id WHERE i.id IN (${ids.map(() => '?').join(',')}) ORDER BY i.id`, ids);
         return { id: ids[0], ids, section: made[0].name, title: made[0].title, titles: made.map((x) => x.title), template: m.template.trigger };
       }
+      // A #tag anywhere in the line files it, the same rule as the add box (parseSmart):
+      // the first tag that names a section counts and comes out of the title.
       let section = null;
-      const tag = /^#(\S+)\s+/.exec(t);
-      if (tag) {
-        const want = tag[1].toLowerCase();
-        section = all('SELECT id, name FROM sections ORDER BY position, id').find((s) => s.name.toLowerCase().startsWith(want));
-        if (section) t = t.slice(tag[0].length);
-      }
+      const sections = all('SELECT id, name FROM sections ORDER BY position, id');
+      t = t.replace(/(^|\s)#(\S+)(?=\s|$)/g, (whole, pre, tag) => {
+        if (section) return whole;
+        const found = sections.find((s) => s.name.toLowerCase().startsWith(tag.toLowerCase()));
+        if (!found) return whole;
+        section = found;
+        return pre;
+      }).replace(/\s{2,}/g, ' ').trim();
       const priority = /!\s*$/.test(t);
       t = t.replace(/!+\s*$/, '').trim();
       if (!t) throw new Error('Nothing to capture');
