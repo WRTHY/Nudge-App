@@ -2,15 +2,15 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/Nudge-App/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/Nudge-App/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-17 17:11 UTC from [7504cd9](https://github.com/WRTHY/Nudge-App/commit/7504cd97037734f5588435229022101be4cc06dc) ([run](https://github.com/WRTHY/Nudge-App/actions/runs/50108972662)).
+Last updated 2026-12-17 18:16 UTC from [7b3688f](https://github.com/WRTHY/Nudge-App/commit/7b3688f3b0b1786c685730d0500a72fc41c19294) ([run](https://github.com/WRTHY/Nudge-App/actions/runs/50121070879)).
 
 | | Now | What it means |
 |---|---|---|
 | Unit tests | 282 / 282 passing | Logic in isolation: scoring, rhythm, the data layer, the AI client |
 | Unit line coverage | 84.8% (branches 85.9%) | Lines covered in the modules the unit tests load (UI glue is left to e2e) |
-| E2E tests | 187 / 188 passing | Playwright driving the real Electron app on Windows |
+| E2E tests | 188 / 188 passing | Playwright driving the real Electron app on Windows |
 | E2E flaky | 1 in the last run | Failed, then passed on the retry. Should be 0 |
-| E2E duration | 5.5 min | Whole suite, 2 workers |
+| E2E duration | 7.7 min | Whole suite, 2 workers |
 | Intents | off | Needs an `ANTHROPIC_API_KEY` repository secret, so for now only the harness self-tests run ([how](https://github.com/WRTHY/Nudge-App/blob/main/e2e/intents/README.md)) |
 | Intent harness self-tests | 28 / 29 passing | The intent harness and each intent's checks, with a scripted stand-in for Claude. No key needed |
 | Mutation score, unit + e2e | 69% | Share of deliberate bugs that some test catches, unit or e2e: the rest could ship unnoticed ([how](https://github.com/WRTHY/Nudge-App/blob/main/e2e/mutation/README.md#test-layers)) |
@@ -21,45 +21,45 @@ Last updated 2026-12-17 17:11 UTC from [7504cd9](https://github.com/WRTHY/Nudge-
 ```mermaid
 xychart-beta
     title "Tests"
-    x-axis ["12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-11", "12-11", "12-11", "12-11", "12-17"]
+    x-axis ["12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-11", "12-11", "12-11", "12-11", "12-17", "12-17"]
     y-axis 0 --> 217
-    line [157, 160, 166, 172, 176, 180, 185, 185, 185, 185, 185, 177, 178, 178, 178, 178, 179, 179, 179, 182, 182, 182, 182, 182, 182, 184, 187, 187, 188, 188]
+    line [160, 166, 172, 176, 180, 185, 185, 185, 185, 185, 177, 178, 178, 178, 178, 179, 179, 179, 182, 182, 182, 182, 182, 182, 184, 187, 187, 188, 188, 188]
 ```
 
 
 ```mermaid
 xychart-beta
     title "Unit tests"
-    x-axis ["12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-11", "12-11", "12-11", "12-11", "12-17"]
+    x-axis ["12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-11", "12-11", "12-11", "12-11", "12-17", "12-17"]
     y-axis 0 --> 328
-    line [188, 190, 199, 204, 213, 216, 219, 217, 219, 219, 220, 227, 233, 233, 239, 239, 243, 243, 243, 254, 254, 254, 254, 256, 256, 260, 268, 268, 285, 282]
+    line [190, 199, 204, 213, 216, 219, 217, 219, 219, 220, 227, 233, 233, 239, 239, 243, 243, 243, 254, 254, 254, 254, 256, 256, 260, 268, 268, 285, 282, 282]
 ```
 
 
 ```mermaid
 xychart-beta
     title "Unit line coverage (%)"
-    x-axis ["12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-11", "12-11", "12-11", "12-11", "12-17"]
+    x-axis ["12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-11", "12-11", "12-11", "12-11", "12-17", "12-17"]
     y-axis 0 --> 100
-    line [91.4, 91.5, 89, 89.3, 89.2, 89.3, 86.7, 87.9, 86.7, 87, 87, 87.2, 87.6, 87.6, 87.6, 87.6, 84.3, 84.3, 84.3, 84.9, 84.9, 84.9, 84.9, 84.9, 84.9, 84.9, 84.9, 84.9, 84.9, 84.8]
+    line [91.5, 89, 89.3, 89.2, 89.3, 86.7, 87.9, 86.7, 87, 87, 87.2, 87.6, 87.6, 87.6, 87.6, 84.3, 84.3, 84.3, 84.9, 84.9, 84.9, 84.9, 84.9, 84.9, 84.9, 84.9, 84.9, 84.9, 84.8, 84.8]
 ```
 
 
 ```mermaid
 xychart-beta
     title "E2E suite duration (minutes)"
-    x-axis ["12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-11", "12-11", "12-11", "12-11", "12-17"]
-    y-axis 0 --> 7
-    line [4.1, 4.4, 4.7, 3.2, 5.3, 4.2, 3.3, 4.2, 5.1, 4.3, 5.5, 5, 4, 5.2, 5.2, 4.8, 5.4, 5.2, 5.2, 5.5, 3.4, 5.8, 5, 4.2, 4.2, 5.5, 4.5, 3.7, 5.3, 5.5]
+    x-axis ["12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-11", "12-11", "12-11", "12-11", "12-17", "12-17"]
+    y-axis 0 --> 9
+    line [4.4, 4.7, 3.2, 5.3, 4.2, 3.3, 4.2, 5.1, 4.3, 5.5, 5, 4, 5.2, 5.2, 4.8, 5.4, 5.2, 5.2, 5.5, 3.4, 5.8, 5, 4.2, 4.2, 5.5, 4.5, 3.7, 5.3, 5.5, 7.7]
 ```
 
 
 ```mermaid
 xychart-beta
     title "Flaky e2e tests per run"
-    x-axis ["12-03", "12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-11", "12-11", "12-11", "12-11", "12-17"]
+    x-axis ["12-03", "12-04", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-07", "12-08", "12-08", "12-08", "12-09", "12-09", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-10", "12-11", "12-11", "12-11", "12-11", "12-17", "12-17"]
     y-axis 0 --> 3
-    bar [0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 0, 1, 0, 1, 0, 1, 2, 0, 0, 1]
+    bar [0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 0, 1, 0, 1, 0, 1, 2, 0, 0, 1, 1]
 ```
 
 
@@ -108,14 +108,14 @@ Each target pairs app modules with the specs meant to cover them. *Not reached* 
 
 | Test | Seconds |
 |---|---|
-| momentum.spec.ts › steps on a routine › tick, star, add and remove steps, with a count, a burst and Undo | 23.9 |
-| week.spec.ts › the body log › Monday asks for the weigh-in and the first workout is bench; logging creates the measurements | 22 |
-| week.spec.ts › Mix Monday › goes out at 6 AM Monday with its four steps | 21.7 |
-| rhythm.spec.ts › wind-down › shows what moved, saves a journal line and tomorrow's first step | 13.3 |
-| sync.spec.ts › sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back | 7.7 |
+| momentum.spec.ts › themes › a 7-day streak unlocks Sunset; Ocean stays locked; the pick survives a restart | 90.2 |
+| momentum.spec.ts › music for dull tasks › a saved playlist opens when a project marked for music starts | 70.5 |
+| momentum.spec.ts › steps on a routine › tick, star, add and remove steps, with a count, a burst and Undo | 56.7 |
+| momentum.spec.ts › celebrations and badges › a new badge is announced once, and ticking something gives a short burst | 55.6 |
+| momentum.spec.ts › evening check-in (Anthropic API mocked) › says one line as the session starts and one as it ends, with a step for next time | 48.9 |
 
 ## Flaky in the last run
 
-- rhythm.spec.ts › wind-down › shows what moved, saves a journal line and tomorrow's first step
+- momentum.spec.ts › themes › a 7-day streak unlocks Sunset; Ocean stays locked; the pick survives a restart
 
 The raw numbers are in [`history.json`](history.json); badge data is in [`badges/`](badges).

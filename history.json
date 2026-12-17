@@ -3598,5 +3598,62 @@
   },
   "mutation": null,
   "intents": null
+ },
+ {
+  "date": "2026-12-17T18:16:36.083Z",
+  "sha": "7b3688f",
+  "run": "https://github.com/WRTHY/Nudge-App/actions/runs/50121070879",
+  "unit": {
+   "tests": 282,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 84.8,
+   "branches": 85.9
+  },
+  "e2e": {
+   "tests": 188,
+   "passed": 187,
+   "failed": 0,
+   "flaky": 1,
+   "skipped": 0,
+   "minutes": 7.7,
+   "flakyTests": [
+    "momentum.spec.ts › themes › a 7-day streak unlocks Sunset; Ocean stays locked; the pick survives a restart"
+   ],
+   "slowest": [
+    {
+     "name": "themes › a 7-day streak unlocks Sunset; Ocean stays locked; the pick survives a restart",
+     "file": "momentum.spec.ts",
+     "seconds": 90.2,
+     "flaky": true
+    },
+    {
+     "name": "music for dull tasks › a saved playlist opens when a project marked for music starts",
+     "file": "momentum.spec.ts",
+     "seconds": 70.5,
+     "flaky": false
+    },
+    {
+     "name": "steps on a routine › tick, star, add and remove steps, with a count, a burst and Undo",
+     "file": "momentum.spec.ts",
+     "seconds": 56.7,
+     "flaky": false
+    },
+    {
+     "name": "celebrations and badges › a new badge is announced once, and ticking something gives a short burst",
+     "file": "momentum.spec.ts",
+     "seconds": 55.6,
+     "flaky": false
+    },
+    {
+     "name": "evening check-in (Anthropic API mocked) › says one line as the session starts and one as it ends, with a step for next time",
+     "file": "momentum.spec.ts",
+     "seconds": 48.9,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
