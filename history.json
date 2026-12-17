@@ -3541,5 +3541,62 @@
    },
    "intents": null
   }
+ },
+ {
+  "date": "2026-12-17T17:11:12.344Z",
+  "sha": "7504cd9",
+  "run": "https://github.com/WRTHY/Nudge-App/actions/runs/50108972662",
+  "unit": {
+   "tests": 282,
+   "failed": 0,
+   "skipped": 0,
+   "lines": 84.8,
+   "branches": 85.9
+  },
+  "e2e": {
+   "tests": 188,
+   "passed": 186,
+   "failed": 1,
+   "flaky": 1,
+   "skipped": 0,
+   "minutes": 5.5,
+   "flakyTests": [
+    "rhythm.spec.ts › wind-down › shows what moved, saves a journal line and tomorrow's first step"
+   ],
+   "slowest": [
+    {
+     "name": "steps on a routine › tick, star, add and remove steps, with a count, a burst and Undo",
+     "file": "momentum.spec.ts",
+     "seconds": 23.9,
+     "flaky": false
+    },
+    {
+     "name": "the body log › Monday asks for the weigh-in and the first workout is bench; logging creates the measurements",
+     "file": "week.spec.ts",
+     "seconds": 22,
+     "flaky": false
+    },
+    {
+     "name": "Mix Monday › goes out at 6 AM Monday with its four steps",
+     "file": "week.spec.ts",
+     "seconds": 21.7,
+     "flaky": false
+    },
+    {
+     "name": "wind-down › shows what moved, saves a journal line and tomorrow's first step",
+     "file": "rhythm.spec.ts",
+     "seconds": 13.3,
+     "flaky": true
+    },
+    {
+     "name": "sync between PCs › a second PC picks the shared folder, gets the first PC's projects, and edits flow back",
+     "file": "sync.spec.ts",
+     "seconds": 7.7,
+     "flaky": false
+    }
+   ]
+  },
+  "mutation": null,
+  "intents": null
  }
 ]
