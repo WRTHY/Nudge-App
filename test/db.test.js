@@ -178,8 +178,20 @@ test('quick capture goes to Inbox, or to a #section', async () => {
   const c = db.capture('#nope keep the tag');
   assert.equal(c.section, 'Inbox');
   assert.equal(find(db, c.id).title, '#nope keep the tag');
+  // A pasted list often puts the tag at the end, like the add box allows.
+  const d = db.capture('Finish the EP: song 2 #music');
+  assert.equal(d.section, 'Music');
+  assert.equal(find(db, d.id).title, 'Finish the EP: song 2');
+  const e = db.capture('Book the #pers dentist !');
+  assert.equal(e.section, 'Personal');
+  assert.equal(find(db, e.id).title, 'Book the dentist');
+  assert.equal(find(db, e.id).priority, 1);
+  const f = db.capture('Fix #3 then #work');
+  assert.equal(f.section, 'Work', 'a tag naming no section is left in the title');
+  assert.equal(find(db, f.id).title, 'Fix #3 then');
   assert.equal(db.snapshot().sections.filter((s) => s.name === 'Inbox').length, 1);
   assert.throws(() => db.capture('   '), /Nothing/);
+  assert.throws(() => db.capture('#work'), /Nothing/, 'a tag on its own is nothing to add');
 });
 
 test('drag and drop: reorder, move between sections, reset, and section order', async () => {
