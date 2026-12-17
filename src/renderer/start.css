@@ -10,26 +10,15 @@
 .energy .seg button[data-energy="high"][aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 
 /* ---------- hero additions ---------- */
-.next .cue-line { margin: 6px 0 0; font-size: 13px; opacity: .85; }
-.next .cue-text { font-weight: 600; }
 .next .step.ask { display: block; }
-.step-ask { display: grid; gap: 8px; }
-.step-ask label { font-weight: 600; font-size: 13px; }
-.step-ask .chip-btn { justify-self: start; }
 .next .chip-btn { background: rgb(255 255 255 / .14); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22); color: inherit; }
 .next .chip-btn:hover { background: rgb(255 255 255 / .24); }
 .next .chip-btn[aria-pressed="true"] { background: #fffaf0; color: #2b1a4f; box-shadow: none; }
-.next .ai-link { margin-left: 0; margin-top: 6px; display: inline-block; }
-.next .step:not(.ask) .ai-link { margin-left: 8px; margin-top: 0; }
 
-.next-meter { flex-wrap: wrap; }
 .guess { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 12px; }
 .guess > span { opacity: .75; margin-right: 2px; }
 .guess .chip-btn { padding: 2px 8px; font-size: 11.5px; }
 
-.next .lengths { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .2); align-self: center; }
-.next .lengths button { color: inherit; opacity: .75; min-width: 30px; }
-.next .lengths button[aria-pressed="true"] { background: rgb(255 255 255 / .22); opacity: 1; }
 .next .next-actions .ghost[data-a="pass"] { margin-left: auto; }
 .next .next-actions .ghost[data-a="snooze"] { margin-left: 0; }
 .next .worked { margin-top: 4px; font-weight: 600; }
@@ -71,10 +60,6 @@
   @keyframes pop-in { from { transform: scale(.6); opacity: 0; } }
 }
 
-.row-cue { display: block; color: var(--accent-text); font-size: 12px; margin-top: 2px; }
-.cue-edit { display: flex; gap: 6px; flex: 1 1 100%; }
-.cue-edit input[type="time"] { flex: 0 0 auto; }
-
 /* ---------- panels: brain dump, AI helper ---------- */
 .overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: light-dark(rgb(40 25 5 / .35), rgb(0 0 0 / .55)); backdrop-filter: blur(3px); }
 .overlay .panel { width: min(520px, 100%); background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-pop); padding: 18px; display: grid; gap: 10px; }
@@ -88,14 +73,8 @@
 kbd { font: 600 10.5px/1 var(--font); padding: 2px 5px; border-radius: 4px; background: rgb(127 127 127 / .18); margin-left: 6px; opacity: .8; }
 code { font-size: .92em; background: var(--surface-2); padding: 0 4px; border-radius: 4px; }
 
-/* ---------- timer choice: plain or pomodoro, right next to Start ---------- */
-.next .timer-pick { align-self: center; background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .18); border-radius: 99px; padding: 3px; }
-.next .timer-pick button { border-radius: 99px; padding: 5px 11px; font: 600 12.5px/1 var(--font); color: var(--mute); }
-.next .timer-pick button:hover { color: #fff; }
-.next .timer-pick button[aria-pressed="true"] { background: #fffaf0; color: var(--violet-3); box-shadow: 0 1px 0 rgb(30 10 70 / .35), 0 3px 8px -3px rgb(20 5 50 / .5); }
-.next .next-actions .ghost + .timer-pick { margin-left: 0; }
+/* ---------- just Started from a card: the timer offer ---------- */
 .next.primed .next-actions .ghost { margin-left: 0; }
-.next.primed .timer-pick { margin-left: auto; }
 
 /* ---------- pomodoro rounds: four dots per set ---------- */
 .next-label .pomo-dots { display: inline-flex; gap: 5px; margin-left: auto; }

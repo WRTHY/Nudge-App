@@ -741,17 +741,12 @@ function registerIpc() {
   handle('db:addReward', (label, size) => db.addReward(label, size));
   handle('db:updateReward', (id, fields) => db.updateReward(id, fields));
   handle('db:deleteReward', (id) => db.deleteReward(id));
-  handle('db:enjoyReward', (id, on) => db.enjoyReward(id, on));
-  handle('db:setFelt', (sessionId, text) => db.setFelt(sessionId, text));
-  handle('db:markStuck', (itemId, reason, until) => db.markStuck(itemId, reason, until));
   handle('db:addStep', (itemId, title, milestone) => db.addStep(itemId, title, milestone));
   handle('db:updateStep', (id, fields) => db.updateStep(id, fields));
   handle('db:deleteStep', (id) => db.deleteStep(id));
   handle('db:toggleStep', (id, done) => db.toggleStep(id, done));
   handle('db:unlock', (keys) => db.unlock(keys));
   handle('db:addGoal', (g) => db.addGoal(g));
-  handle('db:updateGoal', (id, f) => db.updateGoal(id, f));
-  handle('db:achieveGoal', (id, done) => db.achieveGoal(id, done));
   handle('db:deleteGoal', (id) => db.deleteGoal(id));
   handle('db:addSocial', (platform, name) => db.addSocial(platform, name));
   handle('db:importSocial', (id, rows) => db.importSocial(id, rows));

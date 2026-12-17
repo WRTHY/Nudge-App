@@ -126,12 +126,11 @@ h1 {
 .next .step:has(> .link:only-child) { background: none; box-shadow: none; }
 .next .link { color: var(--mute); }
 .next .link:hover { color: #fff; }
-.next-meter b { font-size: 38px; letter-spacing: -0.04em; }
-.next .step-inline input, .next .step-form input {
+.next .step-inline input {
   background: rgb(255 255 255 / .12); border: 1px solid rgb(255 255 255 / .22); color: #fffaf0; border-radius: 12px;
 }
-.next .step-inline input::placeholder, .next .step-form input::placeholder { color: rgb(255 250 240 / .55); }
-.next .step-inline input:focus, .next .step-form input:focus { outline: none; border-color: #fffaf0; box-shadow: 0 0 0 3px rgb(255 255 255 / .18); }
+.next .step-inline input::placeholder { color: rgb(255 250 240 / .55); }
+.next .step-inline input:focus { outline: none; border-color: #fffaf0; box-shadow: 0 0 0 3px rgb(255 255 255 / .18); }
 .next :focus-visible { outline-color: #fffaf0; }
 
 /* hero buttons: a cream pill on violet, frosted secondary */
@@ -154,7 +153,6 @@ h1 {
 }
 .next.slipping { box-shadow: var(--hero-shadow), 0 0 0 2px rgb(252 211 77 / .55); }
 .next.stale { box-shadow: var(--hero-shadow), 0 0 0 2px rgb(255 161 148 / .65); }
-.next.empty .next-why { max-width: 34ch; }
 
 /* focus timer: a ticked ring like a watch face, filling as the ten minutes run */
 .clock { --p: 0; position: relative; width: 184px; aspect-ratio: 1; margin: 14px auto 6px; display: grid; place-items: center; }
@@ -170,10 +168,7 @@ h1 {
   -webkit-mask: radial-gradient(closest-side, transparent 88%, #000 89%);
   mask: radial-gradient(closest-side, transparent 88%, #000 89%);
 }
-.clock-face { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.clock-label { color: var(--mute); font-size: 12.5px; font-weight: 600; }
 .clock b { font: 750 44px/1 var(--font-display); letter-spacing: -0.04em; }
-.clock-bar { display: none; }
 .next.fresh .clock::before { background: var(--fresh); }
 
 /* ---------- the dashboard tiles (bento) ---------- */
@@ -203,20 +198,6 @@ h1 {
 .ring b small { font-size: 11px; margin-left: 0; }
 .ring-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 
-/* section health: status dots */
-.tile-health { gap: 0; }
-.health-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 0; font-size: 13px; }
-.health-row + .health-row { border-top: 1px solid var(--glass-ring); }
-.health-row i { width: 8px; height: 8px; border-radius: 50%; background: var(--s-empty); }
-.health-row[data-s="fresh"] i { background: var(--s-fresh); box-shadow: 0 0 0 3px color-mix(in srgb, var(--s-fresh) 22%, transparent); }
-.health-row[data-s="ok"] i { background: var(--s-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--s-ok) 22%, transparent); }
-.health-row[data-s="slipping"] i { background: var(--s-slipping); box-shadow: 0 0 0 3px color-mix(in srgb, var(--s-slipping) 22%, transparent); }
-.health-row[data-s="stale"] i { background: var(--s-stale); box-shadow: 0 0 0 3px color-mix(in srgb, var(--s-stale) 22%, transparent); }
-.health-row .hn { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.health-row .ht { color: var(--mute); font-size: 12px; white-space: nowrap; }
-.health-row[data-s="slipping"] .ht { color: var(--s-slipping); }
-.health-row[data-s="stale"] .ht { color: var(--s-stale); }
-
 /* momentum: a purple area chart */
 .area { position: relative; display: block; width: calc(100% + 28px); height: 72px; margin: 6px -14px -14px; overflow: visible; }
 .area .s0 { stop-color: var(--violet-1); stop-opacity: .55; }
@@ -228,7 +209,7 @@ h1 {
 
 .tile-streak, .tile-ring { min-height: 118px; }
 .tile-count b { margin-top: 0; }
-.tile-health, .tile-chart { grid-column: 1 / -1; }
+.tile-chart { grid-column: 1 / -1; }
 
 /* ---------- other zones ---------- */
 #done { background: none; border: 0; padding: 4px 4px 0; }
@@ -301,7 +282,7 @@ h1 {
   .tabs .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px; font: 750 15px/1 var(--font-display); letter-spacing: -0.02em; color: var(--ink); }
   .tabs button { flex: none; justify-content: flex-start; padding: 10px 12px; font-size: 14px; }
   body > .update-bar { grid-column: 2; margin-top: 16px; }
-  body > #view-today, body > #view-review, body > #view-progress, body > #view-goals { grid-column: 2; }
+  body > #view-today, body > #view-progress, body > #view-goals { grid-column: 2; }
   h1 { font-size: 40px; }
   /* Settings is spelled out in the sidebar, so the header gear goes. */
   #settingsBtn { display: none; }
@@ -350,12 +331,9 @@ h1 {
 .edit-more summary::-webkit-details-marker { display: none; }
 .edit-more summary::before { content: ''; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .2s var(--spring, ease); }
 .edit-more[open] summary::before { transform: rotate(45deg); }
-.edit-more-body { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 6px; }
-.edit-more-body .cue-edit, .edit-more-body .steps-edit, .edit-more-body .music-pick, .edit-more-body .work-edit { flex-basis: 100%; }
 
 /* Start opens the project's work */
 .work-on { text-transform: none; letter-spacing: 0; font-size: 12px; margin-left: auto; margin-right: 6px; color: rgb(255 255 255 / .85); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.music-on + .work-on { margin-left: 0; }
 .work-edit { display: flex; gap: 6px; flex: 1 1 100%; }
 .work-edit input { flex: 1 1 auto; min-width: 0; }
 .work-edit .small { white-space: nowrap; flex: none; }

@@ -21,10 +21,6 @@ h1 { font: 650 26px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0;
 .next-label { display: flex; justify-content: space-between; gap: 8px; color: var(--mute); font-size: 12px; font-weight: 500; }
 .next-label .chip { color: var(--ink); background: var(--surface-2); border-radius: 99px; padding: 2px 8px; }
 .next-title { font: 650 22px/1.2 var(--font-display); letter-spacing: -0.015em; margin: 8px 0 4px; overflow-wrap: anywhere; user-select: text; }
-.next-why { color: var(--mute); margin: 0; }
-.next-meter { display: flex; align-items: baseline; gap: 6px; margin-top: 12px; }
-.next-meter b { font: 650 28px/1 var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.next-meter span { color: var(--mute); font-size: 13px; }
 .next-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
 .next-actions .ghost { margin-left: auto; }
 .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: var(--radius-sm); padding: 9px 14px; font-weight: 600; }
@@ -35,8 +31,6 @@ h1 { font: 650 26px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0;
 .ghost:hover { color: var(--ink); }
 .next.slipping { border-color: color-mix(in srgb, var(--slipping) 45%, var(--line)); }
 .next.stale { border-color: color-mix(in srgb, var(--stale) 55%, var(--line)); }
-.next.stale .next-meter b { color: var(--stale); }
-.next.slipping .next-meter b { color: var(--slipping); }
 .next.empty .next-title { font-size: 18px; }
 
 /* quick add */
@@ -109,23 +103,16 @@ h1 { font: 650 26px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0;
 
 /* next tiny step */
 .step { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
-.step-label { color: var(--mute); font-size: 12px; font-weight: 600; }
-.step-text { flex: 1 1 180px; font-weight: 500; user-select: text; overflow-wrap: anywhere; }
 .step .link { margin-left: auto; }
 .step:has(> .link:only-child) { background: none; padding: 0; }
 .step:has(> .link:only-child) .link { margin-left: 0; }
 .step-inline { display: flex; gap: 6px; flex: 1; }
-.step-inline input, .step-form input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 14px; user-select: text; }
-.step-form label { display: block; color: var(--mute); font-size: 13px; margin: 6px 0 8px; }
-.step-form input { width: 100%; font-size: 15px; }
+.step-inline input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 14px; user-select: text; }
 .row-step { display: block; color: var(--mute); font-size: 12px; margin-top: 2px; }
 
 /* focus timer */
 .clock { margin-top: 14px; }
 .clock b { display: block; font: 650 44px/1 var(--font-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-.clock-bar { height: 6px; border-radius: 3px; background: var(--surface-3, var(--surface-2)); margin-top: 10px; overflow: hidden; }
-.clock-bar i { display: block; height: 100%; width: 0; background: var(--brand, var(--accent)); border-radius: 3px; transition: width 1s linear; }
-.next.fresh .clock-bar i { background: var(--fresh); }
 
 /* inbox */
 .inbox { margin-top: 10px; background: var(--surface); border-radius: var(--radius); padding: 10px 14px; box-shadow: var(--shadow-card, 0 0 0 1px var(--line)); }
@@ -153,7 +140,6 @@ h1 { font: 650 26px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0;
 .update-bar .primary { padding: 7px 14px; white-space: nowrap; }
 @keyframes ub-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
 @media (prefers-reduced-motion: reduce) { .update-bar { animation: none; } }
-
 
 /* drag and drop (sortable.mjs). The grip picks a row or section up; a lifted copy follows the
    pointer and the real one stays behind as a soft gray gap where it will land. */

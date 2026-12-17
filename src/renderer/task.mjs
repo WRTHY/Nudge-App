@@ -48,8 +48,7 @@ export function linkName(w) {
   return String(w).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || w;
 }
 
-/** Minutes before a due time to remind: the choices in Settings (0 = off). */
-export const REMIND_CHOICES = [0, 10, 30, 60];
+/** Minutes before a due time to remind by default (Settings offers 0, 10, 30 or 60; 0 = off). */
 export const REMIND_DEFAULT = 30;
 
 /**

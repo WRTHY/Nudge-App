@@ -254,7 +254,6 @@ const MIX_TIME = '06:00';
 const DEFAULT_REWARDS = [['A cold drink', 'small'], ['A snack', 'small'], ['A short walk', 'medium'], ['A game session', 'big']];
 const SIZES = ['small', 'medium', 'big'];
 const MOMENTS = ['launch', 'winddown', 'review'];
-const STUCK = ['big', 'unclear', 'boring', 'notnow', 'dismissed'];
 /** Minutes of focus that earn each reward size (see EARN in rhythm.mjs). */
 const EARN = { small: 10, medium: 25, bigDay: 60 };
 
@@ -569,7 +568,6 @@ async function openDatabase(file, { wasmPath, now = () => Date.now(), starter = 
                i.repeat_days AS repeatDays, i.next_step AS nextStep, i.position,
                i.cue, i.cue_time AS cueTime, i.focus_week AS focusWeek, i.parked, i.music, i.work, i.template_id AS templateId, i.stage, i.stage_at AS stageAt, i.description, i.due, i.aim_id AS aimId, i.progress,
                (SELECT MAX(at) FROM skips k WHERE k.item_id = i.id) AS lastSkipped,
-               (SELECT MAX(at) FROM stuck k WHERE k.item_id = i.id) AS lastStuck,
                (SELECT COUNT(*) FROM skips k WHERE k.item_id = i.id AND k.at > ?) AS skips14,
                (SELECT GROUP_CONCAT(day) FROM (SELECT DISTINCT day FROM touches t WHERE t.item_id = i.id AND t.at > ? ORDER BY day)) AS recentDays,
                (SELECT MAX(at) FROM touches t WHERE t.item_id = i.id) AS lastTouched,
@@ -871,11 +869,6 @@ async function openDatabase(file, { wasmPath, now = () => Date.now(), starter = 
     deleteReward(id) {
       tx(() => run('DELETE FROM rewards WHERE id = ?', [id]));
     },
-    /** Tick off an earned reward as enjoyed (or undo that). */
-    enjoyReward(earnedId, enjoyed = true) {
-      tx(() => run('UPDATE earned SET enjoyed_at = ? WHERE id = ?', [enjoyed ? now() : null, earnedId]));
-    },
-
     /** One line on how a session felt. Shown back next time, as a reminder that it's worth starting. */
     setFelt(sessionId, text) {
       const t = String(text ?? '').trim().slice(0, 140);
@@ -892,15 +885,6 @@ async function openDatabase(file, { wasmPath, now = () => Date.now(), starter = 
     },
     nudgeSent(kind, day) {
       return !!one('SELECT 1 AS x FROM nudges WHERE kind = ? AND day = ?', [kind, day]);
-    },
-
-    /** "What's in the way?" answered for an item. "Not now" also hides it for a few days. */
-    markStuck(itemId, reason, snoozeUntil = null) {
-      if (!STUCK.includes(reason)) throw new Error(`Unknown reason ${reason}`);
-      tx(() => {
-        run('INSERT INTO stuck (item_id, reason, at) VALUES (?, ?, ?)', [itemId, reason, now()]);
-        if (snoozeUntil) run('UPDATE items SET snoozed_until = ? WHERE id = ?', [String(snoozeUntil), itemId]);
-      });
     },
 
     addSection(name) {
@@ -1256,17 +1240,6 @@ async function openDatabase(file, { wasmPath, now = () => Date.now(), starter = 
       });
       if (!aimId) adoptTargets(); // a number on its own still gets a goal on the Goals page
       return id;
-    },
-    updateGoal(id, fields) {
-      const cur = one('SELECT title, kind, metric_id AS metricId, grp, item_id AS itemId, target, dir, starts, due FROM goals WHERE id = ?', [id]);
-      if (!cur) throw new Error('No such goal');
-      const f = cleanGoal({ ...cur, ...fields }, true);
-      tx(() => run('UPDATE goals SET title = ?, kind = ?, metric_id = ?, grp = ?, item_id = ?, target = ?, dir = ?, starts = ?, due = ? WHERE id = ?',
-        [f.title, f.kind, f.metricId, f.grp, f.itemId, f.target, f.dir, f.starts, f.due, id]));
-    },
-    /** Mark a goal achieved (or not). */
-    achieveGoal(id, done = true) {
-      tx(() => run('UPDATE goals SET done_at = ? WHERE id = ?', [done ? now() : null, id]));
     },
     deleteGoal(id) {
       tx(() => run('DELETE FROM goals WHERE id = ?', [id]));

@@ -112,21 +112,6 @@ export function earnRule(size) {
   return `${EARN.bigDay} minutes of focus in one day`;
 }
 
-/**
- * Where today's focus stands against the big reward (60 minutes in a day), for the pomodoro break.
- * Counts finished sessions that started today. `big` is the big reward that would come next, if any.
- */
-export function bigDayProgress({ sessions = [], rewards = [], earned = [], now = Date.now() } = {}) {
-  const d = new Date(now);
-  const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const minutes = sessions
-    .filter((s) => s.endedAt && s.startedAt >= dayStart)
-    .reduce((a, s) => a + Math.round((s.endedAt - s.startedAt) / 60000), 0);
-  const got = earned.find((e) => e.size === 'big' && e.earnedAt >= dayStart) || null;
-  const big = rewards.find((r) => r.size === 'big') || null;
-  return { minutes, left: Math.max(0, EARN.bigDay - minutes), earned: got, big };
-}
-
 /** Pomodoro rounds go in sets of four: how many of this set are done. Mid-round, the current one isn't. */
 export function roundsDone(round = 1, onBreak = false) {
   const r = Math.max(1, round);
@@ -196,24 +181,7 @@ export function parkCandidates(items, now = Date.now()) {
     .filter((i) => (now - (i.lastTouched ?? i.createdAt)) / DAY_MS >= PARK_AFTER_DAYS);
 }
 
-/* ---------- stuck and welcome back ---------- */
-
-export const STUCK_SKIPS = 3;
-const STUCK_QUIET_MS = 14 * DAY_MS;
-
-/** Passed on three or more times in two weeks, and not asked about in the last two weeks. */
-export function isStuck(item, now = Date.now()) {
-  return (item.skips14 || 0) >= STUCK_SKIPS && !(item.lastStuck && now - item.lastStuck < STUCK_QUIET_MS);
-}
-
-export const STUCK_REASONS = [
-  ['big', 'Too big'],
-  ['unclear', 'Not sure what\'s next'],
-  ['boring', 'Boring'],
-  ['notnow', 'Not now'],
-];
-/** "Not now" from the stuck card hides an item for this many days, without counting against it. */
-export const NOT_NOW_DAYS = 3;
+/* ---------- welcome back ---------- */
 
 export const WELCOME_BACK_DAYS = 14;
 /** A project you worked on before, then dropped for two weeks or more. */

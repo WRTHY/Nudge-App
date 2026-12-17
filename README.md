@@ -116,7 +116,7 @@ With your own Anthropic API key, it asks Claude directly instead: one first move
 The daily and weekly loop around the work. Times, nudges and the reward menu are under **Settings → Evenings & rewards**. Evenings run late, so everything here treats 1 am as still the same evening; a new day starts at 4 am.
 
 - **Evening launch:** at project time (9 pm unless you change it) a card takes Up next's place: "How's the tank?" (Low, OK, Charged), one personal project with its two-minute first step, and **Start**. Sections whose name starts with "Work" are left out. If you wrote how a session on that project (or its section) felt, the card shows it back to you. **Something else** offers the next one, **Not tonight** puts Up next back.
-- **Reward menu:** a list you fill in, sized to the effort. A **small** reward for 10 minutes of focus, a **medium** one for a 25-minute session, and a **big** one the first time a day's focus passes an hour. What a session earned shows when it ends, and under Done today until you tick it off as enjoyed. It starts with a few placeholders; rename them to your own.
+- **Reward menu:** a list you fill in, sized to the effort. A **small** reward for 10 minutes of focus, a **medium** one for a 25-minute session, and a **big** one the first time a day's focus passes an hour. The menu lives in Settings, under Evenings & rewards; the dashboard itself doesn't mention rewards. It starts with a few placeholders; rename them to your own.
 - **Evening time bar:** from project time until wind-down, a thin bar at the top of Today (and a hairline along the strip) shows how much of the evening is left, like "2 h 40 min until wind-down". The part ahead shrinks as the evening goes, and each focus session you finish tonight fills in as a block. It's quiet: no red, no alerts, and it keeps running through a focus session without asking for anything. It needs wind-down on; turn it off with **Time bar** in the same settings.
 - **How did it feel?** When a session ends you can leave one line about it. That line comes back at the next evening launch, as a reminder that starting is worth it.
 - **Wind-down** (11:30 pm, optional): what moved today, one line for the week's journal (it lands on **Progress**), and tomorrow's first step for the last project you worked on. It never shows during a focus session.
@@ -227,7 +227,7 @@ There are four layers: fast unit tests for the logic, end-to-end tests that driv
 npm test
 ```
 
-Covers the suggestion logic (energy, cues, Not now, streak freezes, focus projects, parking), the evening and weekly rhythm (time windows past midnight, the weekly review, stuck and welcome back, the nudge experiment, the tray dot), the AI request and response handling (with a stand-in client, no network), the measurement maths, the spreadsheet import (on a small made-up workbook) and the database layer (migrations and upgrades, touches, undo, delete and restore, linked measurements, rewards, nudges).
+Covers the suggestion logic (energy, cues, Not now, streak freezes, focus projects, parking), the evening and weekly rhythm (time windows past midnight, the weekly review, welcome back, the nudge experiment, the tray dot), the AI request and response handling (with a stand-in client, no network), the measurement maths, the spreadsheet import (on a small made-up workbook) and the database layer (migrations and upgrades, touches, undo, delete and restore, linked measurements, rewards, nudges).
 
 ### End-to-end tests (Playwright + Electron)
 
@@ -322,7 +322,7 @@ src/renderer/life.mjs   This week (logging, journal) and trends, both on Progres
 src/renderer/scoring.mjs  Pure "what's next" logic
 src/renderer/pulse.mjs  Streaks, freezes, done today and the dashboard tiles
 src/renderer/start.css  Styles for the Phase 1 "help with starting" features
-src/renderer/rhythm.mjs Pure logic for evenings, rewards, the weekly review, stuck, nudges and the tray dot
+src/renderer/rhythm.mjs Pure logic for evenings, rewards, the weekly review, nudges and the tray dot
 src/renderer/rhythm-ui.mjs  The evening cards, weekly review and Evenings & rewards panels
 src/renderer/timebar.mjs   The evening time bar: time left until wind-down and tonight's sessions (Today and the strip)
 src/renderer/rhythm.css Styles for the Phase 2 "rhythm" features

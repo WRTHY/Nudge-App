@@ -10,8 +10,6 @@
 .next-progress { display: grid; gap: 6px; margin-top: 12px; }
 .next-progress .bar { height: 7px; background: rgb(255 255 255 / .16); }
 .next-progress .bar i { background: linear-gradient(90deg, #fde68a, #fffaf0); }
-.np-text { color: var(--mute); font-size: 13px; }
-.np-text b { color: var(--ink); font-weight: 650; }
 
 /* ---------- steps in a project's edit panel ---------- */
 .steps-edit { grid-column: 1 / -1; display: grid; gap: 4px; padding: 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
@@ -24,10 +22,9 @@
 .st-mile { border: 0; background: none; padding: 2px 4px; font-size: 14px; line-height: 1; color: var(--mute); opacity: .45; cursor: pointer; }
 .st-mile[aria-pressed="true"] { color: light-dark(#b45309, #fbbf24); opacity: 1; }
 .step-add { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; margin-top: 4px; }
-.st-mile-pick, .music-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--mute); white-space: nowrap; }
-.steps-edit, .music-pick { flex: 1 1 100%; }
-.edit .st-mile-pick input, .edit .music-pick input { flex: none; width: auto; padding: 0; }
-.music-on { text-transform: none; letter-spacing: 0; font-size: 12px; margin-left: auto; margin-right: 6px; color: #fde68a; }
+.st-mile-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--mute); white-space: nowrap; }
+.steps-edit { flex: 1 1 100%; }
+.edit .st-mile-pick input { flex: none; width: auto; padding: 0; }
 
 /* ---------- celebrations: a short burst, never a sound ---------- */
 .confetti { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
@@ -109,9 +106,6 @@ body[data-pattern="rings"] .next::after {
 /* ---------- daily variety: focus looks (the ring is the default) ---------- */
 .next.focus.mode-bar .clock { width: auto; aspect-ratio: auto; margin: 16px 0 6px; place-items: start; }
 .next.focus.mode-bar .clock::before, .next.focus.mode-bar .clock::after { display: none; }
-.next.focus.mode-bar .clock-face { align-items: flex-start; }
-.next.focus.mode-bar .clock-bar { display: block; height: 10px; width: 100%; background: rgb(255 255 255 / .16); }
-.next.focus.mode-bar .clock-bar i { background: linear-gradient(90deg, #fde68a, #fffaf0); }
 .next.focus.mode-digits .clock { width: auto; aspect-ratio: auto; margin: 18px 0 8px; }
 .next.focus.mode-digits .clock::before, .next.focus.mode-digits .clock::after { display: none; }
 .next.focus.mode-digits .clock b { font-size: 76px; letter-spacing: -0.05em; }

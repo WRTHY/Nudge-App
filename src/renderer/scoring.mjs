@@ -114,7 +114,7 @@ export function isFocus(item, now = Date.now()) {
   return item.focusWeek === dayKey(d.getTime());
 }
 
-/** Hidden until a later day ("Not today" from the Not now toast, or "Not now" on the stuck card)? */
+/** Hidden until a later day ("Not today" from the Not now toast)? */
 export const snoozed = (item, now = Date.now()) => !!item.snoozedUntil && item.snoozedUntil >= dayKey(now);
 
 /** Passed on with "Not now" recently? */

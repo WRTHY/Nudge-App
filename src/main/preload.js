@@ -52,10 +52,7 @@ contextBridge.exposeInMainWorld('tracker', {
     add: call('db:addReward'),
     update: call('db:updateReward'),
     remove: call('db:deleteReward'),
-    enjoy: call('db:enjoyReward'),
   },
-  setFelt: call('db:setFelt'),
-  markStuck: call('db:markStuck'),
   steps: {
     add: call('db:addStep'),
     update: call('db:updateStep'),
@@ -66,8 +63,6 @@ contextBridge.exposeInMainWorld('tracker', {
   setIntent: call('db:setIntent'),
   goals: {
     add: call('db:addGoal'),
-    update: call('db:updateGoal'),
-    achieve: call('db:achieveGoal'),
     remove: call('db:deleteGoal'),
   },
   addSocial: call('db:addSocial'),
