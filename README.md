@@ -2,7 +2,7 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/Nudge-App/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/Nudge-App/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-17 18:16 UTC from [7b3688f](https://github.com/WRTHY/Nudge-App/commit/7b3688f3b0b1786c685730d0500a72fc41c19294) ([run](https://github.com/WRTHY/Nudge-App/actions/runs/50121070879)).
+Last updated 2026-12-18 16:35 UTC from [7b3688f](https://github.com/WRTHY/Nudge-App/commit/7b3688f3b0b1786c685730d0500a72fc41c19294) ([run](https://github.com/WRTHY/Nudge-App/actions/runs/50339286939)).
 
 | | Now | What it means |
 |---|---|---|
@@ -78,10 +78,10 @@ First line: e2e specs alone. Second line: caught by unit or e2e tests (0 before 
 ```mermaid
 xychart-beta
     title "Intents achieved"
-    x-axis ["12-04", "12-04", "12-05", "12-06", "12-08", "12-08", "12-10", "12-11", "12-12", "12-13", "12-14", "12-15", "12-16", "12-16", "12-17"]
+    x-axis ["12-04", "12-04", "12-05", "12-06", "12-08", "12-08", "12-10", "12-11", "12-12", "12-13", "12-14", "12-15", "12-16", "12-16", "12-17", "12-18"]
     y-axis 0 --> 1
-    line [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    line [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    line [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    line [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 ```
 
 First line: achieved. Second line: intents.
