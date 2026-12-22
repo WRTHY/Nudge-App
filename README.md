@@ -2,7 +2,7 @@
 
 Written by the [Health workflow](https://github.com/WRTHY/Nudge-App/actions/workflows/health.yml) after each CI or Mutation run on `main`. Don't edit by hand: [`scripts/health/record.mjs`](https://github.com/WRTHY/Nudge-App/blob/main/scripts/health/record.mjs) on `main` rewrites it.
 
-Last updated 2026-12-22 16:23 UTC from [7b3688f](https://github.com/WRTHY/Nudge-App/commit/7b3688f3b0b1786c685730d0500a72fc41c19294) ([run](https://github.com/WRTHY/Nudge-App/actions/runs/51107963497)).
+Last updated 2026-12-22 17:49 UTC from [7b3688f](https://github.com/WRTHY/Nudge-App/commit/7b3688f3b0b1786c685730d0500a72fc41c19294) ([run](https://github.com/WRTHY/Nudge-App/actions/runs/51127338835)).
 
 | | Now | What it means |
 |---|---|---|
@@ -12,7 +12,7 @@ Last updated 2026-12-22 16:23 UTC from [7b3688f](https://github.com/WRTHY/Nudge-
 | E2E flaky | 1 in the last run | Failed, then passed on the retry. Should be 0 |
 | E2E duration | 7.7 min | Whole suite, 2 workers |
 | Intents | off | Needs an `ANTHROPIC_API_KEY` repository secret, so for now only the harness self-tests run ([how](https://github.com/WRTHY/Nudge-App/blob/main/e2e/intents/README.md)) |
-| Intent harness self-tests | 27 / 29 passing | The intent harness and each intent's checks, with a scripted stand-in for Claude. No key needed |
+| Intent harness self-tests | 28 / 29 passing | The intent harness and each intent's checks, with a scripted stand-in for Claude. No key needed |
 | Mutation score, unit + e2e | 68.8% | Share of deliberate bugs that some test catches, unit or e2e: the rest could ship unnoticed ([how](https://github.com/WRTHY/Nudge-App/blob/main/e2e/mutation/README.md#test-layers)) |
 | E2E mutation score | 46% | Share of deliberate bugs the e2e specs alone catch ([how](https://github.com/WRTHY/Nudge-App/blob/main/e2e/mutation/README.md)) |
 
@@ -78,10 +78,10 @@ First line: e2e specs alone. Second line: caught by unit or e2e tests (0 before 
 ```mermaid
 xychart-beta
     title "Intents achieved"
-    x-axis ["12-04", "12-04", "12-05", "12-06", "12-08", "12-08", "12-10", "12-11", "12-12", "12-13", "12-14", "12-15", "12-16", "12-16", "12-17", "12-18", "12-19", "12-20", "12-21"]
+    x-axis ["12-04", "12-04", "12-05", "12-06", "12-08", "12-08", "12-10", "12-11", "12-12", "12-13", "12-14", "12-15", "12-16", "12-16", "12-17", "12-18", "12-19", "12-20", "12-21", "12-22"]
     y-axis 0 --> 1
-    line [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    line [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    line [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    line [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 ```
 
 First line: achieved. Second line: intents.
